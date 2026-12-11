@@ -16,7 +16,8 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 
 ## Decyzje, których nie widać w kodzie
 - Granicą bezpieczeństwa jest Postgres (RLS, constrainty, triggery, uprawnienia). Server Actions to wygoda, nie zabezpieczenie.
-- Role są tylko w `public.user_roles`; zmienia je wyłącznie `private.admin_set_role()`. Nigdy nie czytamy roli z `user_metadata`.
+- Role są tylko w `public.user_roles`; zmienia je wyłącznie `public.admin_set_role()` (kontrola roli admin w środku funkcji). Nigdy nie czytamy roli z `user_metadata`.
+- Funkcje wołane przez API (`/rpc`) są w `public`, na liście dozwolonych meta-testu; pomocnicze i triggery w `private` (D-017).
 - Dostęp: domena z `allowed_domains` albo zaproszenie z `invitations` (rola nadawana przy pierwszym logowaniu). Hook rejestracji odrzuca domyślnie.
 - Klucze Supabase: publishable (przeglądarka) i secret (tylko serwer). „service_role” z treści zadania = klucz secret.
 - Detekcja: reguły to czyste funkcje TS w `lib/rules` z rejestrem; niezmienniki (kolizje, licznik, audit) egzekwuje baza.

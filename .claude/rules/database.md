@@ -6,7 +6,9 @@ paths:
 
 - Nowa tabela w `public` = w tej samej migracji: `ENABLE ROW LEVEL SECURITY`, polityki dla każdej roli (employee, accounting, admin) i test pgTAP sprawdzający dostęp do swoich i cudzych danych.
 - Nie edytuj istniejących migracji. Każda zmiana schematu to nowy plik: `pnpm supabase migration new <nazwa>`.
-- Funkcje pomocnicze i `SECURITY DEFINER` trzymaj w schemacie `private` (nieeksponowanym przez API). Zawsze: `SET search_path = ''`, w pełni kwalifikowane nazwy (`public.reservations`), `REVOKE EXECUTE ... FROM public, anon, authenticated` i `GRANT` tylko tam, gdzie trzeba. Wewnątrz funkcji sprawdzaj rolę wywołującego.
+- Funkcje pomocnicze, funkcje triggerów i `has_role`/`is_active_member` trzymaj w schemacie `private` (nieeksponowanym przez API), z `REVOKE EXECUTE ... FROM public, anon, authenticated`.
+- Funkcje wołane przez aplikację przez `/rpc` (np. `admin_set_role`, `vehicle_availability`, `void_odometer_reading`, zamknięcie alertu) są w `public`: `REVOKE EXECUTE ... FROM public, anon`, `GRANT EXECUTE ... TO authenticated`, kontrola roli i `private.is_active_member()` na początku funkcji, wpis na liście dozwolonych meta-testu. Nowa taka funkcja = dopisanie do listy i test, że rola bez uprawnień dostaje błąd (D-017).
+- Każda funkcja `SECURITY DEFINER`: `SET search_path = ''` i w pełni kwalifikowane nazwy (`public.reservations`).
 - W politykach używaj `(select auth.uid())` zamiast `auth.uid()` i `private.has_role(...)` do sprawdzania ról. Każda polityka sprawdza też `private.is_active_member()` (domena lub zaproszenie + `is_active`).
 - Widoki zawsze z `with (security_invoker = true)`.
 - Tabele audytowane (reservations, vehicle_usages, odometer_readings, user_roles, invitations, alerts): trigger audytu w tej samej migracji co zmiana.

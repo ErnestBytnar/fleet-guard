@@ -26,6 +26,31 @@
 
 ## Wpisy
 
+### D-018: Bez podsumowania alertu przez AI w MVP
+- Data: 2026-12-11 | Faza: 1 | Status: PRZYJĘTA
+- Kontekst: „mile widziane” w zadaniu: podsumowanie alertu przez AI bez wysyłania danych osobowych do zewnętrznego modelu.
+- Rozważane opcje: a) nie budować w MVP; b) wysyłać tylko kod reguły i liczby (bez dat, auta, osób); c) lokalny model.
+- Decyzja: a.
+- Dlaczego: auto + godziny da się powiązać z osobą przez rezerwacje, więc to nadal dane osobowe (pseudonimowe);
+  b) daje podsumowanie o niskiej wartości; c) niewykonalne na darmowym Vercelu. Wyjaśnienie alertu i tak jest tekstem z danymi źródłowymi.
+- Koszt / ryzyko: rezygnujemy z punktu „mile widziane”.
+- Skąd pomysł: propozycja AI przyjęta.
+- Ślad: analiza §7, Z-15.
+
+### D-017: Funkcje wołane przez API w `public`, pomocnicze w `private`
+- Data: 2026-12-11 | Faza: 1 | Status: PRZYJĘTA
+- Kontekst: funkcja wołana przez `/rpc` z JWT użytkownika musi być w schemacie wystawionym przez API; CLAUDE.md
+  wymagał `private.admin_set_role()`, a reguła SQL trzymała wszystkie funkcje `SECURITY DEFINER` w `private`.
+- Rozważane opcje: A) wołane przez API w `public` (kontrola roli w środku, `GRANT` tylko `authenticated`, lista dozwolonych
+  meta-testu); B) zostają w `private`, Server Action woła je kluczem secret; C) wrapper `SECURITY INVOKER` w `public` + `USAGE` na `private`.
+- Decyzja: A.
+- Dlaczego: B traci `auth.uid()` (w dzienniku „system” zamiast admina) i przenosi granicę bezpieczeństwa do kodu aplikacji;
+  C daje tę samą ekspozycję co A przy większej ilości kodu.
+- Koszt / ryzyko: każda funkcja w `public` jest atakowalna przez API, więc musi być na liście dozwolonych meta-testu
+  i mieć test odmowy dla roli bez uprawnień.
+- Skąd pomysł: problem wykryty przez AI przy §6, wybór wariantu mój.
+- Ślad: CLAUDE.md, `.claude/rules/database.md`, `.claude/agents/security-reviewer.md`, analiza §6.
+
 ### D-016: Uszczelnienie uprawnień Claude Code
 - Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
 - Kontekst: przegląd F0-1 wykazał luki: `.env*` nie był w `.gitignore` (ryzyko commita sekretów); `Read(./.env)` nie obejmował podkatalogów (`supabase/.env`); blokady `db reset --linked` i `db push` dało się obejść przez `npx` i `pnpm exec`.

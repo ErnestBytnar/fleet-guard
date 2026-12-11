@@ -9,7 +9,7 @@ Dostajesz listę zmienionych plików albo opis zmiany. Przeczytaj je i powiązan
 
 Sprawdź:
 1. Każda tabela w `public` ma włączone RLS i polityki dla każdej roli. Na `audit_log` nie ma polityk UPDATE ani DELETE.
-2. Funkcje `SECURITY DEFINER`: `SET search_path = ''`, kwalifikowane nazwy, `REVOKE EXECUTE` od public/anon/authenticated, kontrola roli wewnątrz funkcji.
+2. Funkcje `SECURITY DEFINER`: `SET search_path = ''`, kwalifikowane nazwy, kontrola roli wewnątrz funkcji. W `private`: `REVOKE EXECUTE` od public/anon/authenticated. W `public` (wołane przez `/rpc`): `REVOKE` od public/anon, `GRANT` tylko `authenticated`, obecność na liście dozwolonych meta-testu (D-017).
 3. Użytkownik nie może zmienić własnej roli żadną drogą: bezpośrednim zapisem do tabeli, przez RPC ani przez `user_metadata`.
 4. Widoki mają `security_invoker = true`; żadna nowa tabela nie trafia do Realtime.
 5. Sekrety są tylko w modułach `server-only`; brak `NEXT_PUBLIC_` dla sekretów; sekrety nie trafiają do logów.
