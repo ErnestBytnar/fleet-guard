@@ -320,6 +320,83 @@ natychmiast przy podejrzeniu wycieku):
 5. Przy wycieku dodatkowo: sprawdź, czy auto jest zamknięte, i przejrzyj zdarzenia w aplikacji Tesla; ustal
    okres ekspozycji; sprawdź logi Vercel (czy token nie był logowany); notatka w `docs/incydenty/`.
 
+## 6. Model danych
+
+Wszystkie tabele w `public` mają RLS; każda polityka sprawdza też `private.is_active_member()`.
+
+| Tabela | Najważniejsze kolumny | Ograniczenia w bazie |
+|---|---|---|
+| `vehicles` | rejestracja, `kind` (spalinowe/EV), `tank_capacity_l`, `norm_l_per_100`, `vin` | `numeric` dla litrów |
+| `fuel_cards` | `vehicle_id`, `last4`, `active` | unikalna para karta–auto (R-08) |
+| `allowed_domains`, `invitations` | domena; e-mail, rola, `expires_at`, `used_at` | zaproszenie wygasa (Z-17) |
+| `profiles` | `user_id`, e-mail, nazwa, `is_active` | |
+| `user_roles` | `user_id` (PK), `role` (employee/accounting/admin) | jedna rola na osobę; zapis tylko przez `admin_set_role()`; zakaz usunięcia ostatniego admina (Z-01, Z-18) |
+| `reservations` | `vehicle_id`, `user_id`, `period tstzrange '[)'`, `purpose`, `status`, `created_at` | `EXCLUDE` na nakładanie; długość ≤ [Z]; pracownik bez startu wstecz (Z-05, Z-06) |
+| `vehicle_usages` | `reservation_id`, `issued_at`, `returned_at` | wcześniejszy zwrot skraca `period` rezerwacji (trigger) |
+| `odometer_readings` | `vehicle_id`, `read_at`, `value_km`, `source` (manual/tessie), `usage_id`, `voided_reason` | zgodność z czasem odczytu i limit na dobę [Z] (trigger z blokadą auta); bez DELETE; UPDATE tylko przez funkcję unieważnienia (Z-04) |
+| `fuel_imports` | sha256 pliku, kto, kiedy, raport wierszy | import robi admin (księgowość tylko czyta) |
+| `fuel_transactions` | `vehicle_id`, `card_last4`, `occurred_at`, stacja, `liters numeric(6,2)`, `amount_pln numeric(10,2)`, podpis, `reservation_id`, `import_id` | `liters > 0`; klucz unikalności [Z: F5]; import tylko dopisuje (Z-13) |
+| `tesla_drives`, `tesla_charges` | `external_id` (unique), czasy, km lub kWh, koszt, `charger_type` (company/supercharger/other), `reservation_id` | brak kolumn na lokalizację (Z-14) |
+| `sync_runs` | czas, status, liczba nowych rekordów, błąd | |
+| `alerts`, `alert_people` | `rule_code`, `vehicle_id`, `period`, priorytet, wyjaśnienie, `evidence jsonb`, `dedupe_key` (unique), status, `closed_by`, `close_comment`; osoby powiązane | komentarz przy zamknięciu; zamykający spoza osób powiązanych; brak DELETE (Z-07) |
+| `audit_log` | `at`, `actor`, tabela, `row_id`, akcja, `old`/`new jsonb`, `prev_hash`, `hash` | dopisuje tylko trigger; `REVOKE` + triggery blokujące (Z-09) |
+
+**Przypisanie danych do osoby (wymaganie 8):** transakcja, przejazd i ładowanie dostają `reservation_id`
+rezerwacji utworzonej wcześniej (Z-06), która obejmuje czas zdarzenia (±30 min). Zdarzenie poza rezerwacją
+nie należy do nikogo; widzi je tylko admin i księgowość. Nie przypisujemy po podpisie (§1.3).
+
+| Dane | Pracownik | Księgowość | Admin |
+|---|---|---|---|
+| zajętość aut (auto + okres, bez nazwiska) | funkcja `vehicle_availability()` | j.w. | j.w. |
+| rezerwacje, wydania, liczniki | swoje: odczyt i tworzenie | odczyt | pełny, przez dziennik |
+| transakcje paliwa, przejazdy i ładowania Tesli | swoje (przez `reservation_id`) | odczyt | odczyt, import |
+| alerty, osoby powiązane | — | odczyt | odczyt, zamknięcie |
+| dziennik zmian | — | — | odczyt |
+| role, zaproszenia, domeny | własna rola | własna rola | przez `admin_set_role()` |
+
+**Zajętość:** widok z `security_invoker` nie wystarczy, bo RLS pokazuje pracownikowi tylko jego rezerwacje.
+Dlatego `vehicle_availability(od, do)` to funkcja `SECURITY DEFINER` zwracająca **wyłącznie** `vehicle_id`
+i `period` (bez `user_id` i celu), z ograniczonym zakresem dat, z kontrolą `is_active_member()`, wołalna
+tylko przez `authenticated`. Jest na liście dozwolonych w meta-teście (Z-19).
+
+```sql
+-- Z-05: bez nakładania się rezerwacji (anulowane nie blokują)
+alter table public.reservations add constraint reservations_no_overlap
+  exclude using gist (vehicle_id with =, period with &&) where (status <> 'cancelled');
+
+-- Z-04: licznik zgodny z czasem; blokada auta, żeby dwa równoległe zapisy nie ominęły sprawdzenia
+create function private.check_odometer() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.vehicles v where v.id = new.vehicle_id for update;
+  if exists (select 1 from public.odometer_readings r
+             where r.vehicle_id = new.vehicle_id and r.voided_reason is null
+               and ((r.read_at < new.read_at and r.value_km > new.value_km)
+                 or (r.read_at > new.read_at and r.value_km < new.value_km))) then
+    raise exception 'Licznik niezgodny z odczytami wcześniejszymi lub późniejszymi';
+  end if;
+  -- + limit przyrostu na dobę względem najbliższego wcześniejszego odczytu [Z]
+  return new;
+end $$;
+
+-- Z-04: unieważnienie odczytu zmienia wyłącznie voided_reason (z NULL na tekst)
+create function private.guard_odometer_update() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if old.voided_reason is not null or new.voided_reason is null
+     or (to_jsonb(new) - 'voided_reason') <> (to_jsonb(old) - 'voided_reason') then
+    raise exception 'Odczyt licznika można tylko unieważnić, z uzasadnieniem';
+  end if;
+  return new;
+end $$;
+-- UPDATE odebrany wszystkim rolom API; unieważnia tylko funkcja admina void_odometer_reading(id, powód)
+-- (SECURITY DEFINER, kontrola roli admin w środku, na liście dozwolonych meta-testu)
+
+-- Z-07: zamknięcie alertu tylko z komentarzem
+alter table public.alerts add constraint alerts_close_needs_comment
+  check (status <> 'closed' or (closed_by is not null and length(trim(close_comment)) >= 10));
+```
+
 ## Tesla: przechowywanie danych i dostęp
 
 **Przechowujemy:** czas startu i końca przejazdu, km, licznik przed i po, czas i kWh ładowania, koszt,
