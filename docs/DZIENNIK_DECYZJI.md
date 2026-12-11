@@ -1,0 +1,161 @@
+# Dziennik decyzji
+
+> Jedno miejsce, w którym widać, **co** postanowiłem, **dlaczego** i **co odrzuciłem**.
+> Zasady:
+> - Nowa decyzja = nowy wpis na górze listy (najnowsze pierwsze).
+> - **Nie kasuję i nie przepisuję starych wpisów.** Gdy zmieniam zdanie, dodaję nowy wpis,
+>   a stary oznaczam jako `ZASTĄPIONA przez D-0xx`. Historia zmian zdania to wartość, a nie wstyd.
+> - Wpis ma 5–10 linijek. Jeśli nie umiem napisać „dlaczego”, decyzja nie jest gotowa.
+> - Statusy: `PROPOZYCJA` (do akceptacji), `PRZYJĘTA`, `DO DECYZJI` (czekam na informację), `ZASTĄPIONA przez D-0yy`.
+
+## Szablon wpisu
+
+```
+### D-0xx: <krótki tytuł>
+- Data: RRRR-MM-DD | Faza: <0–9> | Status: PROPOZYCJA / PRZYJĘTA / DO DECYZJI / ZASTĄPIONA przez D-0yy
+- Kontekst: jaki problem rozwiązuję, co wymusiło decyzję (wymaganie, liczba, ograniczenie)
+- Rozważane opcje: A) … B) … C) …
+- Decyzja: wybieram …
+- Dlaczego: …
+- Koszt / ryzyko: co tracę, co może pójść źle
+- Skąd pomysł: mój / propozycja AI przyjęta / propozycja AI zmieniona (jak)
+- Ślad: commit / PR / sekcja analizy / test
+```
+
+---
+
+## Wpisy
+
+### D-015: Analiza w repozytorium, prowadzona w Claude Code
+- Data: 2026-12-11 | Faza: 1 | Status: PROPOZYCJA
+- Kontekst: analiza ma być oddana jako Markdown lub PDF; liczby muszą być odtwarzalne; historia pracy z AI ma być czytelna.
+- Rozważane opcje: A) czat w claude.ai, potem przeniesienie do repo; B) Claude Code w repo (`docs/analiza.md` + skrypt obliczeń).
+- Decyzja: B.
+- Dlaczego: historia promptów w jednym miejscu; historia gita pokazuje, jak analiza dojrzewała; obliczenia odtwarzalne skryptem.
+- Koszt / ryzyko: przed Fazą 1 musi być gotowe środowisko (Faza 0).
+- Skąd pomysł: propozycja AI.
+
+### D-014: Konfiguracja Claude Code w repozytorium
+- Data: 2026-12-11 | Faza: 0 | Status: PROPOZYCJA
+- Kontekst: reguły „bez wyjątków” zapisane tylko w CLAUDE.md są przestrzegane prawie zawsze, ale nie zawsze.
+- Decyzja:
+  - reguły odmowy w `.claude/settings.json` (odczyt `.env*`, reset bazy produkcyjnej) i pytanie przed `git push` / `db push`;
+  - reguły ścieżkowe w `.claude/rules/`;
+  - recenzent `security-reviewer` tylko do odczytu;
+  - skille `/nowa-regula` i `/incydent`;
+  - krótki CLAUDE.md;
+  - typecheck i lint wymusza pre-commit i CI, a nie hook `Stop`.
+- Dlaczego: zgodne z dokumentacją Claude Code (to, co musi zadziałać zawsze, idzie do reguł odmowy i hooków); procedury na zadanie na żywo są gotowe.
+- Koszt / ryzyko: wzorce reguł odmowy trzeba sprawdzić komendą `/permissions`.
+- Skąd pomysł: propozycja AI.
+
+### D-013: Bilans baku jako główna reguła paliwowa
+- Data: 2026-12-11 | Faza: 1/6 | Status: PROPOZYCJA
+- Kontekst: pojedyncze 52 l > 50 l to słaby dowód (rzeczywista pojemność bywa większa od nominalnej); atrybucja nadwyżki do paragonu daje fałszywe alarmy (Marek 10.11).
+- Decyzja: R-02 liczy maksimum po oknach (Σ litrów − pojemność × (1+t) − km × norma × (1+t)) i tworzy alert na pojazd i okres. R-03 (pojedyncza transakcja) zostaje jako słaby sygnał.
+- Dlaczego: wynik jest odporny na założenia (≥ 67 l nawet w wariancie najkorzystniejszym) i nie wskazuje osoby bez podstaw.
+- Skąd pomysł: propozycja AI.
+- Ślad: `scripts/analysis/fuel_bounds.py`, test golden.
+
+### D-012: Integracja z Tessie: jednostki, licznik, atrapa
+- Data: 2026-12-11 | Faza: 7 | Status: PROPOZYCJA
+- Kontekst: dokumentacja Tessie: `/drives` nie zwraca licznika bezwzględnego, domyślna jednostka to mile; `/state` zwraca `vehicle_state.odometer` bez parametru jednostki.
+- Decyzja:
+  - `distance_format=km`;
+  - licznik kotwiczony odczytem z `/state` (konwersja jednostek + test);
+  - atrapa na poziomie HTTP, z kształtem odpowiedzi jak w prawdziwym API;
+  - ten sam klient HTTP dla atrapy i produkcji (`TESSIE_MODE`).
+- Dlaczego: kod integracji jest testowany tak, jak będzie działał z prawdziwym API.
+- Koszt / ryzyko: jednostkę z `/state` trzeba potwierdzić na prawdziwym aucie; do tego czasu jest to opisane założenie.
+- Skąd pomysł: propozycja AI.
+
+### D-011: Klucze Supabase: publishable i secret
+- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Kontekst: nowe projekty Supabase nie mają kluczy anon i service_role; zastępują je publishable i secret.
+- Decyzja: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` w przeglądarce, `SUPABASE_SECRET_KEY` tylko na serwerze. W README: „service_role z treści zadania = secret key”.
+- Skąd pomysł: propozycja AI.
+
+### D-010: Dostęp: domena firmowa + zaproszenia z rolą
+- Data: 2026-12-11 | Faza: 3 | Status: DO DECYZJI (czekam na odpowiedź rekruterów)
+- Kontekst: nie mam domeny Google Workspace; rekruterzy mają dostać role, zanim się zalogują.
+- Rozważane opcje: A) tylko domena; B) domena + jawna lista zaproszeń z rolą (nadawaną przy pierwszym logowaniu).
+- Decyzja: wstępnie B. Hook rejestracji domyślnie odrzuca; zaproszenia zarządzane przez admina i audytowane.
+- Koszt / ryzyko: wyjątek od „tylko domena” musi być opisany w SECURITY.md.
+- Skąd pomysł: propozycja AI.
+
+### D-009: Testy uprawnień na dwóch poziomach
+- Data: 2026-12-11 | Faza: 3 | Status: PROPOZYCJA
+- Decyzja: pgTAP (polityki, constrainty, triggery, meta-testy konfiguracji) + testy API (supabase-js z kluczem publishable i prawdziwym JWT).
+- Dlaczego: wymaganie mówi o próbach „także przez bezpośrednie zapytanie do API Supabase”. Testy API są dowodem dokładnie na to, a pgTAP szybko i precyzyjnie testuje bazę.
+- Skąd pomysł: propozycja AI.
+
+### D-008: Test „golden”: dane z zadania → oczekiwane alerty
+- Data: 2026-12-11 | Faza: 6 | Status: PROPOZYCJA
+- Decyzja: test sprawdza dokładną listę alertów na danych z tabel zadania oraz **brak** alertów dla pułapek (10.11 07:50, 16.11 15:10, 17.11 różnica 1 km).
+- Dlaczego: łączy analizę (§4) z kodem; każda rozbieżność jest od razu widoczna.
+- Skąd pomysł: propozycja AI.
+
+### D-007: Gdzie żyje logika: niezmienniki w bazie, detekcja w TS
+- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Rozważane opcje: A) reguły w SQL; B) reguły w TS; C) niezmienniki (kolizje, licznik, audit) w bazie + reguły detekcji jako czyste funkcje TS z rejestrem.
+- Decyzja: C.
+- Dlaczego: baza gwarantuje to, czego nie wolno obejść; reguły w TS łatwo testować i dodawać w 45 minut na spotkaniu.
+- Koszt / ryzyko: alerty zapisuje kod serwera kluczem secret, więc tylko w jednym module (`lib/supabase/admin.ts`).
+- Skąd pomysł: propozycja AI.
+
+### D-006: Chodzący szkielet na produkcji już w Fazie 2
+- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Kontekst: v1 planu zakładała wdrożenie dopiero w Fazie 8.
+- Decyzja: w Fazie 2 na Vercel stoją logowanie Google, ograniczenie domeny, CI i migracje; potem wdrażam każdy przyrost.
+- Dlaczego: ryzyka konfiguracji (OAuth, klucze, migracje, cron) wychodzą na początku, a nie dzień przed oddaniem.
+- Skąd pomysł: propozycja AI.
+
+### D-005: Środowisko pracy przenośne między Windows i macOS
+- Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
+- Kontekst: projekt robię na Windowsie, a na spotkanie przynoszę laptopa z macOS.
+- Rozważane opcje: A) natywny Windows; B) Windows + WSL2 (Ubuntu); C) od razu tylko Mac.
+- Decyzja: B, czyli WSL2 na Windowsie, plus:
+  - `.gitattributes` (LF);
+  - przypięta wersja Node i pnpm;
+  - skrypty bez składni zależnej od systemu;
+  - testy niezależne od strefy czasowej maszyny.
+- Dlaczego: WSL2 jest najbliżej macOS, CI (Ubuntu) i Vercela (Linux). Mniej niespodzianek przy przenosinach.
+- Koszt / ryzyko: repo musi leżeć w systemie plików WSL (szybkość Dockera).
+- Skąd pomysł: propozycja AI przyjęta.
+- Ślad: Faza 0.
+
+### D-004: Synchronizacja z Tessie: dzienny cron + ręczny przycisk
+- Data: 2026-12-11 | Faza: 2 | Status: DO DECYZJI (czekam na odpowiedź rekruterów)
+- Kontekst: Vercel Hobby pozwala na cron najwyżej raz dziennie.
+- Rozważane opcje: A) dzienny cron; B) cron + przycisk „Synchronizuj teraz” dla admina;
+  C) B + zaplanowany workflow GitHub Actions wołający endpoint częściej.
+- Decyzja: wstępnie B.
+- Dlaczego: spełnia wymaganie bez płatnego planu; C dodaje drugi mechanizm do utrzymania.
+- Skąd pomysł: propozycja AI.
+
+### D-003: Agent może proponować zmiany, ale nie wprowadza ich po cichu
+- Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
+- Kontekst: sztywne kroki blokują lepsze pomysły; pełna swoboda grozi chaosem.
+- Decyzja: zasady bezpieczeństwa w CLAUDE.md są nienaruszalne, reszta jest do dyskusji.
+  Agent zgłasza propozycję przed implementacją, a ja decyduję.
+- Dlaczego: zachowuję kontrolę i korzystam z pomysłów AI; w historii widać moje decyzje.
+- Skąd pomysł: mój.
+- Ślad: CLAUDE.md, sekcja „Sposób pracy”.
+
+### D-002: Analizę liczy Claude, ja weryfikuję i decyduję
+- Data: 2026-12-11 | Faza: 1 | Status: PRZYJĘTA
+- Kontekst: zadanie dopuszcza AI; liczy się rozumowanie i umiejętność obrony wniosków.
+- Decyzja: Claude liczy krok po kroku i oznacza fakty, interpretacje i założenia;
+  ja sprawdzam wybrane liczby, wybieram założenia i akceptuję sekcje.
+- Koszt / ryzyko: muszę rozumieć każdą liczbę, bo na spotkaniu bronię jej sam.
+- Skąd pomysł: mój.
+- Ślad: PROMPTY.md, prompt A; README, sekcja „Praca z AI”.
+
+### D-001: Najpierw analiza, potem architektura i kod
+- Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
+- Kontekst: rozważałem start od architektury.
+- Rozważane opcje: A) architektura → kod → analiza; B) analiza → architektura → kod.
+- Decyzja: B.
+- Dlaczego: zadanie każe budować aplikację „według analizy”; model zagrożeń, model danych
+  i MVP to część analizy; spotkanie zaczyna się od dochodzenia.
+- Skąd pomysł: propozycja AI, przyjęta po dyskusji.

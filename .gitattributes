@@ -1,0 +1,8 @@
+# Jednolite końce linii (LF) na Windowsie/WSL2, macOS, w CI i na Vercelu
+* text=auto eol=lf
+
+# Pliki binarne bez konwersji
+*.png binary
+*.jpg binary
+*.pdf binary
+*.ico binary
