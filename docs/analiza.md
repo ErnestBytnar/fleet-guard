@@ -35,10 +35,10 @@ auto potrzebuje ok. 95 l (581 zł); na karcie jest 214 l (1305,40 zł), czyli 2,
 między tankowaniami ubywa `km × spalanie`. Poziom startowy jest nieznany. Program liniowy szuka
 **największej** ilości paliwa, która mogła fizycznie trafić do baku (wariant najkorzystniejszy dla
 kierowców); reszta z 214 l to **dolna granica** litrów, które nie trafiły do Octavii.
-Km między tankowaniami (1295 km łącznie, w tym luka 330 km): 580 / 335 / 275 / 105 [F, Z5].
+Km między tankowaniami (1295 km łącznie, w tym luka 330 km): 580 / 335 / 275 / 105 [F, ZAŁ-5].
 
 **Sprawdzenie ręczne (scenariusz B).** Paliwo wlane do baku = spalone + zmiana poziomu
-≤ 1295 × 0,065 + 50 = 84,2 + 50 = 134,2 l, więc nadwyżka ≥ 214 − 134,2 = **79,8 l** [F przy Z1–Z2].
+≤ 1295 × 0,065 + 50 = 84,2 + 50 = 134,2 l, więc nadwyżka ≥ 214 − 134,2 = **79,8 l** [F przy ZAŁ-1–ZAŁ-2].
 
 | Scenariusz | Bak | Spalanie | Sposób tankowania | Nadwyżka | Wartość |
 |---|---|---|---|---|---|
@@ -52,7 +52,7 @@ spalaniu 12,7 l/100 km (bak 55 l: 12,3), czyli prawie dwukrotności normy [F].
 
 **Okno 12.11 15:30 – 13.11 21:10** to najmocniejszy pojedynczy wynik, bo zależy tylko od pojemności
 i spalania: 41 + 48 = 89 l przy ok. 105 km jazdy (powrót z Tarnowa 85 km + 20 km), więc co najmniej
-89 − 50 − 105 × 0,065 = **32,2 l** (bak 55 l, 7,5 l/100: **26,1 l**) nie zmieściło się w baku [F przy Z1, Z2, Z4].
+89 − 50 − 105 × 0,065 = **32,2 l** (bak 55 l, 7,5 l/100: **26,1 l**) nie zmieściło się w baku [F przy ZAŁ-1, ZAŁ-2, ZAŁ-4].
 
 Czego model **nie** mówi: rozkład nadwyżki na poszczególne paragony w scenariuszach A i B to jedno
 z wielu równoważnych rozwiązań, więc nie wskazuje paragonu ani osoby. Twarde są suma i okno 12–13.11.
@@ -60,10 +60,10 @@ Model nie odróżnia też „paliwo trafiło gdzie indziej” od „licznik zani
 
 ### 1.3 Nieprawidłowości: Octavia
 
-1. **Paliwo ponad fizyczną pojemność baku** (67–98 l, okno 12–13.11: co najmniej 26–32 l) [F przy Z1–Z5].
+1. **Paliwo ponad fizyczną pojemność baku** (67–98 l, okno 12–13.11: co najmniej 26–32 l) [F przy ZAŁ-1–ZAŁ-5].
 2. **Użycie auta bez rezerwacji 06.11 18:00 – 09.11 08:00:** 330 km w liczniku [F] i transakcja w Krakowie
    w sobotę, gdy portiernia jest zamknięta [F]. Odległość odpowiada podróży Rzeszów–Kraków–Rzeszów [I].
-   Same 52 l to słaby sygnał paliwowy: przekraczają pojemność **nominalną** (50 l), ale przy Z1 (ok. 55 l)
+   Same 52 l to słaby sygnał paliwowy: przekraczają pojemność **nominalną** (50 l), ale przy ZAŁ-1 (ok. 55 l)
    zmieściłyby się w prawie pustym baku [I]. Kraków traktuję głównie jako dowód użycia auta bez rezerwacji.
 3. **Tankowanie 13.11 21:10 poza rezerwacją,** 9 h po zwrocie auta, w oknie z pkt 1 [F].
 4. **Nie** uznaję za nieprawidłowość tankowania 10.11 07:50 (10 min przed rezerwacją): najprostsze
@@ -72,13 +72,91 @@ Model nie odróżnia też „paliwo trafiło gdzie indziej” od „licznik zani
 Podpis na paragonie to dana z paragonu, a nie dowód tożsamości: PIN zna każdy, kto bierze auto [F],
 a dane nie wiążą fizycznej osoby z transakcją [I].
 
+### 1.4 Przedział strat: Octavia
+
+Paliwo, które nie trafiło do auta: **411–600 zł** (§1.2). Przejazd 330 km bez rezerwacji wyceniam od 0 zł
+(gdyby okazał się uzgodnionym wyjazdem służbowym bez wpisu, §2) przez paliwo 330 × 6,0–7,5 l/100 =
+19,8–24,8 l = **121–151 zł** [F przy ZAŁ-2] do **380 zł** jako górnej granicy: 330 km × 1,15 zł/km
+(„kilometrówka”, stawka za użycie auta prywatnego, tylko przybliżenie pełnego kosztu km, zawiera paliwo) [Z].
+
+To nie jest podwójne liczenie: bilans baku traktuje paliwo na 330 km jako zużyte w aucie, więc jego
+prywatne użycie jest osobną stratą. Kontrola (B): paliwo niezużyte na jazdy z rezerwacją =
+214 − (965 × 0,065 + 50) = 101,3 l, a suma składników 79,8 + 21,4 = 101,2 l [F].
+
+| Scenariusz | Paliwo poza autem + przejazd 330 km | Kwota |
+|---|---|---|
+| A | 67,4 + 24,8 l | 562 zł |
+| B bazowy | 79,8 + 21,4 l | **618 zł** |
+| C | 91,8 + 21,4 l | 691 zł |
+| D + kilometrówka (górna granica) | 600 + 380 zł | 980 zł |
+
+**Octavia: 411–980 zł, wariant bazowy ok. 620 zł.**
+
+### 1.5 Tesla: arkusz kontra Tessie
+
+| Dzień | Arkusz | Tessie | Wniosek |
+|---|---|---|---|
+| pon 16.11, Ewa S. 08–15 | 12 400 → 12 590 | 94 + 96 km, licznik 12 590 | zgodne [F] |
+| pon 16.11 15:10 | — | ładowarka firmowa, 36 kWh, 28,80 zł | ładowanie w firmie, bez znaczenia dla alertów [I] |
+| wt 17.11, Tomasz R. 09–17 | 12 590 → 12 760 | 85 + 86 km, licznik 12 761 | 1 km różnicy: zaokrąglenie [I] |
+| **wt 17.11 20:30 – śr 18.11 09:05** | **brak rezerwacji** | **Rzeszów → Kraków 162 km; Supercharger Kraków 22:20, 38 kWh, 95 zł; Kraków → Rzeszów 165 km** | **327 km i ładowanie poza firmą bez rezerwacji** [F] |
+| czw 19.11, Anna K. 08–12 | **start 12 760**, koniec 12 790 | 15 + 15 km, licznik 13 088 → 13 118 | km zgodne (30), **start zaniżony o 328 km** [F] |
+
+- Arkusz ukrywa 327 km [F]. 19.11 wpisano jako start wartość końcową z poprzedniego wiersza zamiast stanu
+  z auta [I]. Ta sama słabość ręcznego wpisu ukryła lukę w Octavii.
+- **Którym danym ufać:** licznikowi i czasom z Tessie. Pochodzą z auta, są ciągłe (8/8 kontroli
+  `licznik_poprzedni + km = licznik`) i trudniej je zmienić [I]. Arkusz zostaje źródłem tego, kto zamierzał
+  jechać i po co. **Tessie nie mówi, kto prowadził** [F].
+- Wieczorem 17.11 portiernia była prawdopodobnie zamknięta [ZAŁ-8], a Teslę otwiera też klucz w telefonie.
+  Wiemy tylko, że klucz na stałe ma Tomasz R., nie wiemy, kto jeszcze [F]. To wskazuje dane do zebrania
+  (lista kluczy, logi portierni), a nie osobę.
+- **Koszt:** energia na 327 km to 49–62 kWh [ZAŁ-6]. Supercharger dał 38 kWh za 95 zł (2,50 zł/kWh),
+  resztę ładowarka firmowa po 0,80 zł/kWh: **104–114 zł** [ZAŁ-7]. Górna granica, czyli kilometrówka
+  jako przybliżenie: 327 × 1,15 = **376 zł**. Gdyby przejazd był uzgodniony: 0 zł.
+
+### 1.6 Suma strat (oba auta)
+
+| | Dolna granica | Wariant bazowy | Górna granica |
+|---|---|---|---|
+| Octavia: paliwo poza autem | 411 zł | 487 zł | 600 zł |
+| Octavia: przejazd 330 km | 0 zł | 131 zł | 380 zł |
+| Tesla: przejazd 327 km | 0 zł | 114 zł | 376 zł |
+| **Razem** | **411 zł** | **ok. 730 zł** | **ok. 1360 zł** |
+
+Dolna granica zakłada, że oba przejazdy bez rezerwacji były uzgodnione. Nawet wtedy zostaje 411 zł paliwa,
+które fizycznie nie mogło trafić do Octavii. Górna granica wycenia przejazdy kilometrówką (przybliżenie).
+
 ### Założenia (§1)
 
-- **Z1** Pojemność baku 50 l [F]; wariant 55 l, bo do baku zwykle wchodzi więcej niż nominalnie [Z].
-- **Z2** Spalanie 6,5 l/100 [F, średnia]; warianty 6,0 i 7,5 l/100 [Z].
-- **Z3** Odczyty licznika w arkuszu są prawdziwe [Z]. Wliczenie luki 330 km działa na korzyść kierowców:
+- **ZAŁ-1** Pojemność baku 50 l [F]; wariant 55 l, bo do baku zwykle wchodzi więcej niż nominalnie [Z].
+- **ZAŁ-2** Spalanie 6,5 l/100 [F, średnia]; warianty 6,0 i 7,5 l/100 [Z].
+- **ZAŁ-3** Odczyty licznika w arkuszu są prawdziwe [Z]. Wliczenie luki 330 km działa na korzyść kierowców:
   gdyby 45 915 było literówką, km byłoby mniej, a nadwyżka większa.
-- **Z4** Po zwrocie 13.11 o 12:00 auto nie przejechało nic przed tankowaniem o 21:10 [Z].
+- **ZAŁ-4** Po zwrocie 13.11 o 12:00 auto nie przejechało nic przed tankowaniem o 21:10 [Z].
   Do weryfikacji: następny odczyt licznika po 13.11 (nie mamy go).
-- **Z5** Tankowanie w Krakowie w połowie luki 330 km, w Tarnowie w połowie trasy 170 km [Z].
+- **ZAŁ-5** Tankowanie w Krakowie w połowie luki 330 km, w Tarnowie w połowie trasy 170 km [Z].
   Wariant „całe 330 km przed Krakowem” jest fizycznie niemożliwy (745 km na jednym baku).
+- **ZAŁ-6** Zużycie Tesli 15–18,9 kWh/100 km [Z]; 18,9 to kalibracja z 16.11 (36 kWh / 190 km) przy założeniu,
+  że ładowanie uzupełniło dokładnie energię zużytą tego dnia.
+- **ZAŁ-7** Supercharger obciąża konto firmy [Z].
+- **ZAŁ-8** Portiernia nie wydaje kluczy wieczorem w dni robocze [Z]; zadanie podaje tylko, że jest zamknięta
+  w weekendy.
+
+## Tesla: przechowywanie danych i dostęp
+
+**Przechowujemy:** czas startu i końca przejazdu, km, licznik przed i po, czas i kWh ładowania, koszt,
+**typ** ładowarki (firmowa / Supercharger / inna; potrzebny do stawki i do reguły alertu).
+**Odrzucamy przy mapowaniu:** współrzędne, adresy i nazwy miejsc, przebieg trasy, prędkości, historię
+poziomu baterii, dane kabiny i Sentry. Każdy alert (przejazd bez rezerwacji, ładowanie poza firmą bez
+rezerwacji, rozbieżność licznika) da się wyliczyć z czasu, km i typu ładowarki. Lokalizacja nie jest do tego
+potrzebna, a ujawnia życie prywatne (RODO: minimalizacja, ograniczenie celu). Koszt: aplikacja nie pokaże,
+że auto było w Krakowie. W dochodzeniu dane zostają w Tessie i można je zabezpieczyć jednorazowo,
+z udokumentowaną podstawą (§3).
+
+**Zmiany w dostępie:**
+- klucz w telefonie tylko dla imiennie wskazanych osób, z uzasadnieniem i przeglądem raz w miesiącu;
+- alert następnego dnia za przejazd bez rezerwacji (tolerancja ±30 min) i za ładowanie **poza firmą**
+  bez rezerwacji; ładowanie na firmowej ładowarce nigdy nie daje alertu (sam przejazd i tak jest sprawdzany);
+- licznik Tesli z API, nie z ręcznego wpisu;
+- regulamin użycia prywatnego (dozwolone za zgodą i rozliczeniem albo zakazane) to decyzja firmy, a nie aplikacji.
+  Brak takiej zasady to także możliwe niewinne wyjaśnienie (§2).
