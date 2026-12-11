@@ -259,17 +259,17 @@ zbierania danych, 2 tygodnie wcześniej, w regulaminie pracy (art. 22³ KP [Z]).
 ## 4. Reguły wykrywania
 
 Progi tolerancyjne jak scenariusz A w §1: bak 55 l (nominalny +10%), spalanie 7,5 l/100 (norma +15%),
-±30 min wokół rezerwacji. Alert dotyczy **auta i okresu**, wskazuje dane źródłowe i nie wskazuje winnego.
+±30 min wokół rezerwacji. Rezerwacja utworzona po zdarzeniu go nie pokrywa (Z-06). Alert dotyczy **auta i okresu**, wskazuje dane źródłowe i nie wskazuje winnego.
 
 | Reguła | Warunek | Łapie (wiersze z zadania) | Nie łapie (celowo) | Możliwe fałszywe alarmy |
 |---|---|---|---|---|
 | **R-01** Paliwo ponad pojemność | bilans baku jak w §1.2 (A), licznik w chwili transakcji jako zakres z rejestru; **jeden alert na auto i okres**, z najsilniejszym oknem | Octavia 03–13.11: **≥ 61,9 l**; najsilniejsze okno 12.11 15:30 – 13.11 21:10: **≥ 19,8 l** (89 l przy ≤ 190 km; zmieściłoby się dopiero przy ≥ 453 km). Alert podaje obie interpretacje: paliwo poza autem albo km bez zapisu | 52 l z 07.11 jako pojedyncza transakcja (52 < 55) | pomylone karty (paliwo w innym aucie firmowym), błędny odczyt licznika |
-| **R-02** Transakcja poza rezerwacją | transakcja > 30 min od każdej rezerwacji tego auta | 07.11 10:15 (sobota, brak rezerwacji); 13.11 21:10 (9 h 10 min po zwrocie) | **10.11 07:50** (10 min przed); 03.11 08:10 i 12.11 15:30 (w trakcie) | tankowanie przed wczesnym wyjazdem, rezerwacja dopisana po fakcie, czas księgowania zamiast czasu tankowania |
+| **R-02** Transakcja poza rezerwacją | transakcja > 30 min od każdej rezerwacji tego auta utworzonej przed transakcją | 07.11 10:15 (sobota, brak rezerwacji); 13.11 21:10 (9 h 10 min po zwrocie) | **10.11 07:50** (10 min przed); 03.11 08:10 i 12.11 15:30 (w trakcie) | tankowanie przed wczesnym wyjazdem, rezerwacja dopisana po fakcie, czas księgowania zamiast czasu tankowania |
 | **R-03** Spalanie okresowe auta (**niski priorytet**) | ≥ 3 transakcje i ≥ 500 km: litry bez pierwszego tankowania / km > 1,5 × norma | Octavia: 176 l / 1295 km = **13,6 l/100** (próg 9,75) | | zima, krótkie trasy, przyczepa; łapie powolne podbieranie, którego R-01 nie widzi |
 | **R-04** Luka licznika | start użycia − koniec poprzedniego > 5 km | Octavia 06.11 → 09.11: **330 km** | Tesla w arkuszu: brak luki, bo 19.11 przepisano koniec z 17.11; łapie to dopiero R-05 | przestawienie auta, serwis, myjnia, literówka (alert podaje „możliwy błąd wpisu”) |
 | **R-05** Tesla: wpis ≠ licznik z auta | \|wpis − licznik z Tessie\| > 2 km | 19.11 start: 12 760 kontra 13 088 (**328 km**) | **17.11 koniec**: 12 760 kontra 12 761 (1 km) | jednostka licznika z `/state` (prawdopodobnie mile), zaokrąglenia |
-| **R-06** Tesla: przejazd bez rezerwacji | **alert na każdy przejazd**, który zaczyna się lub kończy > 30 min poza rezerwacją | 17.11 20:30–22:10 (162 km); 18.11 07:20–09:05 (165 km) | 16.11 08:05, 19.11 08:15 (w tolerancji) | przestawienie auta, przejazd do serwisu, rezerwacja dopisana później |
-| **R-07** Tesla: ładowanie poza firmą bez rezerwacji | ładowanie nie na ładowarce firmowej, start > 30 min poza rezerwacją | 17.11 22:20 Supercharger Kraków (38 kWh, 95 zł) | **16.11 15:10** (ładowarka firmowa: nigdy alert) | ładowanie przedłużone po końcu rezerwacji |
+| **R-06** Tesla: przejazd bez rezerwacji | **alert na każdy przejazd**, który zaczyna się lub kończy > 30 min poza rezerwacją utworzoną przed przejazdem | 17.11 20:30–22:10 (162 km); 18.11 07:20–09:05 (165 km) | 16.11 08:05, 19.11 08:15 (w tolerancji) | przestawienie auta, przejazd do serwisu, rezerwacja dopisana później |
+| **R-07** Tesla: ładowanie poza firmą bez rezerwacji | ładowanie nie na ładowarce firmowej, start > 30 min poza rezerwacją utworzoną przed ładowaniem | 17.11 22:20 Supercharger Kraków (38 kWh, 95 zł) | **16.11 15:10** (ładowarka firmowa: nigdy alert) | ładowanie przedłużone po końcu rezerwacji |
 | **R-08** Karta niezgodna z autem | nr rejestracyjny transakcji ≠ auto przypisane do karty | brak w danych z zadania | | wymieniona karta niezaktualizowana w systemie |
 
 **Test golden: 9 alertów** (R-01, R-03, R-04, R-05, R-07 po jednym; R-02 i R-06 po dwa). **Bez alertu:**
@@ -279,6 +279,46 @@ Progi tolerancyjne jak scenariusz A w §1: bak 55 l (nominalny +10%), spalanie 7
 oskarżeniem po nazwisku); statystyka spalania „dla każdej osoby” (tankowań nie da się przypisać osobie, a
 profil byłby profilowaniem pracowników; liczymy tylko dla auta, R-03); „stacja w innym mieście niż cel”
 (cel to dowolny tekst, wymagałoby geolokalizacji stacji).
+
+## 5. Model zagrożeń
+
+Priorytet: **K** łamie wymaganie bezpieczeństwa z zadania albo otwiera wszystkie dane; **W** fałszuje dowody
+albo ujawnia dane osobowe; **Ś** ograniczony skutek lub trudny atak; **N** uciążliwość.
+Progi oznaczone [Z] ustalamy w fazie rezerwacji (F4).
+
+| ID | Aktor | Zagrożenie | Pr. | Zabezpieczenie | Test |
+|---|---|---|---|---|---|
+| Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`) | K | role tylko w `user_roles`; zapis wyłącznie przez `private.admin_set_role()`; roli nie czytamy z `user_metadata` | API: 4 próby |
+| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google; hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; `hd` to tylko wygoda UI | hook: domena, zaproszenie, obca, brak e-maila |
+| Z-03 | pracownik | odczyt cudzych liczników i paliwa | W | RLS: tylko własne; zajętość przez widok `security_invoker` bez danych licznika | API |
+| Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | licznik rośnie zgodnie z czasem odczytu; limit przyrostu na dobę [Z: 1000 km]; Tesla tylko z API; R-04, R-05 | pgTAP |
+| Z-05 | pracownik | blokowanie floty rezerwacjami | Ś | `EXCLUDE` na nakładanie; limit długości [Z: 14 dni] i liczby przyszłych rezerwacji [Z: 3] | pgTAP |
+| Z-06 | pracownik | rezerwacja dopisana lub zmieniona po fakcie, by „przykryć” przejazd | W | brak rezerwacji wstecz [Z: tolerancja 15 min]; **rezerwacja utworzona po zdarzeniu go nie pokrywa** (R-02, R-06, R-07 sprawdzają `created_at`); zmiany w dzienniku | pgTAP, golden |
+| Z-07 | admin | zamyka alert bez uzasadnienia albo we własnej sprawie | W | komentarz wymagany (`CHECK`); **admin nie zamyka alertu, w którym jest osobą powiązaną** (zasada dwóch par oczu, w firmie co najmniej 2 adminów); alertów nie da się usunąć; księgowość widzi zamknięte alerty z komentarzem | API |
+| Z-08 | pracownik, księgowość | wgląd w alerty o innych (stygmatyzacja) | W | alerty widzi tylko admin i księgowość; **pracownik nie widzi alertów, także o sobie**: alert to hipoteza, a dostęp do własnych danych daje wniosek z RODO | API |
+| Z-09 | admin, klucz secret | edycja lub usunięcie dziennika zmian | K | `REVOKE UPDATE/DELETE/TRUNCATE`, triggery blokujące, łańcuch hashy; nie chroni przed właścicielem bazy (SECURITY.md) | API + weryfikacja łańcucha |
+| Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej) | test: brak nazw sekretów w kodzie dla przeglądarki |
+| Z-11 | zewnętrzny, konfiguracja | cron bez sekretu; atrapa Tessie w produkcji | W | `Bearer CRON_SECRET`, odrzucenie przy braku zmiennej; `TESSIE_MODE=mock` zablokowany w produkcji | unit |
+| Z-12 | pracownik | formuła w polu tekstowym trafia do eksportu CSV | Ś | neutralizacja w `lib/csv/export` | unit |
+| Z-13 | admin | manipulacja importem (pominięcie, podmiana, duplikaty) | Ś | import tylko dopisuje; klucz unikalności; plik i raport importu w dzienniku | unit + pgTAP |
+| Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne | unit |
+| Z-15 | system | dane osobowe do zewnętrznego modelu AI | Ś | podsumowanie alertu bez danych osobowych albo bez zewnętrznego modelu (§7) | unit |
+| Z-16 | pracownik | XSS przez pola tekstowe | Ś | React escapuje tekst, bez `dangerouslySetInnerHTML`, CSP | unit |
+| Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w RLS (`private.is_active_member()`); zaproszenia wygasają | pgTAP |
+| Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
+| Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | meta-testy pgTAP w CI | pgTAP |
+| Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05 | — |
+
+**Procedura wymiany tokenu Tessie** (planowo [Z: co 90 dni] i przy odejściu osoby, która go znała;
+natychmiast przy podejrzeniu wycieku):
+1. **Podejrzenie wycieku: najpierw unieważnij stary token**, nawet kosztem przerwy w synchronizacji,
+   bo token otwiera auto. Wymiana planowa: najpierw nowy token, potem unieważnienie starego.
+2. Wygeneruj nowy token w panelu Tessie (`dash.tessie.com/settings/api`). Sposób unieważnienia starego tokenu
+   nie jest opisany w dokumentacji [Z, do sprawdzenia w panelu; w razie braku: kontakt z Tessie].
+3. Podmień `TESSIE_API_TOKEN` w zmiennych Vercel (Production) i wdróż ponownie; token nigdy nie trafia do repo.
+4. Uruchom „Synchronizuj teraz” i sprawdź wpis w `sync_runs`.
+5. Przy wycieku dodatkowo: sprawdź, czy auto jest zamknięte, i przejrzyj zdarzenia w aplikacji Tesla; ustal
+   okres ekspozycji; sprawdź logi Vercel (czy token nie był logowany); notatka w `docs/incydenty/`.
 
 ## Tesla: przechowywanie danych i dostęp
 
