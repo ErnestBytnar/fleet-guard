@@ -1,2 +1,12 @@
 # Materiały prywatne (treść zadania, plan) - nigdy do repozytorium
 .private/
+
+# Sekrety (wzorzec zmiennych zostaje w repo)
+.env*
+!.env.example
+
+# Zależności i artefakty budowania
+node_modules/
+.next/
+.vercel/
+supabase/.temp/

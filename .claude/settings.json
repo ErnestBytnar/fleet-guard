@@ -2,6 +2,12 @@
   "permissions": {
     "deny": [
       "Read(./.env)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.production)",
+      "Read(**/.env.test)",
       "Read(./.env.local)",
       "Read(./.env.production)",
       "Read(./.env.*.local)",
@@ -9,7 +15,11 @@
       "Bash(supabase db reset --linked)",
       "Bash(supabase db reset --linked *)",
       "Bash(pnpm supabase db reset --linked)",
-      "Bash(pnpm supabase db reset --linked *)"
+      "Bash(pnpm supabase db reset --linked *)",
+      "Bash(npx supabase db reset --linked)",
+      "Bash(npx supabase db reset --linked *)",
+      "Bash(pnpm exec supabase db reset --linked)",
+      "Bash(pnpm exec supabase db reset --linked *)"
     ],
     "ask": [
       "Bash(git push)",
@@ -18,6 +28,10 @@
       "Bash(supabase db push *)",
       "Bash(pnpm supabase db push)",
       "Bash(pnpm supabase db push *)",
+      "Bash(npx supabase db push)",
+      "Bash(npx supabase db push *)",
+      "Bash(pnpm exec supabase db push)",
+      "Bash(pnpm exec supabase db push *)",
       "Bash(vercel --prod)",
       "Bash(vercel --prod *)"
     ]

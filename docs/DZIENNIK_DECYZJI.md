@@ -26,6 +26,16 @@
 
 ## Wpisy
 
+### D-016: Uszczelnienie uprawnień Claude Code
+- Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
+- Kontekst: przegląd F0-1 wykazał luki: `.env*` nie był w `.gitignore` (ryzyko commita sekretów); `Read(./.env)` nie obejmował podkatalogów (`supabase/.env`); blokady `db reset --linked` i `db push` dało się obejść przez `npx` i `pnpm exec`.
+- Rozważane opcje dla `.env.*`: A) lista konkretnych wariantów (`.env.local`, `.env.*.local`, `.env.development`, `.env.production`, `.env.test`); B) `**/.env.*`, ale wtedy blokuje też `.env.example` (reguły uprawnień nie mają negacji, a `deny` wygrywa z `allow`).
+- Decyzja: A. Dodatkowo `**/.env`, warianty `npx` i `pnpm exec` (reset w `deny`, push w `ask`), w `.gitignore` `.env*` z wyjątkiem `.env.example` oraz artefakty budowania. Bez hooka na Bash.
+- Dlaczego: `.env.example` ma zostać czytelny; push na produkcję będzie potrzebny, ale zawsze za moją zgodą. Test na atrapie `.env` pokazał, że reguły `Read` blokują też `cat .env` i `grep` po ścieżce bezwzględnej, więc hook nie jest potrzebny.
+- Koszt / ryzyko: plik o nietypowej nazwie (np. `.env.staging`) nie jest chroniony przed odczytem; nie sprawdzono, czy reguły obejmują odczyt przez interpreter (np. Python); wzorce poleceń da się obejść innymi formami wywołania, więc to ograniczenie wygody, nie granica bezpieczeństwa.
+- Skąd pomysł: propozycja AI (przegląd F0-1), zmieniona: wariant A zamiast `**/.env.*`, push w `ask`.
+- Ślad: commit `chore: uszczelnienie uprawnień`.
+
 ### D-015: Analiza w repozytorium, prowadzona w Claude Code
 - Data: 2026-12-11 | Faza: 1 | Status: PROPOZYCJA
 - Kontekst: analiza ma być oddana jako Markdown lub PDF; liczby muszą być odtwarzalne; historia pracy z AI ma być czytelna.
