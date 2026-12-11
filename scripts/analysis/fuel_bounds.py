@@ -17,14 +17,11 @@ PRICE = 6.10
 FILLS = [("03.11 08:10 Orlen Rzeszów", 38), ("07.11 10:15 Shell Kraków", 52),
          ("10.11 07:50 Orlen Rzeszów", 35), ("12.11 15:30 Orlen Tarnów", 41),
          ("13.11 21:10 Orlen Rzeszów", 48)]
-# km między kolejnymi tankowaniami (wariant bazowy: Kraków w połowie luki 330 km,
-# Tarnów w połowie trasy 170 km)
+# km między kolejnymi tankowaniami: Kraków w połowie luki 330 km (Rzeszów -> Kraków -> Rzeszów),
+# Tarnów w połowie trasy 170 km (tankowanie w Tarnowie, więc powrót 85 km musiał nastąpić po nim).
+# Wariant "całe 330 km przed Krakowem" jest fizycznie niespójny: przy 7,5 l/100 auto nie przejechałoby
+# 745 km na jednym baku 55 l (model LP zwraca wtedy brak rozwiązania).
 KM_BASE = [190 + 35 + 190 + 165, 165 + 170, 190 + 85, 85 + 20]
-# wariant "konserwatywny": cała trasa do Tarnowa i z powrotem (170 km) liczona PRZED tankowaniem 12.11
-# (więcej miejsca w baku przy 12.11, mniej km między 12.11 a 13.11). Kraków zostaje w połowie luki:
-# przy 7,5 l/100 auto nie przejechałoby 745 km na jednym baku 55 l, więc wariant "całe 330 km przed
-# Krakowem" jest fizycznie niespójny (model LP zwraca wtedy brak rozwiązania).
-KM_CONS = [190 + 35 + 190 + 165, 165 + 170, 190 + 170, 20]
 
 
 def min_diverted(cap, c, km, fill_to_full=False):
@@ -62,8 +59,7 @@ print("Km między 1. a ostatnim tankowaniem:", sum(KM_BASE), "(kontrola: 46465-4
 print()
 print(f"{'scenariusz':52} {'nadwyżka l':>10} {'zł':>8}")
 for name, cap, c, km, full in [
-    ("A najkorzystniejszy: bak 55 l, 7,5 l/100, km konserw.", 55, 0.075, KM_CONS, False),
-    ("A' bak 55 l, 7,5 l/100, km bazowe", 55, 0.075, KM_BASE, False),
+    ("A najkorzystniejszy: bak 55 l, 7,5 l/100", 55, 0.075, KM_BASE, False),
     ("B bazowy: bak 50 l, 6,5 l/100, dowolny poziom startowy", 50, 0.065, KM_BASE, False),
     ("C praktyka 'do pełna': bak 50 l, 6,5 l/100", 50, 0.065, KM_BASE, True),
     ("D pesymistyczny: do pełna, bak 50 l, 6,0 l/100", 50, 0.060, KM_BASE, True),
@@ -76,8 +72,8 @@ for cap in (50, 55):
     print(f"Spalanie, przy którym nadwyżka znika (bak {cap} l): "
           f"{(214 - cap) / 1295 * 100:.1f} l/100 km (norma 6,5)")
 print()
-# Okna: dolna granica dla pary 12.11+13.11 (bak 55, 7,5 l/100, km konserwatywne: 20 km)
-for cap, c, km45 in [(50, 0.065, 105), (55, 0.075, 105), (55, 0.075, 20)]:
+# Okno: dolna granica dla pary 12.11+13.11 (105 km między tankowaniami: powrót z Tarnowa + 20 km)
+for cap, c, km45 in [(50, 0.065, 105), (55, 0.075, 105)]:
     print(f"Okno 12.11+13.11 (bak {cap}, {c*100:.1f} l/100, {km45} km między): "
           f"{89 - cap - km45 * c:.1f} l nie mogło trafić do baku")
 print()
