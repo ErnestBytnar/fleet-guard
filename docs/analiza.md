@@ -195,14 +195,59 @@ N1 i N3, ale nie 330 km; uzgodniony wyjazd wyjaśnia N2 i T1, ale nie okno 12–
 z kilku źródeł, a nie rozmowa z jedną osobą.
 
 **Kolejność zbierania (szczegóły w §3):**
-1. komputer pokładowy Octavii: zdjęcie średniego spalania i licznika, zanim ktoś go wyzeruje (każda jazda rozmywa średnią);
-2. monitoring stacji: nagrania często znikają po kilku dniach lub tygodniach [Z];
+1. monitoring stacji: nagrania znikają najszybciej, często po kilku dniach lub tygodniach [Z];
+2. komputer pokładowy Octavii: zdjęcie średniego spalania i licznika, zanim ktoś go wyzeruje (każda jazda rozmywa średnią);
 3. historia wersji arkusza: eksport, zanim ktoś zmieni wpisy;
 4. szczegóły transakcji od operatora kart;
 5. rejestr portierni;
 6. transakcje i liczniki pozostałych aut;
 7. lista kluczy Tesli;
 8. dopiero potem rozmowy.
+
+## 3. Plan dalszego postępowania
+
+**Zespół** (wiedzą tylko ci, którzy muszą): prezes (zleceniodawca), kadry (prawo pracy, RODO), księgowość
+(kwoty i dokumenty), inspektor ochrony danych, jeśli jest. Osoby wymienione w danych nie wchodzą do zespołu
+i nie dostają informacji przed rozmową.
+
+**Dzień 0: zabezpieczenie dowodów** (kopie z datą i nazwiskiem zabezpieczającego; oryginałów nie zmieniamy):
+1. Prośba do stacji (Shell Kraków 07.11, Orlen Tarnów 12.11, Orlen Rzeszów 13.11) o zabezpieczenie nagrań.
+   Wydają je zwykle tylko policji, ale zabezpieczyć mogą na prośbę firmy [Z].
+2. Zdjęcie komputera pokładowego Octavii (średnie spalanie, licznik).
+3. Eksport historii wersji arkusza.
+4. Od operatora kart: transakcje **wszystkich trzech kart** z dystrybutorem, rodzajem paliwa i czasem autoryzacji.
+5. Kopia rejestru portierni za 02–19.11.
+6. Tesla: jednorazowy eksport z Tessie tylko dla przejazdów 17–18.11: **miejsce startu i końca, bez trasy GPS**.
+   Przechowywany osobno, dostęp tylko dla zespołu, usuwany po zamknięciu sprawy; podstawa i zakres w notatce.
+
+**Dzień 0–1: zabezpieczenia dla wszystkich**, nie wobec jednej osoby: nowy PIN kart, limity u operatora
+(litry na transakcję, rodzaj paliwa) [Z: jeśli operator je oferuje], przegląd kluczy Tesli w telefonach,
+obowiązek wpisu licznika z auta.
+
+**Dni 1–7: analiza** danych według §2; wyniki zapisane neutralnie („karta X, transakcja Y, dane Z”).
+
+**Potem: rozmowy wyjaśniające** z osobami powiązanymi z danymi, przy udziale kadr, z protokołem. Osoba widzi
+dane i może się do nich odnieść. Pytamy o fakty („czy wiesz, gdzie była karta 07.11?”), nie o winę.
+
+**Termin** [Z, do potwierdzenia przez prawnika]: rozwiązanie umowy bez wypowiedzenia z winy pracownika jest
+możliwe w ciągu miesiąca od uzyskania wiadomości o okolicznościach (art. 52 § 2 KP), więc zbieranie danych
+ma trwać dni, nie tygodnie. Analiza nie przesądza o takich krokach; chodzi o to, by żadna opcja nie przepadła
+przez zwłokę. Decyzję (zamknięcie sprawy jako błąd procesu, rozliczenie, postępowanie dyscyplinarne,
+zawiadomienie policji) podejmuje zarząd po zebraniu danych.
+
+**Czego nie robić:** konfrontować przed zabezpieczeniem danych; mówić o podejrzeniach innym pracownikom;
+wnioskować z samego podpisu na paragonie; blokować karty lub klucza jednej osobie (sygnał oskarżenia);
+instalować ukrytych lokalizatorów lub kamer, sprawdzać prywatnych profili i telefonów; potrącać z pensji bez
+pisemnej zgody (art. 91 KP [Z]); zmieniać danych źródłowych; wysyłać danych osobowych do zewnętrznych
+narzędzi, także AI.
+
+**Prywatność:** podstawa to prawnie uzasadniony interes pracodawcy, czyli ochrona mienia (art. 6 ust. 1 lit. f
+RODO). Tylko dane z 02–19.11 i tylko o tych autach; lokalizacja Tesli jednorazowo i poza aplikacją; dostęp
+tylko dla zespołu; przechowywanie do zamknięcia sprawy i ewentualnych roszczeń [Z].
+**Trzeba sprawdzić, czy pracownicy wiedzą, że Tessie zbiera dane o przejazdach Tesli.** Jeśli nie, te dane
+mogą zostać podważone jako dowód, a samo ich zbieranie wymaga uporządkowania.
+Na przyszłość: przed uruchomieniem aplikacji pracownicy dostają informację o celu, zakresie i sposobie
+zbierania danych, 2 tygodnie wcześniej, w regulaminie pracy (art. 22³ KP [Z]).
 
 ## Tesla: przechowywanie danych i dostęp
 
