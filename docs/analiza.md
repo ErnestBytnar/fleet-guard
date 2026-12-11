@@ -142,6 +142,68 @@ które fizycznie nie mogło trafić do Octavii. Górna granica wycenia przejazdy
 - **ZAŁ-8** Portiernia nie wydaje kluczy wieczorem w dni robocze [Z]; zadanie podaje tylko, że jest zamknięta
   w weekendy.
 
+## 2. Alternatywne wyjaśnienia
+
+Dla każdej nieprawidłowości szukam wyjaśnień, które nie wskazują konkretnej osoby, i danych, które je
+potwierdzą albo wykluczą.
+
+**N1. Paliwo ponad pojemność baku (67–98 l; okno 12–13.11: ≥ 26 l)**
+
+| Wyjaśnienie | Co potwierdzi albo wykluczy |
+|---|---|
+| Kartą Octavii zatankowano inne auto firmowe (pomylone karty); firma nie traci paliwa, tylko źle je rozlicza | transakcje i liczniki dwóch pozostałych aut |
+| Błąd stacji lub rozliczenia (podwójne obciążenie, zła ilość) | szczegóły od operatora kart: dystrybutor, rodzaj paliwa, czas autoryzacji; faktura zbiorcza |
+| Paliwo do kanistra na potrzeby firmy | administracja, ewidencja sprzętu |
+| Rodzaj paliwa niezgodny z autem | szczegóły transakcji; niezgodność przesądza, że paliwo nie trafiło do Octavii |
+| Karta użyta przez osobę spoza kierowców (PIN mógł wyjść poza krąg kierowców) | miejsce przechowywania karty; monitoring stacji |
+| Wyciek lub usterka (potrzebne spalanie 12,7 l/100) | **komputer pokładowy** (średnie spalanie), serwis; wyciek ok. 30 l w półtora dnia byłby zauważalny [I] |
+| Licznik w arkuszu zaniżony, auto jechało więcej | **komputer pokładowy**, odczyt licznika z auta, historia serwisowa; nie wyjaśnia okna 12–13.11 bez ponad 600 km jazdy po 13.11 12:00 |
+
+Komputer pokładowy rozstrzyga dwie rzeczy naraz: średnia ok. 6,5 l/100 wyklucza usterkę i „wyższe spalanie”,
+a średnia ok. 12–13 l/100 wskazuje usterkę albo niezapisane kilometry [I].
+
+**N2. 330 km bez rezerwacji, transakcja w Krakowie w sobotę**
+
+| Wyjaśnienie | Co potwierdzi albo wykluczy |
+|---|---|
+| Uzgodniony wyjazd służbowy bez wpisu | delegacja, kalendarz, zgoda przełożonego, faktury (hotel, parking) |
+| Kluczyki nie wróciły po 06.11, auto wziął ktoś inny | rejestr portierni (kto pobrał i oddał kluczyki 06.11) |
+| Literówka w odczycie 09.11 (45 915) | częściowo wykluczona [F]: kolejne odczyty ciągną się od 45 915; **historia wersji arkusza** (kto i kiedy wpisał tę wartość, czy była zmieniana) |
+| Karta użyta w Krakowie bez auta | miejsce przechowywania karty; wtedy 330 km i Kraków to dwie sprawy |
+
+**N3. Tankowanie 13.11 21:10 poza rezerwacją**
+
+| Wyjaśnienie | Co potwierdzi albo wykluczy |
+|---|---|
+| Kartą Octavii zatankowano inne auto firmowe | transakcje innych kart tego wieczoru, liczniki innych aut |
+| Na paragonie czas rozliczenia, a nie tankowania | czas autoryzacji od operatora kart |
+| Auto wzięte po zwrocie na nieopisane zadanie służbowe | rejestr portierni, następny odczyt licznika po 13.11 (ZAŁ-4) |
+
+**T1. Tesla: 327 km i Supercharger 17–18.11 bez rezerwacji**
+
+| Wyjaśnienie | Co potwierdzi albo wykluczy |
+|---|---|
+| Uzgodniony wyjazd (np. spotkanie w Krakowie 18.11 rano); z kluczem w telefonie nikt nie idzie do portierni, więc łatwo pominąć wpis | delegacja, kalendarz, zgoda przełożonego |
+| Jechała inna osoba z kluczem w telefonie albo kartą-kluczem | lista kluczy sparowanych z autem, rejestr wydań karty-klucza; czy Tesla/Tessie zapisuje użyty klucz [Z, do sprawdzenia] |
+
+**T2. Tesla 19.11: start zaniżony o 328 km.** Najprostsze wyjaśnienie to przepisanie wartości z poprzedniego
+wiersza zamiast odczytu z auta, czyli błąd procesu [I]. Potwierdzi lub wykluczy to **historia wersji arkusza**
+(kto i kiedy wpisał 12 760, czy wartość była zmieniana) i rozmowa o sposobie wypełniania arkusza.
+
+**Wniosek [I]:** żadne pojedyncze niewinne wyjaśnienie nie tłumaczy wszystkiego. Pomylone karty wyjaśniają
+N1 i N3, ale nie 330 km; uzgodniony wyjazd wyjaśnia N2 i T1, ale nie okno 12–13.11. Potrzebne są dane
+z kilku źródeł, a nie rozmowa z jedną osobą.
+
+**Kolejność zbierania (szczegóły w §3):**
+1. komputer pokładowy Octavii: zdjęcie średniego spalania i licznika, zanim ktoś go wyzeruje (każda jazda rozmywa średnią);
+2. monitoring stacji: nagrania często znikają po kilku dniach lub tygodniach [Z];
+3. historia wersji arkusza: eksport, zanim ktoś zmieni wpisy;
+4. szczegóły transakcji od operatora kart;
+5. rejestr portierni;
+6. transakcje i liczniki pozostałych aut;
+7. lista kluczy Tesli;
+8. dopiero potem rozmowy.
+
 ## Tesla: przechowywanie danych i dostęp
 
 **Przechowujemy:** czas startu i końca przejazdu, km, licznik przed i po, czas i kWh ładowania, koszt,
