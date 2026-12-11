@@ -35,24 +35,30 @@ auto potrzebuje ok. 95 l (581 zł); na karcie jest 214 l (1305,40 zł), czyli 2,
 między tankowaniami ubywa `km × spalanie`. Poziom startowy jest nieznany. Program liniowy szuka
 **największej** ilości paliwa, która mogła fizycznie trafić do baku (wariant najkorzystniejszy dla
 kierowców); reszta z 214 l to **dolna granica** litrów, które nie trafiły do Octavii.
-Km między tankowaniami (1295 km łącznie, w tym luka 330 km): 580 / 335 / 275 / 105 [F, ZAŁ-5].
+Stan licznika w chwili tankowania przyjmuję jako **zakres z rejestru** [F]: w trakcie rezerwacji od startu
+do końca, poza rezerwacją od ostatniego zwrotu do następnego startu; model wybiera stan najkorzystniejszy
+dla kierowców. Tyle samo wie aplikacja, więc reguła R-01 (§4) podaje te same liczby. Wariant „przy ZAŁ-5”
+(Kraków w połowie luki, Tarnów w połowie trasy) podaję dla porównania.
 
 **Sprawdzenie ręczne (scenariusz B).** Paliwo wlane do baku = spalone + zmiana poziomu
 ≤ 1295 × 0,065 + 50 = 84,2 + 50 = 134,2 l, więc nadwyżka ≥ 214 − 134,2 = **79,8 l** [F przy ZAŁ-1–ZAŁ-2].
 
 | Scenariusz | Bak | Spalanie | Sposób tankowania | Nadwyżka | Wartość |
 |---|---|---|---|---|---|
-| A najkorzystniejszy | 55 l | 7,5 l/100 | dowolny | 67,4 l | 411 zł |
+| A najkorzystniejszy | 55 l | 7,5 l/100 | dowolny | **61,9 l** | **377 zł** |
 | B bazowy | 50 l | 6,5 l/100 | dowolny | 79,8 l | 487 zł |
-| C „do pełna” | 50 l | 6,5 l/100 | każde do pełna | 91,8 l | 560 zł |
-| D pesymistyczny | 50 l | 6,0 l/100 | każde do pełna | 98,3 l | 600 zł |
+| C „do pełna” (km przy ZAŁ-5) | 50 l | 6,5 l/100 | każde do pełna | 91,8 l | 560 zł |
+| D pesymistyczny (km przy ZAŁ-5) | 50 l | 6,0 l/100 | każde do pełna | 98,3 l | 600 zł |
+| *A przy ZAŁ-5 (porównanie)* | 55 l | 7,5 l/100 | dowolny | *67,4 l* | *411 zł* |
 
-**Paliwo, które nie trafiło do Octavii: 67–98 l, czyli 411–600 zł.** Nadwyżka znika dopiero przy
+**Paliwo, które nie trafiło do Octavii: 62–98 l, czyli 377–600 zł.** Nadwyżka znika dopiero przy
 spalaniu 12,7 l/100 km (bak 55 l: 12,3), czyli prawie dwukrotności normy [F].
 
 **Okno 12.11 15:30 – 13.11 21:10** to najmocniejszy pojedynczy wynik, bo zależy tylko od pojemności
-i spalania: 41 + 48 = 89 l przy ok. 105 km jazdy (powrót z Tarnowa 85 km + 20 km), więc co najmniej
-89 − 50 − 105 × 0,065 = **32,2 l** (bak 55 l, 7,5 l/100: **26,1 l**) nie zmieściło się w baku [F przy ZAŁ-1, ZAŁ-2, ZAŁ-4].
+i spalania: 41 + 48 = 89 l przy najwyżej 190 km jazdy według rejestru (46 275 → 46 465), więc co najmniej
+89 − 55 − 190 × 0,075 = **19,8 l** (bak 50 l, 6,5 l/100: **26,7 l**) nie zmieściło się w baku
+[F przy ZAŁ-1, ZAŁ-2, ZAŁ-4]. Żeby 89 l się zmieściło, auto musiałoby przejechać co najmniej 453 km.
+Przy ZAŁ-5 (tankowanie w Tarnowie, więc tylko 105 km do 13.11): 26,1–32,2 l.
 
 Czego model **nie** mówi: rozkład nadwyżki na poszczególne paragony w scenariuszach A i B to jedno
 z wielu równoważnych rozwiązań, więc nie wskazuje paragonu ani osoby. Twarde są suma i okno 12–13.11.
@@ -60,7 +66,7 @@ Model nie odróżnia też „paliwo trafiło gdzie indziej” od „licznik zani
 
 ### 1.3 Nieprawidłowości: Octavia
 
-1. **Paliwo ponad fizyczną pojemność baku** (67–98 l, okno 12–13.11: co najmniej 26–32 l) [F przy ZAŁ-1–ZAŁ-5].
+1. **Paliwo ponad fizyczną pojemność baku** (62–98 l, okno 12–13.11: co najmniej 19,8–26,7 l) [F przy ZAŁ-1–ZAŁ-4].
 2. **Użycie auta bez rezerwacji 06.11 18:00 – 09.11 08:00:** 330 km w liczniku [F] i transakcja w Krakowie
    w sobotę, gdy portiernia jest zamknięta [F]. Odległość odpowiada podróży Rzeszów–Kraków–Rzeszów [I].
    Same 52 l to słaby sygnał paliwowy: przekraczają pojemność **nominalną** (50 l), ale przy ZAŁ-1 (ok. 55 l)
@@ -74,23 +80,23 @@ a dane nie wiążą fizycznej osoby z transakcją [I].
 
 ### 1.4 Przedział strat: Octavia
 
-Paliwo, które nie trafiło do auta: **411–600 zł** (§1.2). Przejazd 330 km bez rezerwacji wyceniam od 0 zł
+Paliwo, które nie trafiło do auta: **377–600 zł** (§1.2). Przejazd 330 km bez rezerwacji wyceniam od 0 zł
 (gdyby okazał się uzgodnionym wyjazdem służbowym bez wpisu, §2) przez paliwo 330 × 6,0–7,5 l/100 =
-19,8–24,8 l = **121–151 zł** [F przy ZAŁ-2] do **380 zł** jako górnej granicy: 330 km × 1,15 zł/km
+19,8–24,8 l = **121–151 zł** [F przy ZAŁ-2] do **379,50 zł** jako górnej granicy: 330 km × 1,15 zł/km
 („kilometrówka”, stawka za użycie auta prywatnego, tylko przybliżenie pełnego kosztu km, zawiera paliwo) [Z].
 
 To nie jest podwójne liczenie: bilans baku traktuje paliwo na 330 km jako zużyte w aucie, więc jego
 prywatne użycie jest osobną stratą. Kontrola (B): paliwo niezużyte na jazdy z rezerwacją =
-214 − (965 × 0,065 + 50) = 101,3 l, a suma składników 79,8 + 21,4 = 101,2 l [F].
+214 − (965 × 0,065 + 50) = 101,3 l, a suma składników 79,8 + 21,45 = 101,3 l [F].
 
 | Scenariusz | Paliwo poza autem + przejazd 330 km | Kwota |
 |---|---|---|
-| A | 67,4 + 24,8 l | 562 zł |
+| A | 61,9 + 24,8 l | 528 zł |
 | B bazowy | 79,8 + 21,4 l | **618 zł** |
 | C | 91,8 + 21,4 l | 691 zł |
-| D + kilometrówka (górna granica) | 600 + 380 zł | 980 zł |
+| D + kilometrówka (górna granica) | 599,6 + 379,5 zł | 979 zł |
 
-**Octavia: 411–980 zł, wariant bazowy ok. 620 zł.**
+**Octavia: 377–979 zł, wariant bazowy ok. 620 zł.**
 
 ### 1.5 Tesla: arkusz kontra Tessie
 
@@ -118,12 +124,13 @@ prywatne użycie jest osobną stratą. Kontrola (B): paliwo niezużyte na jazdy 
 
 | | Dolna granica | Wariant bazowy | Górna granica |
 |---|---|---|---|
-| Octavia: paliwo poza autem | 411 zł | 487 zł | 600 zł |
+| Octavia: paliwo poza autem | 377 zł | 487 zł | 600 zł |
 | Octavia: przejazd 330 km | 0 zł | 131 zł | 380 zł |
 | Tesla: przejazd 327 km | 0 zł | 114 zł | 376 zł |
-| **Razem** | **411 zł** | **ok. 730 zł** | **ok. 1360 zł** |
+| **Razem** | **377 zł** | **732 zł** | **1355 zł** |
 
-Dolna granica zakłada, że oba przejazdy bez rezerwacji były uzgodnione. Nawet wtedy zostaje 411 zł paliwa,
+Kwoty liczone z niezaokrąglonych litrów (skrypt). Dolna granica zakłada, że oba przejazdy bez rezerwacji
+były uzgodnione. Nawet wtedy zostaje 377 zł paliwa,
 które fizycznie nie mogło trafić do Octavii. Górna granica wycenia przejazdy kilometrówką (przybliżenie).
 
 ### Założenia (§1)
@@ -135,7 +142,7 @@ które fizycznie nie mogło trafić do Octavii. Górna granica wycenia przejazdy
 - **ZAŁ-4** Po zwrocie 13.11 o 12:00 auto nie przejechało nic przed tankowaniem o 21:10 [Z].
   Do weryfikacji: następny odczyt licznika po 13.11 (nie mamy go).
 - **ZAŁ-5** Tankowanie w Krakowie w połowie luki 330 km, w Tarnowie w połowie trasy 170 km [Z].
-  Wariant „całe 330 km przed Krakowem” jest fizycznie niemożliwy (745 km na jednym baku).
+  Używane tylko w wariantach porównawczych i w scenariuszach C/D; wynik główny (A, B, okno) go nie wymaga.
 - **ZAŁ-6** Zużycie Tesli 15–18,9 kWh/100 km [Z]; 18,9 to kalibracja z 16.11 (36 kWh / 190 km) przy założeniu,
   że ładowanie uzupełniło dokładnie energię zużytą tego dnia.
 - **ZAŁ-7** Supercharger obciąża konto firmy [Z].
@@ -147,7 +154,7 @@ które fizycznie nie mogło trafić do Octavii. Górna granica wycenia przejazdy
 Dla każdej nieprawidłowości szukam wyjaśnień, które nie wskazują konkretnej osoby, i danych, które je
 potwierdzą albo wykluczą.
 
-**N1. Paliwo ponad pojemność baku (67–98 l; okno 12–13.11: ≥ 26 l)**
+**N1. Paliwo ponad pojemność baku (62–98 l; okno 12–13.11: ≥ 19,8 l)**
 
 | Wyjaśnienie | Co potwierdzi albo wykluczy |
 |---|---|
@@ -156,8 +163,8 @@ potwierdzą albo wykluczą.
 | Paliwo do kanistra na potrzeby firmy | administracja, ewidencja sprzętu |
 | Rodzaj paliwa niezgodny z autem | szczegóły transakcji; niezgodność przesądza, że paliwo nie trafiło do Octavii |
 | Karta użyta przez osobę spoza kierowców (PIN mógł wyjść poza krąg kierowców) | miejsce przechowywania karty; monitoring stacji |
-| Wyciek lub usterka (potrzebne spalanie 12,7 l/100) | **komputer pokładowy** (średnie spalanie), serwis; wyciek ok. 30 l w półtora dnia byłby zauważalny [I] |
-| Licznik w arkuszu zaniżony, auto jechało więcej | **komputer pokładowy**, odczyt licznika z auta, historia serwisowa; nie wyjaśnia okna 12–13.11 bez ponad 600 km jazdy po 13.11 12:00 |
+| Wyciek lub usterka (potrzebne spalanie 12,7 l/100) | **komputer pokładowy** (średnie spalanie), serwis; wyciek 20–27 l w półtora dnia byłby zauważalny [I] |
+| Licznik w arkuszu zaniżony, auto jechało więcej | **komputer pokładowy**, odczyt licznika z auta, historia serwisowa; okno 12–13.11 wymagałoby co najmniej 263 km jazdy bez zapisu (453 km zamiast najwyżej 190 km z rejestru) |
 
 Komputer pokładowy rozstrzyga dwie rzeczy naraz: średnia ok. 6,5 l/100 wyklucza usterkę i „wyższe spalanie”,
 a średnia ok. 12–13 l/100 wskazuje usterkę albo niezapisane kilometry [I].
@@ -248,6 +255,30 @@ tylko dla zespołu; przechowywanie do zamknięcia sprawy i ewentualnych roszcze�
 mogą zostać podważone jako dowód, a samo ich zbieranie wymaga uporządkowania.
 Na przyszłość: przed uruchomieniem aplikacji pracownicy dostają informację o celu, zakresie i sposobie
 zbierania danych, 2 tygodnie wcześniej, w regulaminie pracy (art. 22³ KP [Z]).
+
+## 4. Reguły wykrywania
+
+Progi tolerancyjne jak scenariusz A w §1: bak 55 l (nominalny +10%), spalanie 7,5 l/100 (norma +15%),
+±30 min wokół rezerwacji. Alert dotyczy **auta i okresu**, wskazuje dane źródłowe i nie wskazuje winnego.
+
+| Reguła | Warunek | Łapie (wiersze z zadania) | Nie łapie (celowo) | Możliwe fałszywe alarmy |
+|---|---|---|---|---|
+| **R-01** Paliwo ponad pojemność | bilans baku jak w §1.2 (A), licznik w chwili transakcji jako zakres z rejestru; **jeden alert na auto i okres**, z najsilniejszym oknem | Octavia 03–13.11: **≥ 61,9 l**; najsilniejsze okno 12.11 15:30 – 13.11 21:10: **≥ 19,8 l** (89 l przy ≤ 190 km; zmieściłoby się dopiero przy ≥ 453 km). Alert podaje obie interpretacje: paliwo poza autem albo km bez zapisu | 52 l z 07.11 jako pojedyncza transakcja (52 < 55) | pomylone karty (paliwo w innym aucie firmowym), błędny odczyt licznika |
+| **R-02** Transakcja poza rezerwacją | transakcja > 30 min od każdej rezerwacji tego auta | 07.11 10:15 (sobota, brak rezerwacji); 13.11 21:10 (9 h 10 min po zwrocie) | **10.11 07:50** (10 min przed); 03.11 08:10 i 12.11 15:30 (w trakcie) | tankowanie przed wczesnym wyjazdem, rezerwacja dopisana po fakcie, czas księgowania zamiast czasu tankowania |
+| **R-03** Spalanie okresowe auta (**niski priorytet**) | ≥ 3 transakcje i ≥ 500 km: litry bez pierwszego tankowania / km > 1,5 × norma | Octavia: 176 l / 1295 km = **13,6 l/100** (próg 9,75) | | zima, krótkie trasy, przyczepa; łapie powolne podbieranie, którego R-01 nie widzi |
+| **R-04** Luka licznika | start użycia − koniec poprzedniego > 5 km | Octavia 06.11 → 09.11: **330 km** | Tesla w arkuszu: brak luki, bo 19.11 przepisano koniec z 17.11; łapie to dopiero R-05 | przestawienie auta, serwis, myjnia, literówka (alert podaje „możliwy błąd wpisu”) |
+| **R-05** Tesla: wpis ≠ licznik z auta | \|wpis − licznik z Tessie\| > 2 km | 19.11 start: 12 760 kontra 13 088 (**328 km**) | **17.11 koniec**: 12 760 kontra 12 761 (1 km) | jednostka licznika z `/state` (prawdopodobnie mile), zaokrąglenia |
+| **R-06** Tesla: przejazd bez rezerwacji | **alert na każdy przejazd**, który zaczyna się lub kończy > 30 min poza rezerwacją | 17.11 20:30–22:10 (162 km); 18.11 07:20–09:05 (165 km) | 16.11 08:05, 19.11 08:15 (w tolerancji) | przestawienie auta, przejazd do serwisu, rezerwacja dopisana później |
+| **R-07** Tesla: ładowanie poza firmą bez rezerwacji | ładowanie nie na ładowarce firmowej, start > 30 min poza rezerwacją | 17.11 22:20 Supercharger Kraków (38 kWh, 95 zł) | **16.11 15:10** (ładowarka firmowa: nigdy alert) | ładowanie przedłużone po końcu rezerwacji |
+| **R-08** Karta niezgodna z autem | nr rejestracyjny transakcji ≠ auto przypisane do karty | brak w danych z zadania | | wymieniona karta niezaktualizowana w systemie |
+
+**Test golden: 9 alertów** (R-01, R-03, R-04, R-05, R-07 po jednym; R-02 i R-06 po dwa). **Bez alertu:**
+10.11 07:50, 16.11 15:10, różnica 1 km 17.11, 52 l z 07.11 jako pojedyncza transakcja.
+
+**Świadomie odrzucone:** „podpis ≠ osoba z rezerwacji” (podpis nie identyfikuje osoby, alert byłby
+oskarżeniem po nazwisku); statystyka spalania „dla każdej osoby” (tankowań nie da się przypisać osobie, a
+profil byłby profilowaniem pracowników; liczymy tylko dla auta, R-03); „stacja w innym mieście niż cel”
+(cel to dowolny tekst, wymagałoby geolokalizacji stacji).
 
 ## Tesla: przechowywanie danych i dostęp
 
