@@ -38,7 +38,8 @@
     `supabase_auth_admin`, `anon` i `authenticated` bez uprawnień. Polityki dla ról aplikacji i trigger audytu
     `invitations` dochodzą w F3 (odstępstwo od `.claude/rules/database.md`, bo `audit_log` jeszcze nie istnieje);
   - B) bez sprawdzania `email_verified`: nie wiadomo, czy pole jest w payloadzie; sprawdzę payload w F2-3 i wrócę do tematu;
-  - C) hook nie sprawdza providera: ogranicza go konfiguracja (w produkcji tylko Google), a lokalnie e-mail służy do testów;
+  - C) hook nie sprawdza providera: ogranicza go konfiguracja (w produkcji tylko Google), a lokalnie e-mail służy do testów
+    (**zmienione po przeglądzie bezpieczeństwa, zob. „Przegląd” niżej**);
   - D) F2-2 dzielę na F2-2a (hook, tabele, testy) i F2-2b (logowanie Google w aplikacji).
 - Dlaczego: jedna droga do „tak” jest łatwa do przetestowania; test jako `supabase_auth_admin` wykrywa brak
   uprawnień, przez który hook zablokowałby wszystkich.
@@ -49,11 +50,32 @@
   + ręczny `curl`. Wybieram 1: sprawdzone, że test failuje po odebraniu `SELECT` i po usunięciu polityki.
   Odrzucone: `GRANT USAGE ON SCHEMA extensions TO supabase_auth_admin` (zmiana produkcji dla testu).
   Koszt: testy bazy biegną jako superużytkownik (hasło `postgres` to publiczna wartość domyślna lokalnego stosu).
+- Przegląd (security-reviewer, commit `6113ecc`; decyzje moje):
+  - W1 (teraz): przy włączonym providerze e-mail każdy, kto zna adres zaproszonej osoby, zakłada na niego konto
+    i przejmuje zaproszenie z rolą; ochroną była tylko ręczna konfiguracja produkcji. Zmiana C: hook przepuszcza
+    tylko `app_metadata.provider = 'google'`; `email` wyłącznie przy fladze `private.auth_settings.allow_email_signup`
+    (domyślnie `false`, brak wiersza = wyłączone), którą włącza tylko lokalny `supabase/seed.sql`. Sprawdzone przez
+    lokalne Auth: przy wyłączonej fladze rejestracja e-mailem z dozwolonej domeny dostaje 403.
+  - D1 (teraz): `lower()` przy kolacji UTF-8 zamienia znak Kelvina na `k`. Jedna funkcja `private.normalize_email`
+    (tylko ASCII bez białych znaków, małe litery, inaczej null) w hooku i w CHECK zaproszeń. Test wykrył przy tym,
+    że CHECK z `=` przepuszczał adres spoza ASCII (`email = null` to null); poprawione na `is not distinct from`.
+  - D4 (teraz): testy RLS (`relrowsecurity`), UPDATE/DELETE zaproszeń i domen, granica `expires_at = now()`,
+    białe znaki, Unicode, zaproszenie nie otwiera swojej domeny, flaga (wł./wył./brak wiersza); 75 asercji.
+  - D3 (do decyzji): proponowane `ALTER DEFAULT PRIVILEGES ... IN SCHEMA private REVOKE EXECUTE ... FROM public`
+    nie działa (sprawdzone: nowa funkcja nadal ma EXECUTE dla PUBLIC; per schemat nie da się cofnąć domyślnego
+    nadania globalnego).
+  - F2-3: W3, czyli test API rejestracji (obca domena 403, dozwolona 200) lokalnie i po wdrożeniu oraz sprawdzenie
+    ustawień produkcji (`GET /auth/v1/settings`: tylko Google, e-mail wyłączony; hook włączony; flaga `false`).
+  - F3: W2 (zmiana e-maila omija hook: członkostwo i rola wiązane z `user_id` w chwili przyjęcia, nie z bieżącym
+    e-mailem; test API), D2 (jedno otwarte zaproszenie na adres, `invited_by NOT NULL` poza pierwszym adminem,
+    zapis tylko przez funkcję admina; zaproszenie to druga droga do roli obok `admin_set_role()`), `REVOKE INSERT,
+    UPDATE` od `service_role` na listach dostępu, `is_active` (Z-17) obowiązkowo.
 - Koszt / ryzyko: do F3 listy dostępu zmienia się tylko SQL-em (bez dziennika zmian); testy pgTAP biegną tylko
   lokalnie, dopóki nie powstanie job `db` w CI (pierwszy krok F3). Hook w produkcji włączamy w Dashboardzie
   (dokumentacja nie podaje sposobu przez CLI).
 - Skąd pomysł: propozycja AI; warianty A–D i opcję testów 1 wybrałem ja.
-- Ślad: `supabase/migrations/*_auth_signup_hook.sql`, `supabase/tests/database/hook_before_user_created.test.sql`, `pnpm test:db`.
+- Ślad: `supabase/migrations/*_auth_signup_hook.sql`, `*_auth_signup_hook_hardening.sql`, `supabase/seed.sql`,
+  `supabase/tests/database/hook_before_user_created.test.sql`, `pnpm test:db`.
 
 ### D-025: Standardowy lokalny stos Supabase
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
