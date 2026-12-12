@@ -336,11 +336,15 @@
     // },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
+    // Fleet Guard: default deny, tylko domena z allowed_domains albo zaproszenie (D-026).
+    // W produkcji włączany w Dashboardzie: Authentication > Hooks > Before User Created (Postgres).
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/private/hook_before_user_created"
+      }
+    },
     // "hook": {
-    //   "before_user_created": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
-    //   },
     //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
     //   "custom_access_token": {
     //     "enabled": true,

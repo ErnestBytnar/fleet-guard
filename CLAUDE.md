@@ -9,7 +9,9 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 - Instalacja: `pnpm install` · Dev: `pnpm dev`
 - Sprawdzenie: `pnpm lint` · `pnpm typecheck` · `pnpm test` (jednostkowe, TZ=UTC)
 - Jeden plik testów: `pnpm vitest run <ścieżka>`
-- Baza lokalna: `pnpm supabase start` · `pnpm supabase db reset` (migracje + seed od zera) · `pnpm supabase test db` (pgTAP)
+- Baza lokalna: `pnpm supabase start` · `pnpm supabase db reset` (migracje + seed od zera) · `pnpm test:db` (pgTAP)
+- `pnpm test:db` łączy się z lokalną bazą jako superużytkownik `supabase_admin` (testy przełączają się na `supabase_auth_admin`, D-026). Nie używaj gołego `supabase test db --remote`: bez URL-a celuje w projekt produkcyjny.
+- Zmiana `supabase/config.jsonc` (np. hooki Auth) działa dopiero po `pnpm supabase stop` + `pnpm supabase start`; `db reset` jej nie przeładowuje.
 - Testy uprawnień przez REST: `pnpm test:api` (wymaga `pnpm supabase start`)
 - Test golden (dane z zadania → oczekiwane alerty): `pnpm test:golden`
 - Obliczenia do analizy: `python3 scripts/analysis/fuel_bounds.py`

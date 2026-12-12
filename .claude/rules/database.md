@@ -17,4 +17,4 @@ paths:
 - Litry i pieniądze: `numeric` z precyzją, nigdy `float`.
 - Nie dodawaj tabel do publikacji Realtime. Nie twórz publicznych bucketów Storage.
 - `supabase/seed.sql` zawiera dane z treści zadania. Zmiana seeda wymaga aktualizacji testu golden.
-- Po zmianie uprawnień uruchom `pnpm supabase test db` i pokaż wynik meta-testów (RLS na wszystkich tabelach, brak funkcji SECURITY DEFINER wołalnych przez anon i authenticated poza listą dozwolonych, widoki z `security_invoker`).
+- Po zmianie uprawnień uruchom `pnpm test:db` i pokaż wynik meta-testów (RLS na wszystkich tabelach, brak funkcji SECURITY DEFINER wołalnych przez anon i authenticated poza listą dozwolonych, widoki z `security_invoker`).

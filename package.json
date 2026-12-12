@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:db": "supabase test db --remote=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres",
     "supabase": "supabase"
   },
   "dependencies": {
