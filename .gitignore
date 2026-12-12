@@ -20,3 +20,6 @@ next-env.d.ts
 
 # Testy
 coverage/
+
+# Plik generowany przez next dev (Next 16, generate-agent-files.js)
+/AGENTS.md
