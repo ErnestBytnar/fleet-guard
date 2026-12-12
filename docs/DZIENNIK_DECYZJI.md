@@ -26,6 +26,30 @@
 
 ## Wpisy
 
+### D-020: Koniec Fazy 1 (analiza)
+- Data: 2026-12-12 | Faza: 1 | Status: PRZYJĘTA
+- Kontekst: analiza sekcja po sekcji (D-002, D-015); każdą sekcję zaakceptowałem po weryfikacji.
+- Decyzja: Faza 1 zamknięta. `docs/analiza.md` mieści się w 5 stronach (pandoc, A4, 11 pt); pełny model zagrożeń
+  w `SECURITY.md`; obliczenia odtwarza `scripts/analysis/fuel_bounds.py`.
+- Wyniki: paliwo poza Octavią 61,9–98,3 l (377–600 zł); okno 12–13.11 ≥ 19,8 l; straty łącznie 377 / 732 / 1355 zł
+  (dolna / bazowa / górna); reguły R-01–R-08, golden 9 alertów; 12 zagrożeń K i W w analizie, 20 w SECURITY.md.
+- Otwarte na kolejne fazy: progi [Z] (limit licznika na dobę, długość i liczba rezerwacji, tolerancja wstecz) w F4;
+  klucz unikalności importu w F5; jednostka licznika z `/state` Tessie w F7; D-010 czeka na odpowiedź rekruterów.
+- Ślad: commity od `e4a021e` do `68acc28`.
+
+### D-019: R-01 liczy bilans baku z licznikiem jako zakresem z rejestru
+- Data: 2026-12-11 | Faza: 1/6 | Status: PRZYJĘTA
+- Kontekst: D-013 podawał ≥ 67 l, ale ta liczba zależy od ZAŁ-5 (miejsce tankowania na trasie), którego aplikacja nie zna.
+- Rozważane opcje: A) analiza przy ZAŁ-5, alert bez niego (dwie różne liczby); B) wynik główny bez ZAŁ-5 wszędzie;
+  C) aplikacja zna miejsce tankowania (geolokalizacja stacji).
+- Decyzja: B. Reguła paliwowa to R-01 (nie R-02): jeden alert na auto i okres, ≥ 61,9 l (377 zł) i najsilniejsze okno
+  12–13.11 ≥ 19,8 l; 67,4 l i 26,1 l zostają jako wariant „przy ZAŁ-5”. Pojedyncza transakcja nie ma osobnej reguły
+  (52 l mieści się w tolerancji 55 l).
+- Dlaczego: analiza i alert podają tę samą liczbę, a najmocniejszy wynik zależy od mniejszej liczby założeń.
+- Koszt / ryzyko: dolna granica strat spadła z 411 do 377 zł.
+- Skąd pomysł: rozbieżność wykrył AI przy §4, wybór wariantu mój.
+- Ślad: commit `67a3c1d`, analiza §1.2 i §4.
+
 ### D-018: Bez podsumowania alertu przez AI w MVP
 - Data: 2026-12-11 | Faza: 1 | Status: PRZYJĘTA
 - Kontekst: „mile widziane” w zadaniu: podsumowanie alertu przez AI bez wysyłania danych osobowych do zewnętrznego modelu.
@@ -85,7 +109,7 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-013: Bilans baku jako główna reguła paliwowa
-- Data: 2026-12-11 | Faza: 1/6 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 1/6 | Status: ZASTĄPIONA przez D-019
 - Kontekst: pojedyncze 52 l > 50 l to słaby dowód (rzeczywista pojemność bywa większa od nominalnej); atrybucja nadwyżki do paragonu daje fałszywe alarmy (Marek 10.11).
 - Decyzja: R-02 liczy maksimum po oknach (Σ litrów − pojemność × (1+t) − km × norma × (1+t)) i tworzy alert na pojazd i okres. R-03 (pojedyncza transakcja) zostaje jako słaby sygnał.
 - Dlaczego: wynik jest odporny na założenia (≥ 67 l nawet w wariancie najkorzystniejszym) i nie wskazuje osoby bez podstaw.
