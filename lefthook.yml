@@ -1,0 +1,10 @@
+# Pre-commit (D-023): lint plików w stage'u + typecheck całego projektu.
+# tsc nie sprawdza pojedynczych plików poza projektem, dlatego typecheck obejmuje całość.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: lint
+      glob: "*.{js,mjs,cjs,ts,tsx}"
+      run: pnpm exec eslint --max-warnings=0 {staged_files}
+    - name: typecheck
+      run: pnpm typecheck

@@ -10,3 +10,10 @@ node_modules/
 .next/
 .vercel/
 supabase/.temp/
+
+# Next.js i TypeScript
+next-env.d.ts
+*.tsbuildinfo
+
+# Testy
+coverage/

@@ -1,0 +1,4 @@
+# Skrypty instalacyjne tylko dla paczek, które ich potrzebują (pnpm 12 domyślnie je blokuje).
+# lefthook: postinstall instaluje hooki gita z lefthook.yml.
+allowBuilds:
+  lefthook: true
