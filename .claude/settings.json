@@ -72,6 +72,14 @@
       "Bash(npx supabase db query * --remote*)",
       "Bash(pnpm exec supabase db query --remote*)",
       "Bash(pnpm exec supabase db query * --remote*)",
+      "Bash(supabase test db --remote*)",
+      "Bash(supabase test db * --remote*)",
+      "Bash(pnpm supabase test db --remote*)",
+      "Bash(pnpm supabase test db * --remote*)",
+      "Bash(npx supabase test db --remote*)",
+      "Bash(npx supabase test db * --remote*)",
+      "Bash(pnpm exec supabase test db --remote*)",
+      "Bash(pnpm exec supabase test db * --remote*)",
       "Bash(vercel --prod)",
       "Bash(vercel --prod *)"
     ]
