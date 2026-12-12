@@ -1,0 +1,46 @@
+# SECURITY.md: Fleet Guard
+
+> Szkic z fazy analizy (F1). Sekcje „co zabezpieczyłem”, „co świadomie pominąłem” i odnośniki do testów
+> uzupełnimy w F8, gdy powstanie kod. Skrócona wersja (12 zagrożeń o priorytecie K i W) jest w `docs/analiza.md` §5.
+
+## Model zagrożeń
+
+Priorytet: **K** łamie wymaganie bezpieczeństwa z zadania albo otwiera wszystkie dane; **W** fałszuje dowody
+albo ujawnia dane osobowe; **Ś** ograniczony skutek lub trudny atak; **N** uciążliwość.
+Progi oznaczone [Z] ustalamy w fazie rezerwacji (F4).
+
+| ID | Aktor | Zagrożenie | Pr. | Zabezpieczenie | Test |
+|---|---|---|---|---|---|
+| Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`) | K | role tylko w `user_roles`; zapis wyłącznie przez `public.admin_set_role()` (kontrola roli w środku, D-017); roli nie czytamy z `user_metadata` | API: 4 próby |
+| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google; hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; `hd` to tylko wygoda UI | hook: domena, zaproszenie, obca, brak e-maila |
+| Z-03 | pracownik | odczyt cudzych liczników i paliwa | W | RLS: tylko własne; zajętość przez widok `security_invoker` bez danych licznika | API |
+| Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | licznik rośnie zgodnie z czasem odczytu; limit przyrostu na dobę [Z: 1000 km]; Tesla tylko z API; R-04, R-05 | pgTAP |
+| Z-05 | pracownik | blokowanie floty rezerwacjami | Ś | `EXCLUDE` na nakładanie; limit długości [Z: 14 dni] i liczby przyszłych rezerwacji [Z: 3] | pgTAP |
+| Z-06 | pracownik | rezerwacja dopisana lub zmieniona po fakcie, by „przykryć” przejazd | W | brak rezerwacji wstecz [Z: tolerancja 15 min]; **rezerwacja utworzona po zdarzeniu go nie pokrywa** (R-02, R-06, R-07 sprawdzają `created_at`); zmiany w dzienniku | pgTAP, golden |
+| Z-07 | admin | zamyka alert bez uzasadnienia albo we własnej sprawie | W | komentarz wymagany (`CHECK`); **admin nie zamyka alertu, w którym jest osobą powiązaną** (zasada dwóch par oczu, w firmie co najmniej 2 adminów); alertów nie da się usunąć; księgowość widzi zamknięte alerty z komentarzem | API |
+| Z-08 | pracownik, księgowość | wgląd w alerty o innych (stygmatyzacja) | W | alerty widzi tylko admin i księgowość; **pracownik nie widzi alertów, także o sobie**: alert to hipoteza, a dostęp do własnych danych daje wniosek z RODO | API |
+| Z-09 | admin, klucz secret | edycja lub usunięcie dziennika zmian | K | `REVOKE UPDATE/DELETE/TRUNCATE`, triggery blokujące, łańcuch hashy; nie chroni przed właścicielem bazy (SECURITY.md) | API + weryfikacja łańcucha |
+| Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej) | test: brak nazw sekretów w kodzie dla przeglądarki |
+| Z-11 | zewnętrzny, konfiguracja | cron bez sekretu; atrapa Tessie w produkcji | W | `Bearer CRON_SECRET`, odrzucenie przy braku zmiennej; `TESSIE_MODE=mock` zablokowany w produkcji | unit |
+| Z-12 | pracownik | formuła w polu tekstowym trafia do eksportu CSV | Ś | neutralizacja w `lib/csv/export` | unit |
+| Z-13 | admin | manipulacja importem (pominięcie, podmiana, duplikaty) | Ś | import tylko dopisuje; klucz unikalności; plik i raport importu w dzienniku | unit + pgTAP |
+| Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne | unit |
+| Z-15 | system | dane osobowe do zewnętrznego modelu AI | Ś | podsumowanie alertu bez danych osobowych albo bez zewnętrznego modelu (§7) | unit |
+| Z-16 | pracownik | XSS przez pola tekstowe | Ś | React escapuje tekst, bez `dangerouslySetInnerHTML`, CSP | unit |
+| Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w RLS (`private.is_active_member()`); zaproszenia wygasają | pgTAP |
+| Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
+| Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | meta-testy pgTAP w CI | pgTAP |
+| Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05 | — |
+
+## Procedura wymiany tokenu Tessie
+
+**Kiedy:** (planowo [Z: co 90 dni] i przy odejściu osoby, która go znała;
+natychmiast przy podejrzeniu wycieku):
+1. **Podejrzenie wycieku: najpierw unieważnij stary token**, nawet kosztem przerwy w synchronizacji,
+   bo token otwiera auto. Wymiana planowa: najpierw nowy token, potem unieważnienie starego.
+2. Wygeneruj nowy token w panelu Tessie (`dash.tessie.com/settings/api`). Sposób unieważnienia starego tokenu
+   nie jest opisany w dokumentacji [Z, do sprawdzenia w panelu; w razie braku: kontakt z Tessie].
+3. Podmień `TESSIE_API_TOKEN` w zmiennych Vercel (Production) i wdróż ponownie; token nigdy nie trafia do repo.
+4. Uruchom „Synchronizuj teraz” i sprawdź wpis w `sync_runs`.
+5. Przy wycieku dodatkowo: sprawdź, czy auto jest zamknięte, i przejrzyj zdarzenia w aplikacji Tesla; ustal
+   okres ekspozycji; sprawdź logi Vercel (czy token nie był logowany); notatka w `docs/incydenty/`.
