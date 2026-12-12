@@ -18,7 +18,9 @@ export async function GET(request: NextRequest) {
   const query = CallbackQuery.parse(Object.fromEntries(request.nextUrl.searchParams));
 
   if (query.error) {
-    return redirect(`${origin}${loginErrorPath("denied")}`);
+    // access_denied: odmowa hooka (403) albo przerwana zgoda w Google. Reszta (np. server_error przy awarii
+    // albo timeoucie hooka) to błąd techniczny, nie informacja o braku dostępu.
+    return redirect(`${origin}${loginErrorPath(query.error === "access_denied" ? "denied" : "failed")}`);
   }
   if (!query.code) {
     return redirect(`${origin}${loginErrorPath("failed")}`);

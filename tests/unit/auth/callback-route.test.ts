@@ -47,12 +47,22 @@ describe("GET /auth/callback", () => {
     expect(res.headers.get("location")).toBe(`${SITE}/`);
   });
 
-  it("odmowa (np. hook 403) daje stały kod, bez przepisywania error_description", async () => {
+  it("odmowa hooka (access_denied) daje stały kod, bez przepisywania error_description", async () => {
+    // Parametry jak przy prawdziwej odmowie hooka (D-027, wyniki): error_code pusty, opis = komunikat hooka.
     const description = encodeURIComponent("Zadzwoń pod 123 456 789, aby odzyskać dostęp");
-    const res = await callback(`?error=server_error&error_code=unexpected_failure&error_description=${description}`);
+    const res = await callback(`?error=access_denied&error_code=&error_description=${description}`);
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
     expect(res.headers.get("location")).toBe(`${SITE}/login?error=denied`);
   });
+
+  it.each(["server_error", "temporarily_unavailable", "invalid_request", "ACCESS_DENIED"])(
+    "inny błąd (%s) to błąd techniczny, nie odmowa dostępu",
+    async (error) => {
+      const res = await callback(`?error=${error}&error_description=x`);
+      expect(exchangeCodeForSession).not.toHaveBeenCalled();
+      expect(res.headers.get("location")).toBe(`${SITE}/login?error=failed`);
+    },
+  );
 
   it("odmowa ma pierwszeństwo przed kodem", async () => {
     const res = await callback("?error=access_denied&code=abc");
