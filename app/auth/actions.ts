@@ -35,9 +35,9 @@ export async function signInWithGoogle(formData: FormData): Promise<never> {
 }
 
 // Wylogowanie (POST przez Server Action; Next sprawdza nagłówek Origin, więc obca strona go nie wywoła).
-// Zakres domyślny (global): kończy sesje użytkownika na wszystkich urządzeniach.
+// Zakres local: kończy tylko sesję z tego urządzenia; pozostałe urządzenia użytkownika zostają zalogowane.
 export async function signOut(): Promise<never> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }
