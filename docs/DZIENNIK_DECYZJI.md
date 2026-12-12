@@ -63,7 +63,15 @@
     białe znaki, Unicode, zaproszenie nie otwiera swojej domeny, flaga (wł./wył./brak wiersza); 75 asercji.
   - D3 (do decyzji): proponowane `ALTER DEFAULT PRIVILEGES ... IN SCHEMA private REVOKE EXECUTE ... FROM public`
     nie działa (sprawdzone: nowa funkcja nadal ma EXECUTE dla PUBLIC; per schemat nie da się cofnąć domyślnego
-    nadania globalnego).
+    nadania globalnego). Wybieram C: A) teraz globalnie `ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE
+    ON FUNCTIONS FROM public` (nowa funkcja w `private` nie jest wołalna przez nikogo bez jawnego GRANT; w `public`
+    role API dalej dostają EXECUTE z ustawień Supabase; rozszerzeń nie dotyczy, tworzy je `supabase_admin`;
+    test `private_schema_defaults.test.sql`) + B) w F3 meta-test: żadna funkcja w `private` nie jest wołalna przez
+    PUBLIC, `anon` ani `authenticated` poza listą dozwolonych.
+  - Seed włącza rejestrację e-mailem, więc `supabase db push --include-seed` na produkcji otworzyłby ją także tam.
+    Reguły `deny` w `.claude/settings.json` dla wszystkich wariantów (`supabase`, `pnpm supabase`, `npx supabase`,
+    `pnpm exec supabase`; flaga zaraz po `db push` i dalej). Sprawdzone: `pnpm supabase db push --dry-run
+    --include-seed` jest blokowane. Jak w D-016: to ograniczenie dla Claude Code, nie granica bezpieczeństwa.
   - F2-3: W3, czyli test API rejestracji (obca domena 403, dozwolona 200) lokalnie i po wdrożeniu oraz sprawdzenie
     ustawień produkcji (`GET /auth/v1/settings`: tylko Google, e-mail wyłączony; hook włączony; flaga `false`).
   - F3: W2 (zmiana e-maila omija hook: członkostwo i rola wiązane z `user_id` w chwili przyjęcia, nie z bieżącym
@@ -74,8 +82,9 @@
   lokalnie, dopóki nie powstanie job `db` w CI (pierwszy krok F3). Hook w produkcji włączamy w Dashboardzie
   (dokumentacja nie podaje sposobu przez CLI).
 - Skąd pomysł: propozycja AI; warianty A–D i opcję testów 1 wybrałem ja.
-- Ślad: `supabase/migrations/*_auth_signup_hook.sql`, `*_auth_signup_hook_hardening.sql`, `supabase/seed.sql`,
-  `supabase/tests/database/hook_before_user_created.test.sql`, `pnpm test:db`.
+- Ślad: `supabase/migrations/*_auth_signup_hook.sql`, `*_auth_signup_hook_hardening.sql`, `*_revoke_default_function_execute.sql`, `supabase/seed.sql`,
+  `supabase/tests/database/hook_before_user_created.test.sql`, `private_schema_defaults.test.sql`, `pnpm test:db`,
+  `.claude/settings.json`.
 
 ### D-025: Standardowy lokalny stos Supabase
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
