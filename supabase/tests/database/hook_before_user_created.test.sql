@@ -1,5 +1,6 @@
--- Hook rejestracji before_user_created (Z-02, D-010, D-026).
--- Dostęp ma tylko adres z domeny z allowed_domains albo z ważnym zaproszeniem z invitations, i tylko przez Google.
+-- Hook rejestracji before_user_created (Z-02, D-010, D-026, D-028).
+-- Dostęp ma tylko adres z domeny z allowed_domains albo z ważnym zaproszeniem z invitations, i tylko przez Google
+-- z adresem potwierdzonym przez Google (user_metadata.email_verified = true, D-028).
 -- Rejestracja e-mailem i hasłem wyłącznie przy fladze private.auth_settings.allow_email_signup (włącza ją lokalny seed).
 -- Wszystko inne, także brak e-maila, adresy spoza ASCII i błędne dane, jest odrzucane (default deny).
 --
@@ -18,12 +19,18 @@ insert into public.invitations (email, role, created_at, expires_at, used_at) va
   ('uzyte@gmail.com',     'employee',   now() - interval '2 days', now() + interval '7 days',   now() - interval '1 day'),
   ('graniczne@gmail.com', 'employee',   now() - interval '1 day',  now(),                       null);
 
--- Zdarzenie w kształcie payloadu Supabase Auth (user.email, user.app_metadata.provider).
-create function pg_temp.ev(p_email text, p_provider text default 'google') returns jsonb
+-- Zdarzenie w kształcie payloadu Supabase Auth (user.email, user.app_metadata.provider, user.user_metadata).
+-- Kształt sprawdzony na prawdziwym logowaniu (D-027): Google daje user_metadata.email_verified = true (boolean),
+-- rejestracja e-mailem daje puste user_metadata. p_user_metadata = null oznacza taki właśnie, typowy payload.
+create function pg_temp.ev(p_email text, p_provider text default 'google', p_user_metadata jsonb default null) returns jsonb
 language sql as $$
   select jsonb_build_object('user', jsonb_build_object(
     'email', p_email,
-    'app_metadata', jsonb_build_object('provider', p_provider)
+    'app_metadata', jsonb_build_object('provider', p_provider),
+    'user_metadata', coalesce(
+      p_user_metadata,
+      case when p_provider = 'google' then '{"email_verified": true}'::jsonb else '{}'::jsonb end
+    )
   ))
 $$;
 
@@ -56,6 +63,17 @@ insert into hook_cases (label, expected, flag, event) values
   ('provider null',                               'deny',  'on',  pg_temp.ev('jan@firma.pl', null)),
   ('provider nie jest tekstem',                   'deny',  'on',  '{"user": {"email": "jan@firma.pl", "app_metadata": {"provider": ["google"]}}}'),
   ('brak app_metadata',                           'deny',  'on',  '{"user": {"email": "jan@firma.pl"}}'),
+  -- Potwierdzenie adresu przez Google (D-028, zamyka D-026 B).
+  ('Google, email_verified false, domena',        'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '{"email_verified": false}')),
+  ('Google, email_verified false, zaproszenie',   'deny',  'off', pg_temp.ev('gosc@gmail.com', 'google', '{"email_verified": false}')),
+  ('Google, bez email_verified',                  'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '{}')),
+  ('Google, email_verified null',                 'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '{"email_verified": null}')),
+  ('Google, email_verified jako tekst',           'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '{"email_verified": "true"}')),
+  ('Google, email_verified jako liczba',          'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '{"email_verified": 1}')),
+  ('Google, user_metadata nie jest obiektem',     'deny',  'off', pg_temp.ev('jan@firma.pl', 'google', '"email_verified"')),
+  ('Google, brak user_metadata',                  'deny',  'off', '{"user": {"email": "jan@firma.pl", "app_metadata": {"provider": "google"}}}'),
+  ('Google, email_verified w app_metadata',       'deny',  'off', '{"user": {"email": "jan@firma.pl", "app_metadata": {"provider": "google", "email_verified": true}, "user_metadata": {}}}'),
+  ('Google, email_verified true poza user_metadata', 'deny', 'off', '{"user": {"email": "jan@firma.pl", "email_verified": true, "app_metadata": {"provider": "google"}}}'),
   -- Zaproszenia nieważne albo cudze.
   ('wygasłe zaproszenie',                         'deny',  'off', pg_temp.ev('wygasle@gmail.com')),
   ('użyte zaproszenie',                           'deny',  'off', pg_temp.ev('uzyte@gmail.com')),

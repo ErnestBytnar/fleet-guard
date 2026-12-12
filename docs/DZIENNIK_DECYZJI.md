@@ -26,6 +26,24 @@
 
 ## Wpisy
 
+### D-028: Hook wymaga adresu potwierdzonego przez Google
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA (zamyka D-026 B)
+- Kontekst: D-026 B odłożyło `email_verified`, bo nie było wiadomo, czy pole jest w payloadzie. Próba B z D-027 pokazała:
+  dla Google `user.user_metadata.email_verified = true` (boolean), `email_confirmed_at` w chwili działania hooka puste.
+- Decyzja: hook przepuszcza `google` tylko przy `user_metadata.email_verified` równym dokładnie jsonb `true`; tekst
+  `"true"`, liczba, `null`, brak pola, brak `user_metadata` albo pole w innym miejscu payloadu dają 403. Ścieżka `email`
+  (tylko przy fladze, lokalnie) bez zmian.
+- Dlaczego: bez tego konto Google z niepotwierdzonym adresem w dozwolonej domenie albo pasującym do zaproszenia
+  dostałoby dostęp; `email_confirmed_at` nie nadaje się, bo Auth ustawia je dopiero po hooku.
+- Testy: najpierw czerwony (10 nowych przypadków przepuszczonych + „wszystkie odmowy identyczne”, 11 z 85), po migracji
+  `pnpm test:db` 90/90; EXECUTE na hooku nadal tylko dla `supabase_auth_admin`.
+- Koszt / ryzyko: warunek opiera się na `user_metadata` wypełnianym przez Supabase z danych Google przy rejestracji
+  (użytkownik zmienia je dopiero po utworzeniu konta, a hook działa przed nim). Jeśli Supabase zmieni kształt payloadu,
+  hook odrzuci wszystkich (bezpieczny kierunek); wykryje to logowanie w F2-3.
+- Skąd pomysł: propozycja AI po próbie B; decyzja moja.
+- Ślad: `supabase/migrations/*_hook_require_google_email_verified.sql`,
+  `supabase/tests/database/hook_before_user_created.test.sql`.
+
 ### D-027: Logowanie Google w aplikacji (F2-2b)
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
 - Kontekst: F2-2b (D-026 D). Logowanie przez Supabase Auth i Google, przepływ PKCE z @supabase/ssr, Next 16 (`proxy.ts`).
@@ -74,7 +92,8 @@
   - A) tabele `allowed_domains`, `invitations` i enum `app_role` już w F2: RLS włączone, odczyt tylko dla
     `supabase_auth_admin`, `anon` i `authenticated` bez uprawnień. Polityki dla ról aplikacji i trigger audytu
     `invitations` dochodzą w F3 (odstępstwo od `.claude/rules/database.md`, bo `audit_log` jeszcze nie istnieje);
-  - B) bez sprawdzania `email_verified`: nie wiadomo, czy pole jest w payloadzie; sprawdzę payload w F2-3 i wrócę do tematu;
+  - B) bez sprawdzania `email_verified`: nie wiadomo, czy pole jest w payloadzie; sprawdzę payload w F2-3 i wrócę do tematu
+    (**zamknięte 2026-12-12: payload sprawdzony w F2-2b (D-027), hook wymaga `email_verified`, zob. D-028**);
   - C) hook nie sprawdza providera: ogranicza go konfiguracja (w produkcji tylko Google), a lokalnie e-mail służy do testów
     (**zmienione po przeglądzie bezpieczeństwa, zob. „Przegląd” niżej**);
   - D) F2-2 dzielę na F2-2a (hook, tabele, testy) i F2-2b (logowanie Google w aplikacji).
