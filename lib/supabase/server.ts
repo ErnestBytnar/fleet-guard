@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { sessionCookieOptions } from "./cookie-options";
 import { supabaseEnv } from "./env";
 
 // Klient z sesją użytkownika dla Server Components, Server Actions i route handlerów.
@@ -10,6 +11,7 @@ export async function createClient() {
   const { url, publishableKey } = supabaseEnv();
 
   return createServerClient(url, publishableKey, {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll() {
         return cookieStore.getAll();
