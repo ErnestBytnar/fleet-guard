@@ -26,6 +26,43 @@
 
 ## Wpisy
 
+### D-027: Logowanie Google w aplikacji (F2-2b)
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Kontekst: F2-2b (D-026 D). Logowanie przez Supabase Auth i Google, przepływ PKCE z @supabase/ssr, Next 16 (`proxy.ts`).
+- Decyzja:
+  - A) bez parametru `hd`: zawęża wybór konta do jednej domeny, a zaproszenia (D-010) dopuszczają adresy spoza niej;
+    dostęp i tak rozstrzyga hook. Odstępstwo od promptu F2-2 („hd jako wygoda”);
+  - B) `next` w callbacku przez `safeNextPath` (allowlista znaków + parser URL). Kontrola z dokumentacji
+    Supabase (`startsWith('/')`) przepuszcza `//host`, `/\host` i `/<tab>/host` (test był czerwony: 7 z 20);
+  - C) adres powrotu z `NEXT_PUBLIC_SITE_URL` i dokładny wpis na liście przekierowań Supabase, a nie
+    z `x-forwarded-host` jak w dokumentacji; błąd z callbacku mapowany na stały kod, bez przepisywania `error_description`;
+  - D) sprawdzenie hooka lokalnie: A) flaga `allow_email_signup = false` i zaproszenie dla testowego konta
+    Google; udane pierwsze logowanie dowodzi `provider = 'google'` (jedyna otwarta droga), drugie konto bez zaproszenia
+    ma dostać 403; B) tymczasowa podmiana funkcji hooka (psql, bez migracji, cofana przez `db reset`) z `raise log`
+    providera i samych nazw kluczy `user` i `user_metadata`, bez wartości; zamyka D-026 B (`email_verified`);
+  - E) osobni klienci OAuth w jednym projekcie Google: `fleet-guard-local` (teraz) i `fleet-guard-prod` (F2-3),
+    tryb Testing z listą testerów;
+  - F) wylogowanie `scope: 'local'` (tylko bieżące urządzenie), Server Action (POST, kontrola Origin w Next).
+- Dlaczego: przykłady z dokumentacji są wygodne, ale B i C to otwarte przekierowanie i zależność od nagłówków;
+  osobne sekrety ograniczają skutki wycieku lokalnego `.env`.
+- Wyniki (2026-12-12, lokalnie):
+  - C potwierdzone dodatkowo testem mutacyjnym: `NextRequest.nextUrl` zamienia `127.0.0.1` na `localhost`, więc adres
+    liczony z żądania wracałby na inny host niż cookie z weryfikatorem PKCE;
+  - D-A: konto zaproszone zalogowane; `auth.users.raw_app_meta_data.provider = 'google'`, `auth.identities.provider =
+    'google'`. Drugie konto (tester, bez zaproszenia): log Auth `run_hook … 403`, callback dostał
+    `error=access_denied&error_code=&error_description=<komunikat hooka>`, aplikacja pokazała stały komunikat `denied`;
+  - D-B: payload Google w hooku: `app_metadata = {provider: "google", providers: ["google"]}`, `user_metadata` z kluczami
+    `avatar_url, email, email_verified, full_name, iss, name, phone_verified, picture, provider_id, sub`,
+    `user_metadata.email_verified = true`, `email_confirmed_at` jeszcze puste, `identities` puste. Dla porównania
+    rejestracja e-mailem: `user_metadata` puste, `email_verified` brak;
+  - sprzątanie: `db reset`, md5 `pg_get_functiondef` hooka zgodne z migawką sprzed testu, `pnpm test:db` 80/80.
+- Koszt / ryzyko: bez `hd` pracownik widzi wszystkie swoje konta Google; logowanie nie działa na podglądach Vercela
+  (adres spoza listy); w trybie Testing Google odrzuca konto spoza testerów, zanim zapytanie dotrze do hooka, więc próba
+  negatywna wymaga drugiego konta na liście testerów.
+- Skąd pomysł: propozycja AI; wybory A–F moje.
+- Ślad: `lib/auth/safe-next-path.ts`, `lib/site-url.ts`, `lib/supabase/*`, `proxy.ts`, `app/login/`, `app/auth/`,
+  `tests/unit/auth/*`, `supabase/config.jsonc`, `supabase/.env` (lokalnie, poza gitem).
+
 ### D-026: Hook rejestracji: default deny, domena albo zaproszenie
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
 - Kontekst: Z-02 (logowanie spoza firmy). Przykład SQL „Allow by Domain” w dokumentacji Supabase domyślnie

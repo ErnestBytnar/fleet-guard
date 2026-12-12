@@ -12,7 +12,7 @@ Progi oznaczone [Z] ustalamy w fazie rezerwacji (F4).
 | ID | Aktor | Zagrożenie | Pr. | Zabezpieczenie | Test |
 |---|---|---|---|---|---|
 | Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`) | K | role tylko w `user_roles`; zapis wyłącznie przez `public.admin_set_role()` (kontrola roli w środku, D-017); roli nie czytamy z `user_metadata` | API: 4 próby |
-| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google; hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; `hd` to tylko wygoda UI | hook: domena, zaproszenie, obca, brak e-maila |
+| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google; hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; bez `hd` (D-027 A) | hook: domena, zaproszenie, obca, brak e-maila |
 | Z-03 | pracownik | odczyt cudzych liczników i paliwa | W | RLS: tylko własne; zajętość przez widok `security_invoker` bez danych licznika | API |
 | Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | licznik rośnie zgodnie z czasem odczytu; limit przyrostu na dobę [Z: 1000 km]; Tesla tylko z API; R-04, R-05 | pgTAP |
 | Z-05 | pracownik | blokowanie floty rezerwacjami | Ś | `EXCLUDE` na nakładanie; limit długości [Z: 14 dni] i liczby przyszłych rezerwacji [Z: 3] | pgTAP |
