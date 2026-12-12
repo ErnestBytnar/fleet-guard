@@ -26,6 +26,35 @@
 
 ## Wpisy
 
+### D-026: Hook rejestracji: default deny, domena albo zaproszenie
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Kontekst: Z-02 (logowanie spoza firmy). Przykład SQL „Allow by Domain” w dokumentacji Supabase domyślnie
+  przepuszcza adresy spoza list (`-- No match, allow by default`), mimo nagłówka „Reject all others”.
+- Decyzja:
+  - `private.hook_before_user_created(event)` (SECURITY INVOKER, jak zaleca dokumentacja) zwraca `{}` tylko wtedy,
+    gdy domena po ostatnim `@` jest dokładnie na liście `allowed_domains` (bez subdomen) albo istnieje ważne,
+    nieużyte zaproszenie; każda inna ścieżka, także brak e-maila, daje 403 z neutralnym komunikatem;
+  - A) tabele `allowed_domains`, `invitations` i enum `app_role` już w F2: RLS włączone, odczyt tylko dla
+    `supabase_auth_admin`, `anon` i `authenticated` bez uprawnień. Polityki dla ról aplikacji i trigger audytu
+    `invitations` dochodzą w F3 (odstępstwo od `.claude/rules/database.md`, bo `audit_log` jeszcze nie istnieje);
+  - B) bez sprawdzania `email_verified`: nie wiadomo, czy pole jest w payloadzie; sprawdzę payload w F2-3 i wrócę do tematu;
+  - C) hook nie sprawdza providera: ogranicza go konfiguracja (w produkcji tylko Google), a lokalnie e-mail służy do testów;
+  - D) F2-2 dzielę na F2-2a (hook, tabele, testy) i F2-2b (logowanie Google w aplikacji).
+- Dlaczego: jedna droga do „tak” jest łatwa do przetestowania; test jako `supabase_auth_admin` wykrywa brak
+  uprawnień, przez który hook zablokowałby wszystkich.
+- Testy (uzupełnienie po implementacji): w Supabase `postgres` nie jest superużytkownikiem i nie może zrobić
+  `SET ROLE supabase_auth_admin`, a test jako `postgres` (właściciel tabel, `pg_read_all_data`) nie wykrywa braku
+  uprawnień. Opcje: 1) testy jako lokalny `supabase_admin` (`pnpm test:db`), hook wołany jako `supabase_auth_admin`,
+  asercje po `reset role` (ta rola nie widzi pgTAP); 2) asercje deklaratywne (`has_table_privilege`) jako `postgres`
+  + ręczny `curl`. Wybieram 1: sprawdzone, że test failuje po odebraniu `SELECT` i po usunięciu polityki.
+  Odrzucone: `GRANT USAGE ON SCHEMA extensions TO supabase_auth_admin` (zmiana produkcji dla testu).
+  Koszt: testy bazy biegną jako superużytkownik (hasło `postgres` to publiczna wartość domyślna lokalnego stosu).
+- Koszt / ryzyko: do F3 listy dostępu zmienia się tylko SQL-em (bez dziennika zmian); testy pgTAP biegną tylko
+  lokalnie, dopóki nie powstanie job `db` w CI (pierwszy krok F3). Hook w produkcji włączamy w Dashboardzie
+  (dokumentacja nie podaje sposobu przez CLI).
+- Skąd pomysł: propozycja AI; warianty A–D i opcję testów 1 wybrałem ja.
+- Ślad: `supabase/migrations/*_auth_signup_hook.sql`, `supabase/tests/database/hook_before_user_created.test.sql`, `pnpm test:db`.
+
 ### D-025: Standardowy lokalny stos Supabase
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
 - Kontekst: Supabase CLI 3.6 proponuje eksperymentalny, szybszy stos lokalny (`SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 supabase init --force`, nadpisuje `config.jsonc`).
@@ -182,7 +211,7 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-010: Dostęp: domena firmowa + zaproszenia z rolą
-- Data: 2026-12-11 | Faza: 3 | Status: DO DECYZJI (czekam na odpowiedź rekruterów)
+- Data: 2026-12-11 | Faza: 3 | Status: PRZYJĘTA 2026-12-12 (wariant B, realizacja w D-026; nazwa domeny nadal czeka na odpowiedź rekruterów)
 - Kontekst: nie mam domeny Google Workspace; rekruterzy mają dostać role, zanim się zalogują.
 - Rozważane opcje: A) tylko domena; B) domena + jawna lista zaproszeń z rolą (nadawaną przy pierwszym logowaniu).
 - Decyzja: wstępnie B. Hook rejestracji domyślnie odrzuca; zaproszenia zarządzane przez admina i audytowane.
