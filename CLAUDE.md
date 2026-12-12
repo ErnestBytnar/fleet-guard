@@ -6,7 +6,7 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 
 ## Komendy
 <!-- uzupełnić po utworzeniu szkieletu (Faza 2) -->
-- Instalacja: `pnpm install` · Dev: `pnpm dev`
+- Instalacja: `pnpm install` · Dev: `pnpm dev`, otwieraj http://127.0.0.1:3000, nie localhost (inny host dla cookies, logowanie PKCE się nie uda)
 - Sprawdzenie: `pnpm lint` · `pnpm typecheck` · `pnpm test` (jednostkowe, TZ=UTC)
 - Jeden plik testów: `pnpm vitest run <ścieżka>`
 - Baza lokalna: `pnpm supabase start` · `pnpm supabase db reset` (migracje + seed od zera) · `pnpm test:db` (pgTAP)
