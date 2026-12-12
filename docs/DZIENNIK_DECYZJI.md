@@ -40,7 +40,14 @@
 - Koszt / ryzyko: warunek opiera się na `user_metadata` wypełnianym przez Supabase z danych Google przy rejestracji
   (użytkownik zmienia je dopiero po utworzeniu konta, a hook działa przed nim). Jeśli Supabase zmieni kształt payloadu,
   hook odrzuci wszystkich (bezpieczny kierunek); wykryje to logowanie w F2-3.
-- Skąd pomysł: propozycja AI po próbie B; decyzja moja.
+- Ryzyko szczątkowe (przegląd F2-2b, W1): `email_verified = true` potwierdza tylko, że ktoś kiedyś odebrał kod
+  na ten adres, a nie że nadal należy do firmy. Zwykłe konto Google założone na adres firmowy (były pracownik
+  albo zleceniobiorca, który jeszcze nie logował się do Fleet Guard; osoba czytająca wspólną skrzynkę lub alias)
+  przechodzi ścieżkę domenową. Decyzja: warunek na claim `hd` (konto Google Workspace w tej domenie) na ścieżce
+  `allowed_domains` dodamy, gdy poznamy domenę i będzie wiadomo, czy firma używa Workspace (nazwę klucza w payloadzie
+  trzeba wtedy potwierdzić logowaniem kontem Workspace, jak w D-027 D-B). Do tego czasu ryzyko łagodzi `is_active`
+  z F3 (admin wyłącza konto, którego nie rozpoznaje). Ścieżka zaproszeń bez zmian.
+- Skąd pomysł: propozycja AI po próbie B; decyzja moja. Ryzyko szczątkowe: security-reviewer, decyzja moja.
 - Ślad: `supabase/migrations/*_hook_require_google_email_verified.sql`,
   `supabase/tests/database/hook_before_user_created.test.sql`.
 
@@ -53,7 +60,9 @@
   - B) `next` w callbacku przez `safeNextPath` (allowlista znaków + parser URL). Kontrola z dokumentacji
     Supabase (`startsWith('/')`) przepuszcza `//host`, `/\host` i `/<tab>/host` (test był czerwony: 7 z 20);
   - C) adres powrotu z `NEXT_PUBLIC_SITE_URL` i dokładny wpis na liście przekierowań Supabase, a nie
-    z `x-forwarded-host` jak w dokumentacji; błąd z callbacku mapowany na stały kod, bez przepisywania `error_description`;
+    z `x-forwarded-host` jak w dokumentacji; błąd z callbacku mapowany na stały kod, bez przepisywania `error_description`
+    (**uzupełnione po przeglądzie, I1: GoTrue przyjmuje też każdy adres z hostem `site_url`, niezależnie od portu
+    i ścieżki, więc lista nie zawęża przekierowań do jednego adresu**);
   - D) sprawdzenie hooka lokalnie: A) flaga `allow_email_signup = false` i zaproszenie dla testowego konta
     Google; udane pierwsze logowanie dowodzi `provider = 'google'` (jedyna otwarta droga), drugie konto bez zaproszenia
     ma dostać 403; B) tymczasowa podmiana funkcji hooka (psql, bez migracji, cofana przez `db reset`) z `raise log`
@@ -74,6 +83,24 @@
     `user_metadata.email_verified = true`, `email_confirmed_at` jeszcze puste, `identities` puste. Dla porównania
     rejestracja e-mailem: `user_metadata` puste, `email_verified` brak;
   - sprzątanie: `db reset`, md5 `pg_get_functiondef` hooka zgodne z migawką sprzed testu, `pnpm test:db` 80/80.
+- Przegląd (security-reviewer, `ea52b9c..b0dcec2`; decyzje moje; twierdzenia o bibliotekach sprawdziłem w kodzie
+  i na lokalnym Auth):
+  - W1 (ryzyko opisane): `email_verified` nie dowodzi przynależności do firmy, zob. D-028 „Ryzyko szczątkowe”
+    i `SECURITY.md` Z-02; warunek `hd` po poznaniu domeny, do tego czasu łagodzi `is_active` (F3);
+  - D1 (bez zmian): obawa, że wylogowanie przy awarii Auth zostawia sesję, nie dotyczy zainstalowanej auth-js:
+    przy `scope: 'local'` sesja jest usuwana przed żądaniem do Auth (`GoTrueClient.js`, `_signOut`);
+  - D2 (poprawione): domyślne opcje `@supabase/ssr` to `httpOnly: false`, `maxAge` 400 dni; wspólne `cookieOptions`
+    (`httpOnly`, `secure` przy https, `sameSite: lax`) w kliencie serwerowym i proxy, test najpierw czerwony;
+  - D3 (poprawione): test przekierowania zalogowanego z `/login` pod `next`; mutacja wywraca 4 z 6 przypadków;
+  - D4 (poprawione): `pnpm dev` na 127.0.0.1;
+  - D5 (poprawione): Z-02 w `SECURITY.md` i komentarz hooka w `config.jsonc` wspominają D-028;
+  - I1 (sprawdzone): `/authorize` z PKCE, `auth.flow_state.referrer`: `127.0.0.1:9999/x` i `127.0.0.1:3000/inna-sciezka`
+    przyjęte, `evil.example` zastąpiony przez `site_url`. Nie jest to podatność (redirectTo z env, kod bez weryfikatora
+    PKCE nic nie daje). F2-3: `site_url` produkcji dokładnie równy adresowi aplikacji;
+  - I2 (poprawione): tylko `access_denied` daje komunikat o braku dostępu, inne błędy (np. `server_error`) komunikat
+    techniczny; test najpierw czerwony;
+  - I3 (bez zmian): unieważniony access token działa do `jwt_expiry` (3600 s); dostęp do danych rozstrzyga RLS
+    z `is_active_member()` (F3).
 - Koszt / ryzyko: bez `hd` pracownik widzi wszystkie swoje konta Google; logowanie nie działa na podglądach Vercela
   (adres spoza listy); w trybie Testing Google odrzuca konto spoza testerów, zanim zapytanie dotrze do hooka, więc próba
   negatywna wymaga drugiego konta na liście testerów.

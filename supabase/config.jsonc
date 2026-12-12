@@ -190,7 +190,9 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // Tylko dokładny adres callbacku aplikacji (D-027 C), bez wildcardów.
+    // Wpis tylko z dokładnym adresem callbacku (D-027 C), bez wildcardów. Uwaga: GoTrue i tak przyjmuje każdy
+    // redirect_to z hostem site_url, niezależnie od portu i ścieżki (sprawdzone, przegląd F2-2b I1); dlatego
+    // site_url ma być dokładnie adresem aplikacji, a redirectTo aplikacja bierze z NEXT_PUBLIC_SITE_URL.
     "additional_redirect_urls": ["http://127.0.0.1:3000/auth/callback"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
@@ -337,7 +339,8 @@
     // },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-    // Fleet Guard: default deny, tylko domena z allowed_domains albo zaproszenie (D-026).
+    // Fleet Guard: default deny, tylko Google z email_verified = true (D-028) i domena z allowed_domains
+    // albo zaproszenie (D-026).
     // W produkcji włączany w Dashboardzie: Authentication > Hooks > Before User Created (Postgres).
     "hook": {
       "before_user_created": {
