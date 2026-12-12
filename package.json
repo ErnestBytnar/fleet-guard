@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:db": "supabase test db --remote=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres",
     "supabase": "supabase",
-    "test:api": "vitest run --config vitest.api.config.ts"
+    "test:api": "vitest run --config vitest.api.config.ts",
+    "check:prod-auth": "node scripts/check-prod-auth.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
