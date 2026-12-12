@@ -26,6 +26,25 @@
 
 ## Wpisy
 
+### D-025: Standardowy lokalny stos Supabase
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Kontekst: Supabase CLI 3.6 proponuje eksperymentalny, szybszy stos lokalny (`SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 supabase init --force`, nadpisuje `config.jsonc`).
+- Rozważane opcje: A) standardowy stos; B) eksperymentalny.
+- Decyzja: A.
+- Dlaczego: eksperymentalny stos to ryzyko przy przenosinach (WSL2 → macOS → CI); zysk to tylko szybszy start.
+- Koszt / ryzyko: wolniejszy `supabase start`.
+- Skąd pomysł: propozycja AI przyjęta.
+
+### D-024: ESLint 9 mimo końca wsparcia
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Kontekst: ESLint 9.39.5 jest oznaczony w npm jako niewspierany (gałąź „maintenance”); najnowszy to 10.x.
+  Pluginy z `eslint-config-next` 16.5.1 (`eslint-plugin-react`, `-import`, `-jsx-a11y`) deklarują wsparcie najwyżej dla ESLint 9.
+- Rozważane opcje: A) zostać na 9; B) ESLint 10 z wymuszeniem peer dependencies.
+- Decyzja: A.
+- Dlaczego: konfiguracja Next jest wspierana tylko na 9; ESLint to narzędzie deweloperskie, nie trafia do produkcji.
+- Koszt / ryzyko: brak poprawek ESLint 9; wracamy do tematu, gdy `eslint-config-next` obsłuży ESLint 10.
+- Skąd pomysł: ostrzeżenie pnpm, decyzja moja.
+
 ### D-023: Pre-commit przez lefthook: lint zmienionych plików, typecheck całości
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
 - Rozważane opcje: A) lefthook; B) husky.
