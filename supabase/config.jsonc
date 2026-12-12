@@ -190,7 +190,8 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    // Tylko dokładny adres callbacku aplikacji (D-027 C), bez wildcardów.
+    "additional_redirect_urls": ["http://127.0.0.1:3000/auth/callback"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -383,6 +384,15 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Logowanie Google (D-027). Wartości w supabase/.env (poza gitem); lokalny klient OAuth „fleet-guard-local”
+      // z przekierowaniem http://127.0.0.1:54321/auth/v1/callback. Produkcja ma osobnego klienta (D-027 E).
+      "google": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        // Przepływ PKCE przez przekierowanie nie potrzebuje wyłączania nonce (dotyczy logowania ID tokenem).
+        "skip_nonce_check": false
+      },
       "apple": {
         "enabled": false,
         "client_id": "",
