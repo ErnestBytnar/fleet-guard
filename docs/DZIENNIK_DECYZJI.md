@@ -26,6 +26,34 @@
 
 ## Wpisy
 
+### D-023: Pre-commit przez lefthook: lint zmienionych plików, typecheck całości
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Rozważane opcje: A) lefthook; B) husky.
+- Decyzja: A. Pre-commit: `eslint` na plikach w stage'u i `tsc --noEmit` na całym projekcie.
+- Dlaczego: jedna binarka i konfiguracja YAML, bez skryptów powłoki (przenośność Windows/WSL2 → macOS).
+  Typecheck pojedynczych plików jest niewykonalny: `tsc` sprawdza projekt według `tsconfig`, a plik wyrwany z projektu
+  daje fałszywe błędy (odstępstwo od promptu F2-1, zaakceptowane).
+- Koszt / ryzyko: typecheck całości wydłuży commit, gdy projekt urośnie; CI i tak sprawdza całość.
+- Skąd pomysł: propozycja AI przyjęta.
+
+### D-022: Node 24 LTS w projekcie
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Rozważane opcje: A) Node 26 (aktualny LTS, zainstalowany); B) Node 24 (poprzedni LTS).
+- Decyzja: B, `.nvmrc` = 24, instalacja przez nvm (lokalnie v24.24.0).
+- Dlaczego: obsługa Node 26 na Vercelu niepotwierdzona; różnica wersji między laptopem a produkcją to ryzyko,
+  które szkielet na produkcji (D-006) ma wykryć wcześnie, a nie tworzyć.
+- Koszt / ryzyko: przed pracą w projekcie trzeba `nvm use`; do sprawdzenia przy wdrożeniu (F2-3).
+- Skąd pomysł: propozycja AI przyjęta.
+
+### D-021: Tailwind CSS v4 do interfejsu
+- Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA
+- Rozważane opcje: A) Tailwind v4; B) CSS Modules (wbudowane w Next.js).
+- Decyzja: A.
+- Dlaczego: wymaganie 13 (wygoda na telefonie) i rezerwacja w 30 s to głównie responsywne formularze; klasy
+  narzędziowe przyspieszają to bez własnego systemu stylów, a na zadaniu na żywo styl jest przy komponencie.
+- Koszt / ryzyko: 2 zależności deweloperskie, dużo klas w JSX.
+- Skąd pomysł: propozycja AI przyjęta.
+
 ### D-020: Koniec Fazy 1 (analiza)
 - Data: 2026-12-12 | Faza: 1 | Status: PRZYJĘTA
 - Kontekst: analiza sekcja po sekcji (D-002, D-015); każdą sekcję zaakceptowałem po weryfikacji.
@@ -86,7 +114,7 @@
 - Ślad: commit `chore: uszczelnienie uprawnień`.
 
 ### D-015: Analiza w repozytorium, prowadzona w Claude Code
-- Data: 2026-12-11 | Faza: 1 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 1 | Status: PRZYJĘTA
 - Kontekst: analiza ma być oddana jako Markdown lub PDF; liczby muszą być odtwarzalne; historia pracy z AI ma być czytelna.
 - Rozważane opcje: A) czat w claude.ai, potem przeniesienie do repo; B) Claude Code w repo (`docs/analiza.md` + skrypt obliczeń).
 - Decyzja: B.
@@ -95,7 +123,7 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-014: Konfiguracja Claude Code w repozytorium
-- Data: 2026-12-11 | Faza: 0 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 0 | Status: PRZYJĘTA
 - Kontekst: reguły „bez wyjątków” zapisane tylko w CLAUDE.md są przestrzegane prawie zawsze, ale nie zawsze.
 - Decyzja:
   - reguły odmowy w `.claude/settings.json` (odczyt `.env*`, reset bazy produkcyjnej) i pytanie przed `git push` / `db push`;
