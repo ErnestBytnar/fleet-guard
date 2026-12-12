@@ -1,6 +1,9 @@
 # Materiały prywatne (treść zadania, plan) - nigdy do repozytorium
 .private/
 
+# Eksporty sesji Claude Code (/export) w katalogu głównym
+/*.txt
+
 # Sekrety (wzorzec zmiennych zostaje w repo)
 .env*
 !.env.example
