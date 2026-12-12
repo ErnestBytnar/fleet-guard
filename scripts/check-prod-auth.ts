@@ -1,5 +1,6 @@
 // W3 (D-026), część produkcyjna: ustawienia Auth widziane z internetu, tylko wartości publiczne.
-// Uruchomienie: pnpm check:prod-auth --url https://<ref>.supabase.co --key sb_publishable_... --site https://<app>
+// Uruchomienie: pnpm check:prod-auth --url https://<ref>.supabase.co --key sb_publishable_... [--site https://<app>]
+// Bez --site (aplikacja jeszcze niewdrożona) sprawdzenia aplikacji są POMINIĘTE, a nie zaliczone.
 // Bez sekretów: klucz publishable i tak jest w przeglądarce. Hook, flagę i site_url sprawdzamy osobno
 // (db query --remote --read-only, config diff, logowanie), bo publiczne API ich nie pokazuje.
 
@@ -22,7 +23,7 @@ function origin(name: string, value: string | undefined): string {
 }
 
 const supabaseUrl = origin("url", values.url);
-const siteUrl = origin("site", values.site);
+const siteUrl = values.site === undefined ? null : origin("site", values.site);
 const key = values.key;
 if (!key?.startsWith("sb_publishable_")) throw new Error("--key ma być kluczem publishable (sb_publishable_...).");
 
@@ -70,7 +71,7 @@ check(
 // 3. Start logowania Google: przekierowanie do Google z callbackiem tego projektu Supabase i zakresami.
 const authorizeUrl = new URL(`${supabaseUrl}/auth/v1/authorize`);
 authorizeUrl.searchParams.set("provider", "google");
-authorizeUrl.searchParams.set("redirect_to", `${siteUrl}/auth/callback`);
+if (siteUrl) authorizeUrl.searchParams.set("redirect_to", `${siteUrl}/auth/callback`);
 const authorize = await request(authorizeUrl, { headers: { apikey: key }, redirect: "manual" });
 const location = authorize.headers.get("location");
 const google = location ? new URL(location) : null;
@@ -89,8 +90,12 @@ check(scopes.includes("email") && scopes.includes("profile"), "zakresy Google za
 console.log(`INFO client_id Google: ${google?.searchParams.get("client_id") ?? "brak"} (ma być klient fleet-guard-prod)`);
 
 // 4. Aplikacja odpowiada pod adresem produkcyjnym.
-const login = await request(`${siteUrl}/login`, { redirect: "manual" });
-check(login.status === 200, `GET ${siteUrl}/login`, `HTTP ${login.status}`);
+if (siteUrl) {
+  const login = await request(`${siteUrl}/login`, { redirect: "manual" });
+  check(login.status === 200, `GET ${siteUrl}/login`, `HTTP ${login.status}`);
+} else {
+  console.log("POMINIĘTE GET <aplikacja>/login (brak --site)");
+}
 
 console.log(failures === 0 ? "\nWszystkie sprawdzenia OK." : `\nNiezaliczone: ${failures}.`);
 process.exitCode = failures === 0 ? 0 : 1;
