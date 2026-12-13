@@ -13,6 +13,7 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 - `pnpm test:db` łączy się z lokalną bazą jako superużytkownik `supabase_admin` (testy przełączają się na `supabase_auth_admin`, D-026). Nie używaj gołego `supabase test db --remote`: bez URL-a celuje w projekt produkcyjny.
 - Zmiana `supabase/config.jsonc` (np. hooki Auth) działa dopiero po `pnpm supabase stop` + `pnpm supabase start`; `db reset` jej nie przeładowuje.
 - Testy uprawnień przez REST: `pnpm test:api` (wymaga `pnpm supabase start`)
+- Test e2e ekranów (sesja lokalnego użytkownika, formularze jak bez JS): `pnpm test:e2e` (wymaga `pnpm supabase start` i `pnpm dev`)
 - Test golden (dane z zadania → oczekiwane alerty): `pnpm test:golden`
 - Obliczenia do analizy: `python3 scripts/analysis/fuel_bounds.py`
 
@@ -36,6 +37,8 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 ## Sposób pracy
 - Zasady bezpieczeństwa są sztywne. Wszystko inne jest do dyskusji: jeśli widzisz lepsze rozwiązanie albo uważasz polecenie za błędne, napisz to PRZED implementacją (różnica, zyski, koszty, rekomendacja). Nie zmieniaj podejścia po cichu; decyzję podejmuję ja.
 - Tempo: całe części fazy naraz, commit po każdym kroku, jeden raport na końcu. Drobne decyzje podejmujesz sam według planu i analizy; w raporcie wypisz je w sekcji „Decyzje podjęte samodzielnie”.
+- Kolejność wdrożenia: najpierw `db push` na produkcję (robię ja), potem `git push` (Vercel wdraża `main` od razu).
+  Commitów z nową migracją nie wypychasz, dopóki nie potwierdzę migracji na produkcji. Procedura: `docs/RUNBOOK.md`.
 - Zatrzymaj się i zapytaj tylko przy: bezpieczeństwie, odejściu od analizy, produkcji (każdy zapis, w tym `--remote` bez `--read-only`, `git push`) albo czymś nieodwracalnym.
 - `security-reviewer` raz, na koniec fazy.
 - Zmiana uprawnień albo reguły: najpierw test pokazujący problem (czerwony), potem poprawka.

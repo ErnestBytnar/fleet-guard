@@ -53,8 +53,12 @@
   - e2e znalazł trzy błędy UI, poprawione: id z bazy walidowane `z.guid()` (Postgres nie sprawdza wersji UUID, auta
     z seeda wywracały `/rezerwuj`; seed ma teraz UUID v4); id rezerwacji w ukrytym polu zamiast `.bind()` w
     komponencie klienta (wysyłka bez JS z błędem wisiała); komunikat licznika po polsku zamiast „Invalid input”;
-  - `supabase/prod-vehicles.sql`: auta z zadania (Octavia z kartą …4417, Tesla) do ręcznego uruchomienia w panelu;
-    dwóch pozostałych spalinowych nie wymyślamy na produkcji (szablon do uzupełnienia).
+  - `supabase/prod-vehicles.sql`: auta do ręcznego uruchomienia w panelu: Octavia z kartą …4417 i Tesla z zadania
+    oraz dwa pozostałe spalinowe z tymi samymi wymyślonymi danymi co seed, oznaczone [Z] (decyzja użytkownika;
+    admin poprawia je po poznaniu danych firmy);
+  - kolejność wdrożenia: najpierw `db push` na produkcję, potem `git push` (CLAUDE.md, `docs/RUNBOOK.md`); powód:
+    wypchnięcie F4 wdrożyło aplikację na Vercel przed migracjami F4;
+  - test e2e ekranów w repo: `scripts/e2e.mjs` (`pnpm test:e2e`), SQL przez psql w kontenerze lokalnej bazy.
 - Wyniki: `pnpm test` 161/161, `pnpm test:db` 411/411 (nowy `reservations_review_fixes`, 29 asercji; przed migracją
   25/28 czerwonych, potem mutacje W2 i D1 wywracają 5 testów), `pnpm test:api` 41/41, e2e 25/25 (trzy przebiegi
   bez błędów), lint, typecheck.
