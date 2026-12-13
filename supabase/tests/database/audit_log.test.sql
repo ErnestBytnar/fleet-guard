@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(33);
 
 create function pg_temp.new_user(p_id uuid, p_email text) returns void language sql as $$
   insert into auth.users (id, email, raw_app_meta_data, aud, role, created_at, updated_at)
@@ -47,17 +47,21 @@ reset role;
 
 select results_eq(
   $$ select actor_id, actor_role, operation, row_id, old_data ->> 'role', new_data ->> 'role', new_data ->> 'granted_by'
-       from public.audit_log where table_name = 'user_roles' and operation = 'UPDATE' $$,
+       from public.audit_log where table_name = 'user_roles' and operation = 'UPDATE'
+        and row_id = 'c0000000-0000-0000-0000-000000000001' $$,
   $$ values ('a0000000-0000-0000-0000-000000000001'::uuid, 'authenticated', 'UPDATE',
              'c0000000-0000-0000-0000-000000000001', 'employee', 'accounting', 'a0000000-0000-0000-0000-000000000001') $$,
   'zmiana roli w dzienniku: kto, rola API, operacja, wiersz, stara i nowa wartość'
 );
 select is(
-  (select occurred_at from public.audit_log where table_name = 'user_roles' and operation = 'UPDATE'),
+  (select occurred_at from public.audit_log where table_name = 'user_roles' and operation = 'UPDATE'
+     and row_id = 'c0000000-0000-0000-0000-000000000001'),
   now(), 'kiedy: czas transakcji'
 );
 select ok(
-  (select count(*) = 4 from public.audit_log where table_name = 'profiles' and operation = 'INSERT'),
+  (select count(*) = 4 from public.audit_log where table_name = 'profiles' and operation = 'INSERT'
+     and row_id in ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002',
+                    'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001')),
   'utworzenie profili zapisane'
 );
 select is(
@@ -68,11 +72,11 @@ select is(
 
 -- Zmiana bez różnic nie tworzy wpisu.
 select is(
-  (select count(*) from public.audit_log where table_name = 'allowed_domains'), 1::bigint, 'dodanie domeny zapisane'
+  (select count(*) from public.audit_log where table_name = 'allowed_domains' and row_id = 'firma.pl'), 1::bigint, 'dodanie domeny zapisane'
 );
 update public.allowed_domains set domain = domain;
 select is(
-  (select count(*) from public.audit_log where table_name = 'allowed_domains'), 1::bigint, 'UPDATE bez zmian nie tworzy wpisu'
+  (select count(*) from public.audit_log where table_name = 'allowed_domains' and row_id = 'firma.pl'), 1::bigint, 'UPDATE bez zmian nie tworzy wpisu'
 );
 
 -- 3. Odczyt: tylko admin.
@@ -129,14 +133,14 @@ select throws_ok($$ select * from public.verify_audit_chain() $$, '42501', null,
 reset role;
 
 select is(
-  (select count(*) from public.audit_log a
-     join public.audit_log b on b.id = (select min(id) from public.audit_log where id > a.id)
-    where b.prev_hash is distinct from a.hash),
+  (select count(*) from (select prev_hash, lag(hash) over (order by id) as previous from public.audit_log) x
+    where x.prev_hash is distinct from x.previous),
   0::bigint, 'każdy wpis wskazuje hash poprzedniego'
 );
 
 -- Podmiana przez właściciela z wyłączonymi triggerami (session_replication_role = replica) zostaje wykryta.
-create temp table tamper as select id from public.audit_log where table_name = 'user_roles' and operation = 'UPDATE';
+create temp table tamper as select id from public.audit_log
+  where table_name = 'user_roles' and operation = 'UPDATE' and row_id = 'c0000000-0000-0000-0000-000000000001';
 set local session_replication_role = replica;
 update public.audit_log set new_data = jsonb_set(new_data, '{role}', '"admin"') where id = (select id from tamper);
 set local session_replication_role = origin;
@@ -187,10 +191,19 @@ set local role authenticated;
 select public.admin_set_active('e0000000-0000-0000-0000-000000000001', false);
 reset role;
 select is(
-  (select actor_id from public.audit_log where table_name = 'profiles' and operation = 'UPDATE'),
+  (select actor_id from public.audit_log where table_name = 'profiles' and operation = 'UPDATE'
+     and row_id = 'e0000000-0000-0000-0000-000000000001'),
   'a0000000-0000-0000-0000-000000000002'::uuid, 'wyłączenie konta zapisane z autorem'
 );
 select is((select valid from private.audit_chain_status()), true, 'łańcuch spójny po kolejnych zmianach');
+
+-- 7. PostgREST ładuje rozszerzenie safeupdate (UPDATE i DELETE bez WHERE są odrzucane). Trigger audytu działa
+--    w tej samej sesji, więc nie może używać takich poleceń (wykrył to test API, nie pgTAP).
+load 'safeupdate';
+select lives_ok(
+  $$ update public.allowed_domains set created_at = created_at + interval '1 second' where domain = 'firma.pl' $$,
+  'zmiana audytowana działa z safeupdate (jak w PostgREST)'
+);
 
 select * from finish();
 rollback;

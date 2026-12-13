@@ -342,7 +342,8 @@ select results_eq(
   'alert zamknięty: kto, kiedy, komentarz'
 );
 select is(
-  (select actor_id from public.audit_log where table_name = 'alerts' and operation = 'UPDATE'),
+  (select actor_id from public.audit_log where table_name = 'alerts' and operation = 'UPDATE'
+     and row_id = 'a2000000-0000-0000-0000-000000000002'),
   'a0000000-0000-0000-0000-000000000001'::uuid, 'zamknięcie alertu w dzienniku z autorem'
 );
 
