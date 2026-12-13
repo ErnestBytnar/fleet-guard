@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ChevronLeftIcon } from "@/components/ui/icons";
+import { cardClass } from "@/components/ui/styles";
+import { getViewer } from "@/lib/auth/viewer";
+import { listImports } from "@/lib/fuel/queries";
+import { createClient } from "@/lib/supabase/server";
+import { formatDateTime } from "@/lib/time";
+import { ImportForm } from "./import-form";
+
+export const metadata: Metadata = { title: "Import transakcji · Fleet Guard" };
+
+// Import pliku operatora kart (wymaganie 5): tylko admin. Wiersze błędne formalnie odrzucone z numerem linii,
+// podejrzane zaimportowane (ocenia je silnik reguł), ten sam plik drugi raz nie tworzy duplikatów.
+export default async function ImportPage() {
+  const viewer = await getViewer();
+  if (viewer.role !== "admin") redirect("/");
+  const supabase = await createClient();
+  const imports = await listImports(supabase, 10);
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-5">
+      <Link href="/raporty" className="-ml-1 flex w-fit items-center gap-1 text-sm text-muted hover:text-fg">
+        <ChevronLeftIcon className="size-4" /> Raporty
+      </Link>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Import transakcji paliwowych</h1>
+        <p className="mt-1 text-sm text-muted">
+          Plik od operatora kart. Błędne wiersze wrócą z numerem linii; nietypowe (np. tankowanie poza rezerwacją) zostaną zapisane i ocenione przez reguły.
+        </p>
+      </div>
+
+      <ImportForm />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium text-muted">Ostatnie importy</h2>
+        {imports.length === 0 ? (
+          <p className="text-sm text-faint">Jeszcze nic nie wgrano.</p>
+        ) : (
+          <ul className={`${cardClass} divide-y divide-line`}>
+            {imports.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{i.fileName}</span>
+                <span className="tabular text-xs text-muted">{formatDateTime(i.importedAt)}</span>
+                <span className="tabular w-full text-xs text-muted">
+                  {i.inserted} nowych · {i.duplicate} już było · {i.rejected > 0 ? <span className="text-danger">{i.rejected} odrzuconych</span> : "0 odrzuconych"}
+                  {i.importedBy ? ` · ${i.importedBy}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
