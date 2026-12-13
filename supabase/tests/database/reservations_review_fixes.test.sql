@@ -21,6 +21,14 @@ create function pg_temp.as_user(p_id uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'role', 'authenticated')::text, true)
 $$;
 
+delete from public.alert_people;
+delete from public.alerts;
+delete from public.fuel_transactions;
+delete from public.tesla_drives;
+delete from public.tesla_charges;
+delete from public.odometer_readings;
+delete from public.vehicle_usages;
+delete from public.reservations;
 delete from public.fuel_cards;
 delete from public.vehicles;
 

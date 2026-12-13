@@ -229,7 +229,10 @@ select lives_ok(
 );
 reset role;
 
--- 6. Odczyt (RLS).
+-- 6. Odczyt (RLS). Liczby „wszystkich” liczone jako właściciel bazy: seed ma też osoby z arkusza zadania.
+create temp table totals as
+  select (select count(*) from public.profiles) as profiles, (select count(*) from public.user_roles) as roles;
+grant select on totals to authenticated;
 select pg_temp.as_user('e0000000-0000-0000-0000-000000000001');
 set local role authenticated;
 select is((select array_agg(id) from public.profiles), array['e0000000-0000-0000-0000-000000000001'::uuid], 'pracownik widzi tylko swój profil');
@@ -240,14 +243,14 @@ reset role;
 
 select pg_temp.as_user('e0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is((select count(*) from public.profiles), 3::bigint, 'księgowość widzi profile (nazwiska w raportach)');
+select is((select count(*) from public.profiles), (select profiles from totals), 'księgowość widzi wszystkie profile (nazwiska w raportach)');
 select is((select count(*) from public.user_roles), 1::bigint, 'księgowość widzi tylko swoją rolę');
 select is((select count(*) from public.invitations), 0::bigint, 'księgowość nie widzi zaproszeń');
 reset role;
 
 select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
-select is((select count(*) from public.user_roles), 3::bigint, 'admin widzi wszystkie role');
+select is((select count(*) from public.user_roles), (select roles from totals), 'admin widzi wszystkie role');
 select ok((select count(*) from public.invitations) >= 1, 'admin widzi zaproszenia');
 select is((select count(*) from public.allowed_domains), 1::bigint, 'admin widzi listę domen');
 reset role;

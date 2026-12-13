@@ -135,6 +135,12 @@ const vehicles = sql(`select id, name, kind from public.vehicles where is_active
 const octavia = vehicles.find((v) => v.name === "Skoda Octavia");
 const tesla = vehicles.find((v) => v.kind === "ev");
 if (!octavia || !tesla) throw new Error("Brak aut z seeda; uruchom `pnpm supabase db reset`.");
+// Licznik od ostatniego odczytu Octavii (seed ma odczyty z arkusza zadania, a poprzednie uruchomienia mogły dodać
+// kolejne): odbiór = ostatni stan, zwrot = +90 km, cofnięty = −170 km.
+const lastKm = Number(sql(`select coalesce(max(km), 0) as km from public.odometer_readings
+                            where vehicle_id = '${octavia.id}' and source = 'manual' and voided_at is null`)[0].km);
+const kmText = (n) => new Intl.NumberFormat("pl-PL", { useGrouping: true }).format(n).replace(/\s/g, " ");
+const kmOut = Math.ceil(lastKm);
 
 try {
   // 1. Start → formularz rezerwacji
@@ -156,28 +162,28 @@ try {
   const detail = await get(jan, `/moje/${resId}?zapisano=1`);
   const dt = text(detail.html);
   check(dt.includes("Zarezerwowano.") && dt.includes("Odbiór auta") && dt.includes("Do odebrania"), "szczegóły: komunikat, formularz odbioru", detail);
-  const out = await submit(jan, `/moje/${resId}`, detail.html, 'name="km"', { km: "45 170" });
-  check(out.status === 303 && out.location?.endsWith("?wydano=1"), `odbiór z licznikiem 45 170 (${out.ms} ms)`, out);
+  const out = await submit(jan, `/moje/${resId}`, detail.html, 'name="km"', { km: kmText(kmOut) });
+  check(out.status === 303 && out.location?.endsWith("?wydano=1"), `odbiór z licznikiem ${kmText(kmOut)} (${out.ms} ms)`, out);
 
   const inUse = await get(jan, `/moje/${resId}`);
   const it = text(inUse.html);
-  check(it.includes("W użyciu") && it.includes("45 170 km") && it.includes("Zwrot auta") && it.includes("skróci rezerwację"),
+  check(it.includes("W użyciu") && it.includes(`${kmText(kmOut)} km`) && it.includes("Zwrot auta") && it.includes("skróci rezerwację"),
     "w użyciu: licznik i zwrot z informacją o skróceniu", inUse);
 
   // 3a. Podmiana: Ewa wysyła formularz zwrotu z id rezerwacji Jana. Baza odmawia (P0002), a strona Jana dla niej to 404.
-  const forged = await submit(ewa, `/moje/${resId}`, inUse.html, 'name="km"', { km: "45 300" });
+  const forged = await submit(ewa, `/moje/${resId}`, inUse.html, 'name="km"', { km: kmText(kmOut + 130) });
   check(forged.status === 404, `Ewa nie zwraca auta Jana podmienionym id (${forged.status}, ${forged.ms} ms)`, forged);
   check(sql(`select status from public.reservations where id = '${resId}'`)[0]?.status === "in_use", "rezerwacja Jana nadal w użyciu");
 
   // 4. Błędny licznik → komunikat bez cudzych danych, odpowiedź bez zawieszenia
-  const back = await submit(jan, `/moje/${resId}`, inUse.html, 'name="km"', { km: "45000" });
+  const back = await submit(jan, `/moje/${resId}`, inUse.html, 'name="km"', { km: String(kmOut - 170) });
   check(back.status === 200 && text(back.html).includes("niższy niż ostatnio zapisany"), `zwrot z cofniętym licznikiem odrzucony (${back.ms} ms)`, back);
   const bad = await submit(jan, `/moje/${resId}`, inUse.html, 'name="km"', { km: "dużo" });
   check(bad.status === 200 && text(bad.html).includes("Stan licznika: liczba km"), `licznik nie-liczba odrzucony po polsku (${bad.ms} ms)`, bad);
 
   // 5. Wcześniejszy zwrot
-  const ret = await submit(jan, `/moje/${resId}`, inUse.html, 'name="km"', { km: "45 260" });
-  check(ret.status === 303 && ret.location?.endsWith("?zwrocono=1"), `zwrot 45 260 (${ret.ms} ms)`, ret);
+  const ret = await submit(jan, `/moje/${resId}`, inUse.html, 'name="km"', { km: kmText(kmOut + 90) });
+  check(ret.status === 303 && ret.location?.endsWith("?zwrocono=1"), `zwrot ${kmText(kmOut + 90)} (${ret.ms} ms)`, ret);
   const done = await get(jan, `/moje/${resId}`);
   check(text(done.html).includes("Zwrócona") && text(done.html).includes("90 km"), "po zwrocie: status i przejechane 90 km", done);
   // Zwrot w pierwszej minucie: okres skrócony do minimum (minuta od początku), a nie do pierwotnych 2 h.
