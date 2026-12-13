@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  addMonths,
+  monthBounds,
+  warsawMonth,
+  warsawMonthStart,
   dayBounds,
   formatDayLabel,
   formatMoment,
@@ -159,5 +163,19 @@ describe("nextQuarterHour", () => {
     expect(nextQuarterHour(new Date("2026-12-13T09:07:30Z"))).toEqual({ date: "2026-12-13", time: "10:15" });
     expect(nextQuarterHour(new Date("2026-12-13T09:15:00Z"))).toEqual({ date: "2026-12-13", time: "10:15" });
     expect(nextQuarterHour(new Date("2026-12-13T22:50:00Z"))).toEqual({ date: "2026-12-14", time: "00:00" });
+  });
+});
+
+describe("miesiące w Europe/Warsaw", () => {
+  it("granice miesiąca: północ czasu polskiego (zima i lato)", () => {
+    expect(monthBounds("2026-11").map((d) => d.toISOString())).toEqual(["2026-10-31T23:00:00.000Z", "2026-11-30T23:00:00.000Z"]);
+    expect(monthBounds("2026-07")[0].toISOString()).toBe("2026-06-30T22:00:00.000Z");
+    expect(monthBounds("2026-12")[1].toISOString()).toBe("2026-12-31T23:00:00.000Z");
+    expect(() => monthBounds("2026-13")).toThrow();
+  });
+  it("miesiąc chwili i przesunięcie", () => {
+    expect(warsawMonth(new Date("2026-11-30T23:30:00Z"))).toBe("2026-12");
+    expect(addMonths("2026-01", -3)).toBe("2025-10");
+    expect(warsawMonthStart(new Date("2026-12-14T10:00:00Z"), -3).toISOString()).toBe("2026-08-31T22:00:00.000Z");
   });
 });

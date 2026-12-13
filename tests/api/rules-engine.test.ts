@@ -1,0 +1,61 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadFacts } from "@/lib/rules/facts";
+import { recordAlerts, toRpcPayload } from "@/lib/rules/record";
+import { evaluate } from "@/lib/rules/registry";
+import { monthBounds } from "@/lib/time";
+import { TASK_INPUT } from "../golden/task-data";
+import { localExec, localSql, localStack } from "./local-stack";
+
+// Silnik reguł na prawdziwej bazie (F6): fakty z seeda (dane zadania) wczytane kluczem secret dają DOKŁADNIE te
+// same szkice alertów co test golden na danych w pamięci; zapis przez record_alerts jest idempotentny.
+// Wymaga `pnpm supabase start` i bazy po `pnpm supabase db reset` (seed z danymi zadania).
+
+let admin: SupabaseClient;
+const november = monthBounds("2026-11")[0];
+
+beforeAll(() => {
+  const { apiUrl, secretKey } = localStack();
+  // Klucz secret: tak samo jak lib/rules/engine.ts (reguły widzą dane wszystkich, zapis tylko service_role).
+  admin = createClient(apiUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  // Alerty z poprzednich uruchomień (lokalna baza): od zera, żeby policzyć nowe.
+  localExec("delete from public.alert_people");
+  localExec("delete from public.alerts");
+});
+
+describe("silnik reguł na bazie z seedem", () => {
+  it("fakty z bazy = dane zadania: te same szkice alertów co golden", async () => {
+    const facts = await loadFacts(admin, november);
+    const fromDb = toRpcPayload(evaluate(facts));
+    const fromTask = toRpcPayload(evaluate(TASK_INPUT));
+    expect(fromDb.map((a) => a.dedupe_key)).toEqual(fromTask.map((a) => a.dedupe_key));
+    expect(fromDb).toEqual(fromTask);
+  });
+
+  it("zapis: 9 nowych alertów, ponownie 0; osoby powiązane zapisane", async () => {
+    const drafts = evaluate(await loadFacts(admin, november));
+    expect(await recordAlerts(admin, drafts)).toBe(9);
+    expect(await recordAlerts(admin, drafts)).toBe(0);
+    const [row] = localSql<{ alerts: number; people: number; open: number }>(
+      "select (select count(*)::int from public.alerts) as alerts, (select count(*)::int from public.alert_people) as people, " +
+        "(select count(*)::int from public.alerts where status = 'open') as open",
+    );
+    expect(row).toEqual({ alerts: 9, people: drafts.reduce((s, d) => s + d.people.length, 0), open: 9 });
+  });
+
+  it("klucz secret nie czyta celu rezerwacji ani profili i nie pisze alertów wprost", async () => {
+    const purpose = await admin.from("reservations").select("purpose").limit(1);
+    expect(purpose.error?.code).toBe("42501");
+    const profiles = await admin.from("profiles").select("email").limit(1);
+    expect(profiles.error?.code).toBe("42501");
+    const insert = await admin.from("alerts").insert({ rule_code: "R-99", vehicle_id: TASK_INPUT.vehicles[0]!.id, period: "[2026-11-01,2026-11-02)", explanation: "x", dedupe_key: "x" });
+    expect(insert.error?.code).toBe("42501");
+  });
+
+  it("klucz publishable (anon) nie zapisuje alertów", async () => {
+    const { apiUrl, publishableKey } = localStack();
+    const anon = createClient(apiUrl, publishableKey, { auth: { persistSession: false } });
+    const { error } = await anon.rpc("record_alerts", { p_alerts: [] });
+    expect(error).not.toBeNull();
+  });
+});

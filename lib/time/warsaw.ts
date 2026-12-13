@@ -125,6 +125,36 @@ export function dayBounds(date: LocalDate): [Date, Date] {
   return [start.instant, end.instant];
 }
 
+// Miesiąc kalendarzowy w Europe/Warsaw: "YYYY-MM".
+export type LocalMonth = string;
+
+export function isLocalMonth(text: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(text);
+}
+
+export function warsawMonth(instant: Date): LocalMonth {
+  return warsawDate(instant).slice(0, 7);
+}
+
+export function addMonths(month: LocalMonth, months: number): LocalMonth {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const shifted = new Date(Date.UTC(y, m - 1 + months, 1));
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}`;
+}
+
+// Miesiąc lokalny jako [początek, koniec): północ 1. dnia w Polsce (zawsze istnieje, jak w dayBounds).
+export function monthBounds(month: LocalMonth): [Date, Date] {
+  if (!isLocalMonth(month)) throw new Error(`Niepoprawny miesiąc: ${month}`);
+  const [start] = dayBounds(`${month}-01`);
+  const [end] = dayBounds(`${addMonths(month, 1)}-01`);
+  return [start, end];
+}
+
+// Początek miesiąca przesuniętego o `months` względem miesiąca chwili (0 = bieżący).
+export function warsawMonthStart(instant: Date, months = 0): Date {
+  return monthBounds(addMonths(warsawMonth(instant), months))[0];
+}
+
 const WEEKDAYS = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
 
 export function weekdayShort(date: LocalDate): string {
