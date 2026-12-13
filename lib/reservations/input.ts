@@ -16,7 +16,7 @@ export const MAX_LOCAL_LENGTH_MS = 14 * 24 * HOUR;
 const optionalText = z.string().trim().max(20).optional().catch(undefined);
 
 export const ReservationInput = z.object({
-  vehicleId: z.uuid({ error: "Wybierz auto." }),
+  vehicleId: z.guid({ error: "Wybierz auto." }),
   start: z.enum(["now", "later"], { error: "Wybierz początek." }),
   startDate: optionalText,
   startTime: optionalText,

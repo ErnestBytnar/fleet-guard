@@ -13,7 +13,7 @@ import { ReservationForm, type VehicleOption } from "./reservation-form";
 export const metadata: Metadata = { title: "Rezerwacja · Fleet Guard" };
 
 const Query = z.object({
-  auto: z.uuid().optional().catch(undefined),
+  auto: z.guid().optional().catch(undefined),
   data: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

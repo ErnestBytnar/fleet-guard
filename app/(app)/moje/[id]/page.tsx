@@ -15,7 +15,7 @@ import { CancelForm, OdometerForm } from "./action-forms";
 
 export const metadata: Metadata = { title: "Rezerwacja · Fleet Guard" };
 
-const Params = z.object({ id: z.uuid() });
+const Params = z.object({ id: z.guid() });
 const Flash = z.object({
   zapisano: z.literal("1").optional().catch(undefined),
   wydano: z.literal("1").optional().catch(undefined),

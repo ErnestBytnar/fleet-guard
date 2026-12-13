@@ -10,9 +10,9 @@ update private.auth_settings set allow_email_signup = true;
 -- (nazwa, numer, bak i norma wymyślone). VIN Tesli dochodzi z integracją Tessie (F7).
 -- Rezerwacje, transakcje i przejazdy z tabel zadania dochodzą razem z testem golden (F6).
 insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km, tessie_vin) values
-  ('10000000-0000-0000-0000-000000000001', 'RZ 1234A', 'Skoda Octavia', 'ice', 50, 6.5, null),
-  ('10000000-0000-0000-0000-000000000002', 'RZ 2345B', 'Toyota Corolla', 'ice', 50, 6.0, null),
-  ('10000000-0000-0000-0000-000000000003', 'RZ 3456C', 'Skoda Fabia', 'ice', 45, 5.8, null),
-  ('10000000-0000-0000-0000-000000000004', 'RZ 7777E', 'Tesla Model 3', 'ev', null, null, null);
+  ('10000000-0000-4000-8000-000000000001', 'RZ 1234A', 'Skoda Octavia', 'ice', 50, 6.5, null),
+  ('10000000-0000-4000-8000-000000000002', 'RZ 2345B', 'Toyota Corolla', 'ice', 50, 6.0, null),
+  ('10000000-0000-4000-8000-000000000003', 'RZ 3456C', 'Skoda Fabia', 'ice', 45, 5.8, null),
+  ('10000000-0000-4000-8000-000000000004', 'RZ 7777E', 'Tesla Model 3', 'ev', null, null, null);
 
-insert into public.fuel_cards (vehicle_id, last4) values ('10000000-0000-0000-0000-000000000001', '4417');
+insert into public.fuel_cards (vehicle_id, last4) values ('10000000-0000-4000-8000-000000000001', '4417');

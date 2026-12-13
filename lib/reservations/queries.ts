@@ -11,7 +11,7 @@ export type VehicleKind = "ice" | "ev";
 export type ReservationStatus = "booked" | "in_use" | "returned" | "cancelled";
 
 const Vehicle = z.object({
-  id: z.uuid(),
+  id: z.guid(),
   name: z.string(),
   plate: z.string(),
   kind: z.enum(["ice", "ev"]),
@@ -20,7 +20,7 @@ export type Vehicle = z.infer<typeof Vehicle>;
 
 const tstzRange = z.string().transform((raw) => parseTstzRange(raw));
 
-const Busy = z.object({ vehicle_id: z.uuid(), period: tstzRange });
+const Busy = z.object({ vehicle_id: z.guid(), period: tstzRange });
 export type BusyPeriod = { vehicleId: string; start: Date; end: Date };
 
 const Reading = z.object({
@@ -42,7 +42,7 @@ const Usage = z.object({
 });
 
 const MyReservation = z.object({
-  id: z.uuid(),
+  id: z.guid(),
   period: tstzRange,
   purpose: z.string(),
   status: z.enum(["booked", "in_use", "returned", "cancelled"]),

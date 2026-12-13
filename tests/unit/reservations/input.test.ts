@@ -32,6 +32,11 @@ describe("ReservationInput", () => {
     expect(ReservationInput.safeParse({ vehicleId: "1; drop table", start: "now", duration: "2h", purpose: "x" }).success).toBe(false);
   });
 
+  it("auto: każdy UUID z Postgresa, także bez wersji RFC (np. wpisany ręcznie w SQL)", () => {
+    const pgUuid = "10000000-0000-0000-0000-000000000001";
+    expect(ReservationInput.safeParse({ vehicleId: pgUuid, start: "now", duration: "2h", purpose: "x" }).success).toBe(true);
+  });
+
   it("nieznany czas trwania odrzucony", () => {
     expect(ReservationInput.safeParse({ vehicleId: VEHICLE, start: "now", duration: "999h", purpose: "x" }).success).toBe(false);
   });
