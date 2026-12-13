@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { listAlerts } from "@/lib/alerts/queries";
+import { getViewer } from "@/lib/auth/viewer";
+import { csvResponse } from "@/lib/csv/export";
+import { listReservations, listTransactions } from "@/lib/fuel/queries";
+import { alertsCsv, EXPORT_KINDS, reservationsCsv, transactionsCsv } from "@/lib/reports/exports";
+import { createClient } from "@/lib/supabase/server";
+import { isLocalMonth, monthBounds } from "@/lib/time";
+
+const Query = z.object({
+  rodzaj: z.enum(EXPORT_KINDS),
+  miesiac: z.string().refine(isLocalMonth),
+});
+
+// Eksport CSV za miesiąc (Europe/Warsaw) dla admina i księgowości, sesją użytkownika: RLS decyduje o danych,
+// kontrola roli tutaj daje czytelną odmowę. Plik przez lib/csv/export (neutralizacja formuł, BOM, średnik).
+export async function GET(request: Request): Promise<Response> {
+  const viewer = await getViewer();
+  if (viewer.role !== "admin" && viewer.role !== "accounting") {
+    return new Response("Brak uprawnień do eksportu.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  const params = Object.fromEntries(new URL(request.url).searchParams);
+  const query = Query.safeParse(params);
+  if (!query.success) {
+    return new Response("Niepoprawne parametry eksportu.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  const { rodzaj, miesiac } = query.data;
+  const [from, to] = monthBounds(miesiac);
+  const supabase = await createClient();
+
+  const body =
+    rodzaj === "transakcje"
+      ? transactionsCsv(await listTransactions(supabase, from, to))
+      : rodzaj === "rezerwacje"
+        ? reservationsCsv(await listReservations(supabase, from, to))
+        : alertsCsv(await listAlerts(supabase, { from, to, limit: 5000 }));
+  return csvResponse(`fleet-guard-${rodzaj}-${miesiac}.csv`, body);
+}
