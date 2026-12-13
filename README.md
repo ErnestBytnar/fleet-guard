@@ -37,8 +37,9 @@ Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
    Node 24.x. `NEXT_PUBLIC_*` trafiają do kodu przy budowaniu, więc ich zmiana wymaga nowego builda.
 4. Sprawdzenie:
    ```
-   pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> --site <adres aplikacji>
-   pnpm supabase db query --remote --read-only "select allow_email_signup from private.auth_settings"
+   pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> \
+     --site <adres aplikacji> --google-client-id <id klienta fleet-guard-prod>
+   pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql
    ```
    oraz logowanie kontem zaproszonym (dostęp) i kontem bez zaproszenia (odmowa).
 
