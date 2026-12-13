@@ -28,7 +28,8 @@ Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1
 Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
 
 1. Migracje: `pnpm supabase db push --remote --dry-run`, potem bez `--dry-run`. Nigdy `--include-seed`:
-   seed włącza rejestrację e-mailem (zablokowane regułą `deny`).
+   seed włącza rejestrację e-mailem. Reguła `deny` w `.claude/settings.json` łapie tylko podstawowe formy polecenia,
+   więc to ograniczenie wygody dla Claude Code, nie zabezpieczenie.
 2. Auth w panelu Supabase według tabeli „Konfiguracja produkcji poza repozytorium” w [`SECURITY.md`](SECURITY.md).
    Nie przez `supabase config push`: `config.jsonc` zawiera ustawienia lokalne.
 3. Vercel, zmienne środowiskowe: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
@@ -43,7 +44,8 @@ Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
 
 ## Znane ograniczenia
 
-- Logowanie działa tylko pod adresem produkcyjnym, nie na podglądach Vercela (D-027).
+- Logowanie działa tylko pod adresem produkcyjnym. Podglądy Vercela odpowiadają 500, bo nie mają `NEXT_PUBLIC_SITE_URL`
+  (bezpieczna porażka, D-027).
 - Aplikacja Google jest w trybie Testing: zalogują się tylko konta z listy testerów.
 - Darmowy Supabase usypia projekt po 7 dniach bez aktywności; Vercel Hobby uruchamia cron najwyżej raz dziennie.
 
