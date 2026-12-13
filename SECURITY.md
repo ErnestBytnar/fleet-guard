@@ -90,6 +90,11 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   (mógłby nachodzić na następną). Pokrycie zdarzenia to okres ±30 min albo rzeczywisty przedział wydanie–zwrot
   z `vehicle_usages` (auto niezwrócone: bez końca), zawsze z `period_set_at` wcześniejszym niż zdarzenie; przy kilku
   kandydatach wygrywa rezerwacja z wydanym autem (`private.covering_reservation`, `lib/rules/coverage.ts`).
+  **Otwarte (przegląd F5–F6, W-1, do decyzji):** auto niezwrócone w systemie pokrywa zdarzenia bez końca, więc przejazd,
+  ładowanie albo tankowanie w czasie spóźnionego zwrotu nie daje R-02, R-06 ani R-07, a reguły „zwrot po czasie”
+  nie ma. Także `admin_check_in` za kogoś, kto zapomniał o zwrocie, przypisuje mu zdarzenia do chwili zwrotu przez
+  admina. Propozycje: R-09 „zwrot po czasie” (alert przy zwrocie > 30 min po końcu okresu, zawsze przy zwrocie
+  przez admina, z danymi z tego czasu) i ograniczenie pokrycia przedziałem użycia do początku następnej rezerwacji.
 - **Klucz secret w aplikacji (F6, Z-10).** Silnik reguł używa klucza secret (`lib/supabase/admin.ts`, moduł
   `server-only`), bo reguły widzą dane wszystkich, a alertów nie może zapisać sesja użytkownika (Z-07). W bazie
   `service_role` ma tylko SELECT na kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów
@@ -100,6 +105,11 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   transakcja w miesiącu tworzy nowy alert z pełniejszym bilansem (poprzedni zostaje do zamknięcia). Zmiana bez nowej
   transakcji (np. unieważniony odczyt, nowy odczyt po ostatnim tankowaniu, ZAŁ-4) nie aktualizuje istniejącego
   alertu; wyjaśnienie alertu podaje założenia, a admin sprawdza dane źródłowe przy zamknięciu.
+- **Do rozważenia po przeglądzie F5–F6:** fakty silnika na brzegu zakresu (użycie wydane przed zakresem i zwrócone
+  w nim, D-1); znaki kierunku tekstu i sterujące w stacji i podpisie zapisanych z pominięciem parsera (D-3, bez XSS:
+  React escapuje, CSV cytuje); pracownik widzi podpis z paragonu transakcji przypisanej do jego rezerwacji (D-5);
+  pełne uruchomienie reguł przy każdym zwrocie (D-6, obciążenie). Poprawione: NaN w imporcie (Ś-1, migracja
+  `f6_review_import_numbers`), ciche obcięcie eksportu do 1000 wierszy (D-2), meta-test klucza secret (D-4).
 - **Import a kolejność plików.** Transakcja trafia do rezerwacji, która pokrywa ją w chwili importu. Rezerwacja
   dopisana później i tak jej nie pokryje (`period_set_at`), ale rezerwacja wydana albo zwrócona po imporcie nie
   zmienia przypisania zapisanego w `fuel_transactions.reservation_id` (wpływa tylko na to, kto widzi transakcję
