@@ -1,6 +1,7 @@
 // Test e2e ekranów bez przeglądarki (`pnpm test:e2e`): prawdziwa sesja lokalnego użytkownika w cookies (@supabase/ssr)
 // i wysyłka formularzy tak, jak robi to przeglądarka bez JS (progressive enhancement Server Actions). Sprawdza
-// rezerwację, odbiór i zwrot z licznikiem, podmianę id, kolizję, zmianę czasu, zajętość, księgowość i brak sesji.
+// rezerwację, odbiór i zwrot z licznikiem, podmianę id, kolizję, zmianę czasu, zajętość, księgowość, import CSV,
+// alerty z zamknięciem, eksport CSV i brak sesji.
 //
 // Wymaga: `pnpm supabase start` (seed z autami) i `pnpm dev` (http://127.0.0.1:3000).
 // Wyłącznie LOKALNY stos: API musi być pod 127.0.0.1, a SQL idzie przez psql w kontenerze lokalnej bazy
@@ -81,9 +82,10 @@ function formFields(html, marker) {
   return fields;
 }
 
-async function submit(user, path, html, marker, values) {
+async function submit(user, path, html, marker, values, files = {}) {
   const fields = formFields(html, marker);
   for (const [k, v] of Object.entries(values)) fields.append(k, v);
+  for (const [k, f] of Object.entries(files)) fields.append(k, new Blob([f.content], { type: "text/csv" }), f.name);
   const t0 = performance.now();
   try {
     const res = await fetch(APP + path, {
@@ -113,6 +115,15 @@ function check(ok, label, response) {
 
 function cleanup() {
   const users = `(select id from auth.users where email like '%@demo-%.test')`;
+  // Import i alerty z kroku F5/F6: transakcje kartą 9xxx z importów kont demo i alerty na nie wskazujące.
+  const txs = `(select id::text from public.fuel_transactions where import_id in (select id from public.fuel_imports where imported_by in ${users}))`;
+  const e2eAlerts = `(select id from public.alerts where closed_by in ${users} or exists (
+                       select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs}))`;
+  sql(`delete from public.alert_people where alert_id in ${e2eAlerts} or user_id in ${users}`);
+  sql(`delete from public.alerts where id in ${e2eAlerts}`);
+  sql(`delete from public.fuel_transactions where id::text in ${txs}`);
+  sql(`delete from public.fuel_import_errors where import_id in (select id from public.fuel_imports where imported_by in ${users})`);
+  sql(`delete from public.fuel_imports where imported_by in ${users}`);
   sql(`delete from public.odometer_readings where usage_id in (select u.id from public.vehicle_usages u
          join public.reservations r on r.id = u.reservation_id where r.user_id in ${users})`);
   sql(`delete from public.vehicle_usages where reservation_id in (select id from public.reservations where user_id in ${users})`);
@@ -226,13 +237,75 @@ try {
   const foreign = await get(ewa, `/moje/${resId}`);
   check(foreign.status === 404, `Ewa nie otwiera rezerwacji Jana (${foreign.status})`);
 
-  // 10. Księgowość: tylko zajętość, bez rezerwowania
+  // 10. Księgowość: bez rezerwowania
   const acc = await login(`ksiegowa@${domain}`);
   sql(`update public.user_roles set role = 'accounting' where user_id = '${acc.id}'`);
   const accHome = await get(acc, "/rezerwuj");
   check(accHome.status === 307 && accHome.location?.endsWith("/zajetosc"), "księgowość: /rezerwuj przekierowuje do zajętości");
+  const accRoot = await get(acc, "/");
+  check(accRoot.status === 307 && accRoot.location?.endsWith("/alerty"), "księgowość: start na alertach");
   const accZ = text((await get(acc, "/zajetosc")).html);
   check(accZ.includes("Zajętość aut") && !accZ.includes("Rezerwuj") && !accZ.includes("Moje"), "księgowość: zajętość bez przycisków rezerwacji i bez „Moje”");
+
+  // 12. Import CSV (F5): admin wgrywa plik z błędem w linii 3 i formułą w nazwie stacji
+  const admin = await login(`admin@${domain}`);
+  sql(`update public.user_roles set role = 'admin' where user_id = '${admin.id}'`);
+  const card = String(9000 + Math.floor(Math.random() * 999));
+  const when = new Date(Date.now() - 26 * 3_600_000);
+  const iso = `${when.toISOString().slice(0, 16)}:00Z`;
+  const month = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit" }).format(when);
+  const csv =
+    "﻿data_czas;nr_rejestracyjny;karta_ostatnie_4;stacja;litry;kwota_pln;podpis\r\n" +
+    `${iso};RZ 2345B;${card};Orlen, Rzeszów;30,00;180,00;Demo\r\n` +
+    `${iso};RZ 2345B;${card};Orlen, Rzeszów;-5,00;10,00;Demo\r\n` +
+    `${iso.replace(/:00Z$/, ":30Z")};RZ 2345B;${card};"=HYPERLINK(""http://zly.example"";""Shell"")";20,00;120,00;Demo\r\n`;
+  const imp = await get(admin, "/import");
+  check(imp.status === 200 && text(imp.html).includes("Import transakcji paliwowych"), "admin: ekran importu", imp);
+  const up = await submit(admin, "/import", imp.html, 'name="file"', {}, { file: { name: `e2e-${run}.csv`, content: csv } });
+  const ut = text(up.html);
+  check(up.status === 200 && ut.includes("Raport importu") && /Nowe 2 Już były 0 Odrzucone 1/.test(ut), `import: 2 nowe, 1 odrzucony (${up.ms} ms)`, up);
+  check(ut.includes("Linia Błąd 3 litry"), "import: błąd z numerem linii 3", up);
+  check(/Reguły: \d+ now/.test(ut), "import: reguły uruchomione, nowe alerty", up);
+  const again = await submit(admin, "/import", imp.html, 'name="file"', {}, { file: { name: `e2e-${run}.csv`, content: csv } });
+  const at2 = text(again.html);
+  check(/Nowe 0 Już były 2 Odrzucone 1/.test(at2) && at2.includes("Ten plik był już wgrany"), "import drugi raz: 0 nowych, komunikat o ponownym pliku", again);
+
+  // 13. Alerty (F6): R-08 (karta spoza systemu) dla Corolli, zamknięcie z komentarzem
+  const al = await get(admin, "/alerty");
+  check(al.status === 200 && text(al.html).includes("Karta paliwowa niezgodna z autem") && text(al.html).includes("Uruchom reguły"), "admin: lista alertów z R-08 i przyciskiem reguł", al);
+  const alertId = sql(`select a.id from public.alerts a join public.fuel_transactions t on a.evidence -> 'transaction_ids' ? t.id::text
+                        where a.rule_code = 'R-08' and t.card_last4 = '${card}' order by a.created_at limit 1`)[0]?.id;
+  const ad = await get(admin, `/alerty/${alertId}`);
+  const adt = text(ad.html);
+  check(ad.status === 200 && adt.includes("Dane źródłowe") && adt.includes(`…${card}`) && adt.includes("Powiązanie nie oznacza sprawstwa"), "szczegóły alertu: dane źródłowe i zastrzeżenie", ad);
+  const short = await submit(admin, `/alerty/${alertId}`, ad.html, 'name="comment"', { comment: "ok" });
+  check(short.status === 200 && text(short.html).includes("co najmniej 10 znaków"), "zamknięcie z za krótkim komentarzem odrzucone", short);
+  const closed = await submit(admin, `/alerty/${alertId}`, ad.html, 'name="comment"', { comment: `Karta testowa e2e ${run}, wyjaśnione.` });
+  check(closed.status === 303 && closed.location?.endsWith("?zamknieto=1"), "zamknięcie z komentarzem", closed);
+  const after = text((await get(admin, `/alerty/${alertId}`)).html);
+  check(after.includes("Zamknięty") && after.includes(`Karta testowa e2e ${run}`) && after.includes("Historia"), "alert zamknięty: komentarz i historia");
+  const rerun = await submit(admin, "/alerty", al.html, "Uruchom reguły", {});
+  check(rerun.status === 303 && rerun.location?.endsWith("/alerty?nowe=0"), "ponowne uruchomienie reguł: 0 nowych", rerun);
+
+  // 14. Księgowość: alerty bez zamykania, raporty i eksport odporny na formuły
+  const accA = await get(acc, `/alerty/${alertId}`);
+  const accAt = text(accA.html);
+  check(accA.status === 200 && !accAt.includes("Zamknij alert") && !accAt.includes("Uruchom reguły") && !accAt.includes("Historia"), "księgowość: alert bez zamykania i dziennika");
+  const accR = await get(acc, `/raporty?miesiac=${month}`);
+  check(accR.status === 200 && text(accR.html).includes("Eksport CSV") && !text(accR.html).includes("Import transakcji"), "księgowość: raporty bez importu", accR);
+  const exp = await fetch(`${APP}/raporty/eksport?rodzaj=transakcje&miesiac=${month}`, { headers: { cookie: acc.cookie } });
+  // Bajty, nie text(): dekoder Response zdejmuje BOM.
+  const bytes = new Uint8Array(await exp.arrayBuffer());
+  const body = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  check(exp.status === 200 && exp.headers.get("content-type")?.startsWith("text/csv") && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf, "eksport: CSV z BOM");
+  check(body.includes(`"'=HYPERLINK(""http://zly.example"";""Shell"")"`) && body.includes(";30,00;180,00;"), "eksport: formuła zneutralizowana, liczby z przecinkiem");
+  const accImp = await get(acc, "/import");
+  check(accImp.status === 307, "księgowość: brak ekranu importu");
+
+  // 15. Pracownik: bez alertów, raportów i eksportu
+  check((await get(jan, "/alerty")).status === 307 && (await get(jan, "/raporty")).status === 307, "pracownik: /alerty i /raporty przekierowują");
+  const janExp = await fetch(`${APP}/raporty/eksport?rodzaj=alerty&miesiac=${month}`, { headers: { cookie: jan.cookie } });
+  check(janExp.status === 403, `pracownik: eksport odrzucony (${janExp.status})`);
 
   // 11. Bez logowania
   const anon = await fetch(`${APP}/rezerwuj`, { redirect: "manual" });
