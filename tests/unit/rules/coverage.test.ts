@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { coveringReservations, coversEvent, type CoverageReservation } from "@/lib/rules/coverage";
+import { localToInstant } from "@/lib/time";
+
+// D-032 (W3): tolerancja ±30 min dotyczy okresu rezerwacji; pokrycie wymaga period_set_at wcześniejszego niż zdarzenie.
+// Arkusz zadania nie podaje chwili utworzenia rezerwacji: przyjmujemy, że każda powstała dzień przed początkiem [Z].
+
+const OCTAVIA = "10000000-0000-4000-8000-000000000001";
+
+function at(date: string, time: string): Date {
+  const r = localToInstant(date, time);
+  if (!r.ok) throw new Error("zła data w teście");
+  return r.instant;
+}
+
+function res(n: number, date: string, from: string, to: string, extra: Partial<CoverageReservation> = {}): CoverageReservation {
+  const start = at(date, from);
+  return {
+    id: `r${n}`,
+    vehicleId: OCTAVIA,
+    start,
+    end: at(date, to),
+    periodSetAt: new Date(start.getTime() - 24 * 3_600_000),
+    status: "returned",
+    ...extra,
+  };
+}
+
+const sheet = [
+  res(1, "2026-11-02", "08:00", "12:30"),
+  res(2, "2026-11-03", "08:00", "16:00"),
+  res(3, "2026-11-05", "09:00", "11:00"),
+  res(4, "2026-11-06", "12:00", "18:00"),
+  res(5, "2026-11-09", "08:00", "13:00"),
+  res(6, "2026-11-10", "08:00", "17:00"),
+  res(7, "2026-11-12", "08:00", "16:00"),
+  res(8, "2026-11-13", "10:00", "12:00"),
+];
+
+const covering = (date: string, time: string) => coveringReservations(sheet, OCTAVIA, at(date, time)).map((r) => r.id);
+
+describe("pokrycie zdarzenia rezerwacją (D-032)", () => {
+  it("10.11 07:50 (35 l, 10 min przed rezerwacją 08:00): pokryte, bez alertu (analiza §4)", () => {
+    expect(covering("2026-11-10", "07:50")).toEqual(["r6"]);
+  });
+
+  it("transakcje z zadania: pokryte w trakcie, niepokryte 07.11 10:15 i 13.11 21:10", () => {
+    expect(covering("2026-11-03", "08:10")).toEqual(["r2"]);
+    expect(covering("2026-11-12", "15:30")).toEqual(["r7"]);
+    expect(covering("2026-11-07", "10:15")).toEqual([]);
+    expect(covering("2026-11-13", "21:10")).toEqual([]);
+  });
+
+  it("10.11 07:50 nie byłoby pokryte, gdyby rezerwację utworzono po tankowaniu (07:55)", () => {
+    const late = res(6, "2026-11-10", "08:00", "17:00", { periodSetAt: at("2026-11-10", "07:55") });
+    expect(coversEvent(late, OCTAVIA, at("2026-11-10", "07:50"))).toBe(false);
+  });
+
+  it("W3: tankowanie 10:00, rezerwacja 10:05–12:00 dopisana o 10:20 (w tolerancji wstecz) nie pokrywa", () => {
+    const cover = res(9, "2026-11-20", "10:05", "12:00", { periodSetAt: at("2026-11-20", "10:20"), status: "booked" });
+    expect(coversEvent(cover, OCTAVIA, at("2026-11-20", "10:00"))).toBe(false);
+    expect(coversEvent(cover, OCTAVIA, at("2026-11-20", "10:30"))).toBe(true); // późniejsze zdarzenia już tak
+  });
+
+  it("period_set_at równe chwili zdarzenia: bez pokrycia (ściśle wcześniej)", () => {
+    const r = res(10, "2026-11-20", "08:00", "12:00", { periodSetAt: at("2026-11-20", "09:00") });
+    expect(coversEvent(r, OCTAVIA, at("2026-11-20", "09:00"))).toBe(false);
+  });
+
+  it("granice tolerancji: od 30 min przed początkiem do 30 min po końcu (koniec wyłącznie)", () => {
+    const r = res(11, "2026-11-20", "08:00", "12:00");
+    expect(coversEvent(r, OCTAVIA, at("2026-11-20", "07:30"))).toBe(true);
+    expect(coversEvent(r, OCTAVIA, at("2026-11-20", "07:29"))).toBe(false);
+    expect(coversEvent(r, OCTAVIA, at("2026-11-20", "12:29"))).toBe(true);
+    expect(coversEvent(r, OCTAVIA, at("2026-11-20", "12:30"))).toBe(false);
+  });
+
+  it("anulowana rezerwacja i inne auto nie pokrywają", () => {
+    expect(coversEvent(res(12, "2026-11-20", "08:00", "12:00", { status: "cancelled" }), OCTAVIA, at("2026-11-20", "09:00"))).toBe(false);
+    expect(coversEvent(res(13, "2026-11-20", "08:00", "12:00"), "inne-auto", at("2026-11-20", "09:00"))).toBe(false);
+  });
+});
