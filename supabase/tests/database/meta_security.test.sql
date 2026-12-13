@@ -21,8 +21,11 @@ select plan(14);
 -- Lista dozwolonych funkcji wołalnych przez zalogowanego użytkownika (D-017). Nowa funkcja w public wołana przez
 -- /rpc trafia tutaj razem z testem, że rola bez uprawnień dostaje błąd. Funkcje w private na tej liście nie są
 -- wołalne przez API (schemat nie jest wystawiony), ale polityki RLS wywołują je w imieniu użytkownika.
-create temp table allowed_functions (signature text primary key);
-insert into allowed_functions values
+-- Kolumna grantee: która rola może wykonywać funkcję. record_alerts tylko service_role (klucz secret): alerty zapisuje
+-- serwer po uruchomieniu reguł, nigdy sesja użytkownika (F6, Z-07).
+create temp table allowed_functions (signature text, grantee text, primary key (signature, grantee));
+insert into allowed_functions (signature, grantee)
+select s, r from (values
   -- public: /rpc
   ('public.admin_check_in(uuid,numeric,text)'),
   ('public.admin_invite(text,public.app_role,integer)'),
@@ -39,7 +42,11 @@ insert into allowed_functions values
   ('public.void_odometer_reading(uuid,text)'),
   -- private: wywoływane przez polityki RLS
   ('private.has_role(public.app_role)'),
-  ('private.is_active_member()');
+  ('private.is_active_member()')
+) v(s) cross join (values ('authenticated'), ('service_role')) g(r);
+-- powyższe: dowolna z dwóch ról (stan sprzed F6); niżej: tylko service_role.
+insert into allowed_functions values
+  ('public.record_alerts(jsonb)', 'service_role');
 
 -- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
 -- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).
@@ -123,13 +130,13 @@ select is(
 select is(
   (select array_agg(signature order by 1) from app_functions
     where has_function_privilege('authenticated', oid, 'EXECUTE')
-      and signature not in (select signature from allowed_functions)),
+      and signature not in (select signature from allowed_functions where grantee = 'authenticated')),
   null, 'authenticated wykonuje tylko funkcje z listy dozwolonych'
 );
 select is(
   (select array_agg(signature order by 1) from app_functions
     where has_function_privilege('service_role', oid, 'EXECUTE')
-      and signature not in (select signature from allowed_functions)),
+      and signature not in (select signature from allowed_functions where grantee = 'service_role')),
   null, 'service_role (klucz secret) wykonuje tylko funkcje z listy dozwolonych'
 );
 select is(
