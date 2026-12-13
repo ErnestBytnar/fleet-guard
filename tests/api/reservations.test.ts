@@ -22,7 +22,7 @@ let admin: Account;
 let jan: Account;
 let ewa: Account;
 let accounting: Account;
-const ids = { ice: randomUUID(), ev: randomUUID() };
+const ids = { ice: randomUUID(), ev: randomUUID(), ice2: randomUUID() };
 
 function anonClient(): SupabaseClient {
   return createClient(stack.apiUrl, stack.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -68,12 +68,15 @@ beforeAll(async () => {
     insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km) values
       ('${ids.ice}', 'TSI ${tag}', 'Spalinowe F4', 'ice', 50, 6.5)`);
   localExec(`insert into public.vehicles (id, plate, name, kind) values ('${ids.ev}', 'TSV ${tag}', 'Elektryczne F4', 'ev')`);
+  localExec(`
+    insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km) values
+      ('${ids.ice2}', 'TSJ ${tag}', 'Spalinowe F4 bis', 'ice', 50, 6.5)`);
 });
 
 afterAll(() => {
   if (!verifiedLocal) return;
   const users = [admin, jan, ewa, accounting].filter(Boolean).map((a) => `'${a.id}'`).join(",");
-  const vehicles = `('${ids.ice}', '${ids.ev}')`;
+  const vehicles = `('${ids.ice}', '${ids.ev}', '${ids.ice2}')`;
   localExec(`delete from public.odometer_readings where vehicle_id in ${vehicles}`);
   localExec(`delete from public.vehicle_usages where reservation_id in (select id from public.reservations where vehicle_id in ${vehicles})`);
   localExec(`delete from public.reservations where vehicle_id in ${vehicles}`);
@@ -196,6 +199,83 @@ describe("ataki na wydanie, zwrot i licznik", () => {
   it("bez logowania: funkcje F4 niedostępne", async () => {
     const out = await anonClient().rpc("check_out", { p_reservation_id: janRes, p_odometer_km: null });
     expect(out.error?.code).toBe("42501");
+  });
+});
+
+describe("poprawki po przeglądzie F4 (D-032)", () => {
+  it("W1: admin zwraca cudze, niezwrócone auto z powodem; pracownik i księgowość nie", async () => {
+    const start = Date.now() + 2 * 60_000; // po minimalnym okresie zwróconej wcześniej rezerwacji
+    const created = await reserve(ewa, ids.ice, start, start + HOUR, "Zostawione auto");
+    expect(created.error).toBeNull();
+    const id = created.data!.id;
+    expect((await ewa.client.rpc("check_out", { p_reservation_id: id, p_odometer_km: 5060 })).error).toBeNull();
+
+    const reason = "Pracownica na urlopie, auto stoi na parkingu.";
+    const byJan = await jan.client.rpc("admin_check_in", { p_reservation_id: id, p_odometer_km: 5070, p_reason: reason });
+    expect(byJan.error?.code).toBe("42501");
+    const byAccounting = await accounting.client.rpc("admin_check_in", { p_reservation_id: id, p_odometer_km: 5070, p_reason: reason });
+    expect(byAccounting.error?.code).toBe("42501");
+    const byAdmin = await admin.client.rpc("admin_check_in", { p_reservation_id: id, p_odometer_km: 5070, p_reason: reason });
+    expect(byAdmin.error).toBeNull();
+
+    // Osoba z rezerwacji widzi, kto i dlaczego zwrócił auto.
+    const usage = await ewa.client.from("vehicle_usages").select("checked_in_by, admin_check_in_reason").eq("reservation_id", id).single();
+    expect(usage.data).toEqual({ checked_in_by: admin.id, admin_check_in_reason: reason });
+    const status = await ewa.client.from("reservations").select("status").eq("id", id).single();
+    expect(status.data?.status).toBe("returned");
+  });
+
+  it("W2: wydanie przed początkiem nie wchodzi w cudzą, nieodebraną rezerwację", async () => {
+    const now = Date.now();
+    const ewaRes = await reserve(ewa, ids.ice2, now, now + 15 * 60_000, "Ewa: kwadrans");
+    expect(ewaRes.error).toBeNull();
+    const janRes = await reserve(jan, ids.ice2, now + 15 * 60_000, now + HOUR, "Jan: po Ewie");
+    expect(janRes.error).toBeNull();
+
+    const early = await jan.client.rpc("check_out", { p_reservation_id: janRes.data!.id, p_odometer_km: 100 });
+    expect(early.error?.code).toBe("FG018");
+    expect(early.error?.message).not.toContain("Ewa");
+
+    expect((await ewa.client.rpc("cancel_reservation", { p_reservation_id: ewaRes.data!.id })).error).toBeNull();
+    expect((await jan.client.rpc("check_out", { p_reservation_id: janRes.data!.id, p_odometer_km: 100 })).error).toBeNull();
+    expect((await jan.client.rpc("check_in", { p_reservation_id: janRes.data!.id, p_odometer_km: 110 })).error).toBeNull();
+  });
+
+  it("D3a: limit 5 aktywnych także przy kilku wierszach w jednym zapisie", async () => {
+    const active = () =>
+      localSql<{ n: number }>(
+        `select count(*)::int as n from public.reservations where user_id = '${ewa.id}' and status in ('booked', 'in_use') and upper(period) > now()`,
+      )[0]!.n;
+    const base = Date.now() + 80 * 24 * HOUR;
+    const row = (i: number) => ({ vehicle_id: ids.ice2, user_id: ewa.id, period: range(base + i * 2 * HOUR, base + i * 2 * HOUR + HOUR), purpose: `Seria ${i}` });
+    const start = active();
+    const fill = await ewa.client.from("reservations").insert([0, 1, 2, 3].slice(start).map(row));
+    expect(fill.error).toBeNull();
+    expect(active()).toBe(4);
+
+    const batch = await ewa.client.from("reservations").insert([row(10), row(11)]);
+    expect(batch.error?.code).toBe("FG004");
+    expect(active()).toBe(4); // cały zapis wycofany, także pierwszy wiersz
+  });
+
+  it("D3b: skrócenie własnej rezerwacji zostawia period_set_at, wydłużenie ustawia nowe", async () => {
+    const [res] = localSql<{ id: string; period_set_at: string }>(
+      `select id, period_set_at from public.reservations where user_id = '${ewa.id}' and purpose = 'Seria 0'`,
+    );
+    const base = Date.now() + 80 * 24 * HOUR;
+    const shorter = await ewa.client.from("reservations").update({ period: range(base, base + 30 * 60_000) }).eq("id", res!.id).select("id");
+    expect(shorter.error).toBeNull();
+    expect(shorter.data).toHaveLength(1);
+    const afterShort = localSql<{ period_set_at: string }>(`select period_set_at from public.reservations where id = '${res!.id}'`)[0]!;
+    expect(afterShort.period_set_at).toBe(res!.period_set_at);
+
+    const longer = await ewa.client.from("reservations").update({ period: range(base, base + HOUR + 30 * 60_000) }).eq("id", res!.id).select("id");
+    expect(longer.error).toBeNull();
+    const afterLong = localSql<{ moved: boolean }>(`select period_set_at > '${res!.period_set_at}'::timestamptz as moved from public.reservations where id = '${res!.id}'`)[0]!;
+    expect(afterLong.moved).toBe(true);
+
+    // Sprzątanie: limit Ewy wraca do zera dla kolejnych testów.
+    localExec(`update public.reservations set status = 'cancelled' where user_id = '${ewa.id}' and purpose like 'Seria %'`);
   });
 });
 
