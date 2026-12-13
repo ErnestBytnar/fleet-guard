@@ -48,7 +48,7 @@ Server Actions z walidacją zod, a granicą jest baza (RLS, triggery, funkcje `c
 
 Lokalnie seed dodaje 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe). Na produkcji auta z zadania
 dodaje `supabase/prod-vehicles.sql`, uruchamiany raz ręcznie w panelu Supabase (SQL Editor) po wdrożeniu migracji;
-dwa pozostałe auta spalinowe trzeba w nim uzupełnić danymi firmy.
+dwa pozostałe auta spalinowe mają te same wymyślone dane co seed [Z], do poprawienia po poznaniu danych firmy.
 
 Auto, którego kierowca nie zwrócił (np. konto wyłączone), zwraca admin funkcją `admin_check_in` z powodem
 i licznikiem (D-032); ekran administracji w F8.
@@ -56,7 +56,8 @@ i licznikiem (D-032); ekran administracji w F8.
 ## Wdrożenie (D-029)
 
 Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
-Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
+Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno i **wcześniej**: najpierw `db push` na
+produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
 
 1. Migracje: przed F3 sprawdzenie danych `pnpm supabase db query --remote --read-only -f scripts/prod-db-preflight-f3.sql`
    (wszystkie `ok` = true), potem `pnpm supabase db push --remote --dry-run` i bez `--dry-run`. Nigdy `--include-seed`:
