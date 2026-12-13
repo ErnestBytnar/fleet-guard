@@ -32,3 +32,34 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+
+  # Baza od zera (migracje + seed), pgTAP i testy uprawnień przez API na lokalnym stosie Supabase w Dockerze.
+  # Tylko lokalny stos: żadnych sekretów ani połączeń z produkcją.
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # config.jsonc czyta dane klienta Google przez env(); lokalnie są w supabase/.env (poza gitem).
+      # W CI nikt się nie loguje przez Google, więc wystarczą atrapy.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Testy potrzebują tylko bazy, Auth (hook rejestracji), PostgREST i Konga; reszta wydłuża start.
+      - run: pnpm supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - run: pnpm test:db
+      - run: pnpm test:api
