@@ -16,13 +16,13 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(16);
 
 -- Lista dozwolonych funkcji wołalnych przez zalogowanego użytkownika (D-017). Nowa funkcja w public wołana przez
 -- /rpc trafia tutaj razem z testem, że rola bez uprawnień dostaje błąd. Funkcje w private na tej liście nie są
 -- wołalne przez API (schemat nie jest wystawiony), ale polityki RLS wywołują je w imieniu użytkownika.
--- Kolumna grantee: która rola może wykonywać funkcję. record_alerts tylko service_role (klucz secret): alerty zapisuje
--- serwer po uruchomieniu reguł, nigdy sesja użytkownika (F6, Z-07).
+-- Kolumna grantee: która rola może wykonywać funkcję. Klucz secret (service_role) wykonuje WYŁĄCZNIE record_alerts:
+-- alerty zapisuje serwer po uruchomieniu reguł, nigdy sesja użytkownika (F6, Z-07; przegląd F5–F6, D-4).
 create temp table allowed_functions (signature text, grantee text, primary key (signature, grantee));
 insert into allowed_functions (signature, grantee)
 select s, r from (values
@@ -43,8 +43,7 @@ select s, r from (values
   -- private: wywoływane przez polityki RLS
   ('private.has_role(public.app_role)'),
   ('private.is_active_member()')
-) v(s) cross join (values ('authenticated'), ('service_role')) g(r);
--- powyższe: dowolna z dwóch ról (stan sprzed F6); niżej: tylko service_role.
+) v(s) cross join (values ('authenticated')) g(r);
 insert into allowed_functions values
   ('public.record_alerts(jsonb)', 'service_role');
 
@@ -143,6 +142,35 @@ select is(
   (select array_agg(signature order by 1) from app_functions
     where not coalesce(proconfig @> array['search_path=""'], false)),
   null, 'każda funkcja w public i private ma SET search_path = '''''
+);
+
+-- Klucz secret (F6): czyta tylko kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów wpisów
+-- i profili) i niczego nie zapisuje wprost. Nowy GRANT dla service_role wywraca ten test (przegląd F5–F6, D-4).
+select is(
+  (select string_agg(r.relname || '.' || a.attname, ',' order by r.relname, a.attname)
+     from app_relations r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped
+    where r.relkind in ('r', 'p', 'v') and has_column_privilege('service_role', r.oid, a.attnum, 'SELECT')),
+  'alerts.dedupe_key,alerts.status,fuel_cards.is_active,fuel_cards.last4,fuel_cards.vehicle_id,'
+  'fuel_transactions.amount_pln,fuel_transactions.card_last4,fuel_transactions.id,fuel_transactions.liters,'
+  'fuel_transactions.occurred_at,fuel_transactions.station,fuel_transactions.vehicle_id,'
+  'odometer_readings.id,odometer_readings.km,odometer_readings.read_at,odometer_readings.source,'
+  'odometer_readings.usage_id,odometer_readings.vehicle_id,odometer_readings.voided_at,'
+  'reservations.id,reservations.period,reservations.period_set_at,reservations.status,reservations.user_id,'
+  'reservations.vehicle_id,tesla_charges.charger_type,tesla_charges.cost_pln,tesla_charges.ended_at,'
+  'tesla_charges.energy_kwh,tesla_charges.id,tesla_charges.started_at,tesla_charges.vehicle_id,'
+  'tesla_drives.distance_km,tesla_drives.ended_at,tesla_drives.id,tesla_drives.odometer_end_km,'
+  'tesla_drives.odometer_start_km,tesla_drives.started_at,tesla_drives.vehicle_id,'
+  'vehicle_usages.checked_in_at,vehicle_usages.checked_out_at,vehicle_usages.id,vehicle_usages.reservation_id,'
+  'vehicles.fuel_norm_l_100km,vehicles.id,vehicles.is_active,vehicles.kind,vehicles.name,vehicles.plate,'
+  'vehicles.tank_capacity_l',
+  'service_role czyta tylko kolumny potrzebne regułom'
+);
+select is(
+  (select array_agg(schema || '.' || relname order by 1) from app_relations
+    where relkind in ('r', 'p', 'v')
+      and (has_table_privilege('service_role', oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
+           or has_any_column_privilege('service_role', oid, 'INSERT, UPDATE'))),
+  null, 'service_role nie zapisuje do żadnej tabeli wprost'
 );
 
 -- 5. Polityki.
