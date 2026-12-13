@@ -91,12 +91,10 @@ export function buildPeriod(input: ReservationInput, now: Date): PeriodResult {
 export const OdometerInput = z
   .string()
   .transform((raw) => raw.replace(/[\s ]/g, "").replace(",", "."))
+  // Jeden schemat zamiast unii: zod 4 przy nieudanej unii zwraca ogólne „Invalid input” zamiast tego komunikatu.
   .pipe(
-    z.union([
-      z.literal("").transform(() => null),
-      z
-        .string()
-        .regex(/^\d{1,7}(\.\d)?$/, { error: "Stan licznika: liczba km (np. 45 170)." })
-        .transform(Number),
-    ]),
+    z
+      .string()
+      .regex(/^(\d{1,7}(\.\d)?)?$/, { error: "Stan licznika: liczba km (np. 45 170)." })
+      .transform((value) => (value === "" ? null : Number(value))),
   );

@@ -124,8 +124,10 @@ describe("OdometerInput", () => {
     expect(OdometerInput.parse(raw)).toBe(value);
   });
 
-  it.each(["-5", "45.17", "abc", "12345678", "1e5"])("%s odrzucone", (raw) => {
-    expect(OdometerInput.safeParse(raw).success).toBe(false);
+  it.each(["-5", "45.17", "abc", "dużo", "12345678", "1e5"])("%s odrzucone z polskim komunikatem dla użytkownika", (raw) => {
+    const result = OdometerInput.safeParse(raw);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Stan licznika: liczba km (np. 45 170).");
   });
 });
 
