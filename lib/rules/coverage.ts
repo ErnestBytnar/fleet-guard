@@ -30,3 +30,8 @@ export function coversEvent(reservation: CoverageReservation, vehicleId: string,
 export function coveringReservations<R extends CoverageReservation>(reservations: R[], vehicleId: string, eventAt: Date): R[] {
   return reservations.filter((r) => coversEvent(r, vehicleId, eventAt));
 }
+
+// Zdarzenie trwające (przejazd): pokrywa je jedna rezerwacja od początku do końca, z tą samą tolerancją.
+export function coversInterval(reservation: CoverageReservation, vehicleId: string, start: Date, end: Date): boolean {
+  return coversEvent(reservation, vehicleId, start) && coversEvent(reservation, vehicleId, end);
+}

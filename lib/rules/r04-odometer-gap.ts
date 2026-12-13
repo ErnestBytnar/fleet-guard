@@ -1,5 +1,6 @@
-import { formatDateTime } from "@/lib/time";
-import type { AlertDraft, ReadingFacts, Rule, UsageFacts } from "./types";
+import { at, km } from "./format";
+import { merge } from "./people";
+import type { AlertDraft, ReadingFacts, RelatedPerson, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-04 (analiza §4): licznik przy wydaniu jest wyższy niż przy poprzednim zwrocie tego samego auta o więcej niż
 // 5 km, czyli auto jechało między użyciami bez zapisu. W danych zadania: Octavia 06.11 18:00 → 09.11 08:00, 330 km.
@@ -8,21 +9,30 @@ import type { AlertDraft, ReadingFacts, Rule, UsageFacts } from "./types";
 
 export const GAP_TOLERANCE_KM = 5;
 
-const km = (value: number) => `${new Intl.NumberFormat("pl-PL").format(value).replace(/ /g, " ")} km`;
-
 function valid(readings: ReadingFacts[]): ReadingFacts[] {
   return readings.filter((r) => !r.voided).sort((a, b) => a.readAt.getTime() - b.readAt.getTime());
 }
 
-function draft(vehicleId: string, prev: UsageFacts, prevEnd: ReadingFacts, next: UsageFacts, nextStart: ReadingFacts): AlertDraft {
+// Kto oddał auto przed luką i kto je odebrał po niej.
+function people(input: RuleInput, prev: UsageFacts, next: UsageFacts): RelatedPerson[] {
+  const owner = (u: UsageFacts) => input.reservations.find((r) => r.id === u.reservationId)?.userId;
+  const before = owner(prev);
+  const after = owner(next);
+  return merge([
+    ...(before ? [{ userId: before, basis: "zwrot auta przed luką licznika" }] : []),
+    ...(after ? [{ userId: after, basis: "wydanie auta po luce licznika" }] : []),
+  ]);
+}
+
+function draft(input: RuleInput, vehicleId: string, prev: UsageFacts, prevEnd: ReadingFacts, next: UsageFacts, nextStart: ReadingFacts): AlertDraft {
   const gap = nextStart.km - prevEnd.km;
   return {
     ruleCode: "R-04",
     vehicleId,
     period: { start: prevEnd.readAt, end: nextStart.readAt },
     explanation:
-      `Licznik przy wydaniu ${formatDateTime(nextStart.readAt)} (${km(nextStart.km)}, odczyt ${nextStart.id}) jest wyższy ` +
-      `o ${km(gap)} niż przy poprzednim zwrocie ${formatDateTime(prevEnd.readAt)} (${km(prevEnd.km)}, odczyt ${prevEnd.id}). ` +
+      `Licznik przy wydaniu ${at(nextStart.readAt)} (${km(nextStart.km)}, odczyt ${nextStart.id}) jest wyższy ` +
+      `o ${km(gap)} niż przy poprzednim zwrocie ${at(prevEnd.readAt)} (${km(prevEnd.km)}, odczyt ${prevEnd.id}). ` +
       `W tym czasie nie zapisano użycia auta. Możliwe wyjaśnienia: przejazd bez rezerwacji, serwis, błąd wpisu licznika.`,
     evidence: {
       gap_km: gap,
@@ -32,18 +42,21 @@ function draft(vehicleId: string, prev: UsageFacts, prevEnd: ReadingFacts, next:
       next_usage_id: next.id,
       next_reading_id: nextStart.id,
       next_km: nextStart.km,
+      usage_ids: [prev.id, next.id],
+      reading_ids: [prevEnd.id, nextStart.id],
     },
     dedupeKey: `R-04:${prevEnd.id}:${nextStart.id}`,
+    people: people(input, prev, next),
   };
 }
 
 export const odometerGap: Rule = {
   code: "R-04",
   title: "Luka licznika między użyciami",
-  run({ vehicles, usages }) {
+  run(input) {
     const alerts: AlertDraft[] = [];
-    for (const vehicle of vehicles.filter((v) => v.kind === "ice")) {
-      const own = usages
+    for (const vehicle of input.vehicles.filter((v) => v.kind === "ice")) {
+      const own = input.usages
         .filter((u) => u.vehicleId === vehicle.id)
         .sort((a, b) => a.checkedOutAt.getTime() - b.checkedOutAt.getTime());
       for (let i = 1; i < own.length; i += 1) {
@@ -55,7 +68,7 @@ export const odometerGap: Rule = {
         const prevEnd = prev.checkedInAt ? prevReadings.findLast((r) => r.readAt.getTime() >= prev.checkedInAt!.getTime()) : undefined;
         const nextStart = nextReadings.find((r) => r.readAt.getTime() <= next.checkedOutAt.getTime());
         if (!prevEnd || !nextStart) continue;
-        if (nextStart.km - prevEnd.km > GAP_TOLERANCE_KM) alerts.push(draft(vehicle.id, prev, prevEnd, next, nextStart));
+        if (nextStart.km - prevEnd.km > GAP_TOLERANCE_KM) alerts.push(draft(input, vehicle.id, prev, prevEnd, next, nextStart));
       }
     }
     return alerts;

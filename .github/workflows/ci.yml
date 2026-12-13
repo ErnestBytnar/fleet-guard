@@ -32,6 +32,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:golden
 
   # Baza od zera (migracje + seed), pgTAP i testy uprawnień przez API na lokalnym stosie Supabase w Dockerze.
   # Tylko lokalny stos: żadnych sekretów ani połączeń z produkcją.

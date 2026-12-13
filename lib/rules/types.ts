@@ -1,8 +1,24 @@
-// Wspólne typy reguł wykrywania (D-007): reguła to czysta funkcja „fakty → szkice alertów”, bez bazy i bez zegara.
-// Zapis alertów (dedupe_key, osoby powiązane) i uruchamianie reguł dochodzą w F6; tu tylko kontrakt.
-// Fakty obejmują to, czego potrzebują zarejestrowane reguły; kolejne reguły dopisują swoje pola.
+import type { CoverageReservation } from "./coverage";
 
-export type VehicleFacts = { id: string; name: string; plate: string; kind: "ice" | "ev" };
+// Wspólne typy reguł wykrywania (D-007): reguła to czysta funkcja „fakty → szkice alertów”, bez bazy i bez zegara.
+// Fakty ładuje lib/rules/facts.ts (kluczem secret, bo reguły widzą dane wszystkich), szkice zapisuje
+// public.record_alerts() z deduplikacją po dedupe_key. Test golden podaje fakty z treści zadania wprost.
+
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
+export type VehicleFacts = {
+  id: string;
+  name: string;
+  plate: string;
+  kind: "ice" | "ev";
+  tankCapacityL: number | null; // spalinowe: pojemność nominalna
+  fuelNormL100km: number | null; // spalinowe: norma spalania
+};
+
+export type FuelCardFacts = { vehicleId: string; last4: string; active: boolean };
+
+// Rezerwacja (bez celu: reguły go nie potrzebują) z osobą, która ją ma: do listy osób powiązanych.
+export type ReservationFacts = CoverageReservation & { userId: string };
 
 export type ReadingFacts = { id: string; readAt: Date; km: number; voided: boolean };
 
@@ -16,19 +32,65 @@ export type UsageFacts = {
   readings: ReadingFacts[];
 };
 
-export type RuleInput = {
-  vehicles: VehicleFacts[];
-  usages: UsageFacts[];
+// Odczyt licznika z API Tesli (bez użycia).
+export type ApiReadingFacts = { id: string; vehicleId: string; readAt: Date; km: number };
+
+export type FuelTransactionFacts = {
+  id: string;
+  vehicleId: string;
+  cardLast4: string;
+  occurredAt: Date;
+  station: string;
+  liters: number;
+  amountPln: number;
 };
 
-// Szkic alertu: dotyczy auta i okresu (analiza §4); osoba jest najwyżej „powiązana” (F6), nigdy „winna”.
+export type TeslaDriveFacts = {
+  id: string;
+  vehicleId: string;
+  startedAt: Date;
+  endedAt: Date;
+  distanceKm: number;
+  odometerStartKm: number | null;
+  odometerEndKm: number | null;
+};
+
+export type TeslaChargeFacts = {
+  id: string;
+  vehicleId: string;
+  startedAt: Date;
+  endedAt: Date;
+  energyKwh: number;
+  costPln: number | null;
+  chargerType: "company" | "supercharger" | "other";
+};
+
+export type RuleInput = {
+  vehicles: VehicleFacts[];
+  cards: FuelCardFacts[];
+  reservations: ReservationFacts[];
+  usages: UsageFacts[];
+  apiReadings: ApiReadingFacts[];
+  fuelTransactions: FuelTransactionFacts[];
+  teslaDrives: TeslaDriveFacts[];
+  teslaCharges: TeslaChargeFacts[];
+};
+
+// Osoba „powiązana” z alertem: jej rezerwacja albo wpis są w danych źródłowych. Nie oznacza sprawstwa; służy
+// m.in. do zakazu zamykania alertu we własnej sprawie (close_alert, Z-07).
+export type RelatedPerson = { userId: string; basis: string };
+
+// Szkic alertu: dotyczy auta i okresu (analiza §4). Identyfikatory danych źródłowych w evidence pod stałymi
+// kluczami (transaction_ids, reading_ids, usage_ids, reservation_ids, drive_ids, charge_ids): ekran alertu
+// pokazuje te wiersze.
 export type AlertDraft = {
   ruleCode: string; // R-xx
   vehicleId: string;
   period: { start: Date; end: Date };
-  explanation: string; // neutralne, z danymi źródłowymi (ID odczytów, transakcji)
-  evidence: Record<string, string | number | null>;
+  explanation: string; // neutralne, z danymi źródłowymi (ID transakcji, odczytów, przejazdów)
+  evidence: Record<string, Json>;
   dedupeKey: string; // stały dla tych samych danych: ponowne uruchomienie nie tworzy duplikatu
+  people: RelatedPerson[];
 };
 
 export type Rule = {

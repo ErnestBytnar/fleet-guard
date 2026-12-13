@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RULES } from "@/lib/rules/registry";
 import { odometerGap } from "@/lib/rules/r04-odometer-gap";
 import type { RuleInput, UsageFacts } from "@/lib/rules/types";
+import { facts } from "./facts";
 import { localToInstant } from "@/lib/time";
 
 // R-04 (analiza §4): luka licznika między kolejnymi użyciami auta > 5 km. Dane z treści zadania (Octavia, 8 rezerwacji
@@ -51,13 +52,14 @@ const teslaSheet: UsageFacts[] = [
   usage(13, TESLA, "2026-11-19", "08:00", "12:00", 12760, 12790),
 ];
 
-const input = (usages: UsageFacts[]): RuleInput => ({
-  vehicles: [
-    { id: OCTAVIA, name: "Skoda Octavia", plate: "RZ 1234A", kind: "ice" },
-    { id: TESLA, name: "Tesla Model 3", plate: "RZ 7777E", kind: "ev" },
-  ],
-  usages,
-});
+const input = (usages: UsageFacts[]): RuleInput =>
+  facts({
+    vehicles: [
+      { id: OCTAVIA, name: "Skoda Octavia", plate: "RZ 1234A", kind: "ice", tankCapacityL: 50, fuelNormL100km: 6.5 },
+      { id: TESLA, name: "Tesla Model 3", plate: "RZ 7777E", kind: "ev", tankCapacityL: null, fuelNormL100km: null },
+    ],
+    usages,
+  });
 
 describe("R-04: luka licznika między użyciami", () => {
   it("dane z zadania: dokładnie jeden alert, 330 km między 06.11 18:00 a 09.11 08:00", () => {

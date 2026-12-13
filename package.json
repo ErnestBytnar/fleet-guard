@@ -17,6 +17,7 @@
     "test:db": "supabase test db --remote=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres",
     "supabase": "supabase",
     "test:api": "vitest run --config vitest.api.config.ts",
+    "test:golden": "vitest run --config vitest.golden.config.ts",
     "test:e2e": "node scripts/e2e.mjs",
     "check:prod-auth": "node scripts/check-prod-auth.ts"
   },
