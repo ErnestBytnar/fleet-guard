@@ -44,8 +44,14 @@ function localQuery(query: string): string {
 }
 
 // Zapytanie zwracające wiersze (SELECT, ... RETURNING).
+// Kształt wyniku zależy od środowiska: gdy CLI wykryje agenta AI (np. AI_AGENT, CLAUDECODE), owija wiersze
+// w { boundary, rows }; w CI i w zwykłym terminalu zwraca gołą tablicę. Przyjmujemy oba, inny kształt to błąd.
 export function localSql<Row = Record<string, unknown>>(query: string): Row[] {
-  return (JSON.parse(localQuery(query)) as { rows: Row[] }).rows;
+  const parsed: unknown = JSON.parse(localQuery(query));
+  if (Array.isArray(parsed)) return parsed as Row[];
+  const rows = (parsed as { rows?: unknown } | null)?.rows;
+  if (Array.isArray(rows)) return rows as Row[];
+  throw new Error("db query zwróciło nieoczekiwany format JSON (oczekiwano tablicy albo { rows })");
 }
 
 // Polecenie bez wierszy (INSERT, DELETE); CLI zwraca wtedy sam tag, np. "INSERT 0 1".
