@@ -12,7 +12,7 @@ Progi oznaczone [Z] ustalamy w fazie rezerwacji (F4).
 | ID | Aktor | Zagrożenie | Pr. | Zabezpieczenie | Test |
 |---|---|---|---|---|---|
 | Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`) | K | role tylko w `user_roles`; zapis wyłącznie przez `public.admin_set_role()` (kontrola roli w środku, D-017); roli nie czytamy z `user_metadata` | API: 4 próby |
-| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google z `email_verified = true` (D-028); hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; bez `hd` w adresie logowania (D-027 A). Ryzyko szczątkowe: zwykłe konto Google założone na adres firmowy (np. były pracownik, wspólna skrzynka) ma `email_verified = true` i przechodzi ścieżkę domenową; warunek na claim `hd` (Workspace) dodamy po poznaniu domeny, do tego czasu łagodzi je `is_active` (F3) | hook: domena, zaproszenie, obca, brak e-maila, `email_verified` (false, brak, zły typ, złe miejsce) |
+| Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google z `email_verified = true` (D-028); hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; bez `hd` w adresie logowania (D-027 A). Ryzyko szczątkowe: zwykłe konto Google założone na adres firmowy (np. były pracownik, wspólna skrzynka) ma `email_verified = true` i przechodzi ścieżkę domenową; warunek na claim `hd` (Workspace) dodamy po poznaniu domeny, do tego czasu łagodzi je `is_active` (F3) | pgTAP hooka: domena, zaproszenie, obca, brak e-maila, `email_verified` (false, brak, zły typ, złe miejsce); API `pnpm test:api` (obca 403, dozwolona 200); produkcja `pnpm check:prod-auth` + logowanie kontem bez zaproszenia (D-029) |
 | Z-03 | pracownik | odczyt cudzych liczników i paliwa | W | RLS: tylko własne; zajętość przez widok `security_invoker` bez danych licznika | API |
 | Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | licznik rośnie zgodnie z czasem odczytu; limit przyrostu na dobę [Z: 1000 km]; Tesla tylko z API; R-04, R-05 | pgTAP |
 | Z-05 | pracownik | blokowanie floty rezerwacjami | Ś | `EXCLUDE` na nakładanie; limit długości [Z: 14 dni] i liczby przyszłych rezerwacji [Z: 3] | pgTAP |
@@ -31,6 +31,23 @@ Progi oznaczone [Z] ustalamy w fazie rezerwacji (F4).
 | Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
 | Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | meta-testy pgTAP w CI | pgTAP |
 | Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05 | — |
+
+## Konfiguracja produkcji poza repozytorium (D-029)
+
+Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc` (tam są ustawienia lokalne:
+`site_url` 127.0.0.1 i włączony e-mail do testów). `supabase config push` jest zablokowane regułą `deny`.
+
+| Ustawienie | Wartość | Zagrożenie | Sprawdzenie |
+|---|---|---|---|
+| Providery | tylko Google; e-mail, telefon, anonimowe wyłączone | Z-02 (W1 z D-026) | `pnpm check:prod-auth` |
+| Rejestracja | włączona; o dostępie decyduje hook | Z-02 | `pnpm check:prod-auth` |
+| Hook `before_user_created` | `private.hook_before_user_created`, EXECUTE tylko `supabase_auth_admin` | Z-02 | SQL `--read-only`; logowanie kontem bez zaproszenia daje odmowę |
+| `private.auth_settings.allow_email_signup` | `false` (seed nigdy na produkcji) | Z-02 | SQL `--read-only` |
+| `site_url` | dokładnie adres aplikacji | otwarte przekierowanie (D-027 I1) | panel; `redirect_to` w `Location` po starcie logowania |
+| Redirect URLs | tylko `<adres aplikacji>/auth/callback`, bez `*` | otwarte przekierowanie | panel |
+| Klient Google | `fleet-guard-prod`, redirect URI tylko callback Supabase, tryb Testing | wyciek sekretu lokalnego nie otwiera produkcji | `client_id` w `check:prod-auth` |
+| Vercel | `NEXT_PUBLIC_SITE_URL` tylko Production; bez `SUPABASE_SECRET_KEY`, dopóki niepotrzebny | Z-10 | panel Vercela |
+| Ciasteczka `sb-*` | `HttpOnly`, `Secure`, `SameSite=Lax` | kradzież sesji przez XSS (Z-16) | `tests/unit/auth/session-cookies.test.ts`; nagłówki produkcji |
 
 ## Procedura wymiany tokenu Tessie
 
