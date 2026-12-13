@@ -24,6 +24,9 @@ const MESSAGES: Record<string, string> = {
   FG023: "Odczyt licznika nie może pochodzić z przyszłości.",
   FG024: "Zapisanego odczytu licznika nie da się zmienić. Błędny odczyt unieważnia administrator.",
   FG025: "Stan licznika jest wyższy niż odczyt zapisany później. Skontaktuj się z administratorem floty.",
+  // FG030: wiersz importu CSV odrzucony; funkcja łapie go sama i zwraca w raporcie z numerem linii, więc tu tylko
+  // na wypadek, gdyby wyjątek kiedyś wyszedł poza nią.
+  FG030: "Wiersz pliku ma błędne dane. Sprawdź plik i wgraj go ponownie.",
   "22023": "Sprawdź wpisane wartości.",
   "23505": "Auto nie zostało jeszcze zwrócone po poprzedniej rezerwacji. Skontaktuj się z administratorem floty.",
   "23P01": "Auto jest zajęte w tym czasie.",
