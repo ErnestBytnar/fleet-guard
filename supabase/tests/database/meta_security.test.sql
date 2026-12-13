@@ -33,6 +33,7 @@ insert into allowed_functions values
   ('public.check_in(uuid,numeric)'),
   ('public.check_out(uuid,numeric)'),
   ('public.close_alert(uuid,text)'),
+  ('public.import_fuel_transactions(text,text,jsonb,jsonb)'),
   ('public.vehicle_availability(timestamp with time zone,timestamp with time zone)'),
   ('public.verify_audit_chain()'),
   ('public.void_odometer_reading(uuid,text)'),
