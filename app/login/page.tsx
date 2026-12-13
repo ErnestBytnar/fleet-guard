@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { signInWithGoogle } from "@/app/auth/actions";
+import { buttonClass } from "@/components/ui/styles";
 import { LOGIN_ERRORS } from "@/lib/auth/login-error";
 import { safeNextPath } from "@/lib/auth/safe-next-path";
 import { createClient } from "@/lib/supabase/server";
@@ -26,24 +27,24 @@ export default async function LoginPage({
   if (data?.claims) redirect(next);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">Fleet Guard</h1>
-        <p className="text-slate-600">Rezerwacja aut służbowych. Zaloguj się kontem Google.</p>
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 p-6">
+      <div className="flex flex-col gap-4">
+        <span className="grid size-12 place-items-center rounded-xl bg-accent text-lg font-bold text-on-accent">FG</span>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight">Fleet Guard</h1>
+          <p className="text-muted">Rezerwacja aut służbowych. Zaloguj się firmowym kontem Google.</p>
+        </div>
       </div>
 
       {query.error && (
-        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className="rounded-xl border border-warn/30 bg-warn-soft p-3.5 text-sm">
           {LOGIN_ERRORS[query.error]}
         </p>
       )}
 
       <form action={signInWithGoogle}>
         <input type="hidden" name="next" value={next} />
-        <button
-          type="submit"
-          className="w-full rounded-md bg-slate-900 px-4 py-3 font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-        >
+        <button type="submit" className={buttonClass({ size: "lg", block: true })}>
           Zaloguj przez Google
         </button>
       </form>

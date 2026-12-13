@@ -3,6 +3,7 @@ import {
   addDays,
   dayBounds,
   formatDayLabel,
+  formatMoment,
   formatRange,
   formatTime,
   localToInstant,
@@ -141,6 +142,15 @@ describe("formatRange", () => {
 
   it("koniec o północy pokazany jako 24:00 tego samego dnia", () => {
     expect(formatRange(new Date("2026-12-13T21:00:00Z"), new Date("2026-12-13T23:00:00Z"), now)).toBe("dziś 22:00–24:00");
+  });
+});
+
+describe("formatMoment", () => {
+  it("dziś, jutro, dalej dzień tygodnia z datą", () => {
+    const now = new Date("2026-12-13T09:00:00Z");
+    expect(formatMoment(new Date("2026-12-13T13:00:00Z"), now)).toBe("dziś 14:00");
+    expect(formatMoment(new Date("2026-12-14T07:00:00Z"), now)).toBe("jutro 08:00");
+    expect(formatMoment(new Date("2026-12-16T07:00:00Z"), now)).toBe("śr. 16.12 08:00");
   });
 });
 

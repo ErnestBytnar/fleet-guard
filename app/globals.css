@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+/* Ciemny motyw narzędzia firmowego (D-031): neutralna grafitowa skala, jeden akcent (indygo) i trzy kolory stanu.
+   Kolory w OKLCH, żeby jasność była równa między odcieniami; kontrast tekstu ≥ 4.5:1 na tle i powierzchniach. */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-canvas: oklch(0.145 0.004 286);
+  --color-surface: oklch(0.185 0.005 286);
+  --color-raised: oklch(0.225 0.006 286);
+  --color-line: oklch(0.28 0.007 286);
+  --color-line-strong: oklch(0.36 0.009 286);
+  --color-fg: oklch(0.96 0.003 286);
+  --color-muted: oklch(0.72 0.012 286);
+  --color-faint: oklch(0.58 0.012 286);
+
+  --color-accent: oklch(0.7 0.15 268);
+  --color-accent-strong: oklch(0.62 0.18 268);
+  --color-accent-soft: oklch(0.7 0.15 268 / 0.14);
+  --color-on-accent: oklch(0.16 0.03 268);
+
+  --color-ok: oklch(0.78 0.15 160);
+  --color-ok-soft: oklch(0.78 0.15 160 / 0.14);
+  --color-warn: oklch(0.83 0.15 80);
+  --color-warn-soft: oklch(0.83 0.15 80 / 0.14);
+  --color-danger: oklch(0.72 0.17 22);
+  --color-danger-soft: oklch(0.72 0.17 22 / 0.14);
+
+  --radius-card: 1rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Liczby w tabelach, godzinach i licznikach o stałej szerokości: kolumny się nie przesuwają. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Natywne pola daty i godziny (pickery systemowe na telefonie) w ciemnym motywie. */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    opacity: 0.7;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

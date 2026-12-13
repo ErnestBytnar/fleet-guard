@@ -149,6 +149,12 @@ function dayWord(date: LocalDate, today: LocalDate): string {
   return label === "Dziś" || label === "Jutro" || label === "Wczoraj" ? label.toLowerCase() : label;
 }
 
+// Chwila do wyświetlenia: „dziś 14:00”, „jutro 08:00”, „śr. 16.12 08:00”.
+export function formatMoment(instant: Date, now: Date): string {
+  const { date, time } = warsawWallTime(instant);
+  return `${dayWord(date, warsawDate(now))} ${time}`;
+}
+
 // Okres do wyświetlenia: „dziś 14:00–16:30”, „jutro 08:00 – śr. 16.12 16:00”. Koniec dokładnie o północy
 // pokazujemy jako 24:00 dnia początku (rezerwacja „do końca dnia”), a nie jako 00:00 następnego.
 export function formatRange(start: Date, end: Date, now: Date): string {
@@ -158,6 +164,16 @@ export function formatRange(start: Date, end: Date, now: Date): string {
   if (e.time === "00:00" && addDays(s.date, 1) === e.date) e = { date: s.date, time: "24:00" };
   if (s.date === e.date) return `${dayWord(s.date, today)} ${s.time}–${e.time}`;
   return `${dayWord(s.date, today)} ${s.time} – ${dayWord(e.date, today)} ${e.time}`;
+}
+
+// Długość okresu „na zegarze ściennym” (Europe/Warsaw): 24.10 18:00 → 25.10 18:00 to 24 h lokalnie, choć mija 25 h.
+// Tak liczymy limit „14 dni” (jak trigger reservations_rules w bazie).
+export function localDurationMs(start: Date, end: Date): number {
+  const wall = (instant: Date) => {
+    const p = wallParts(instant);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  };
+  return wall(end) - wall(start);
 }
 
 // Domyślna godzina „inny termin”: najbliższy pełny kwadrans (w górę) czasu lokalnego. Liczone na chwili,

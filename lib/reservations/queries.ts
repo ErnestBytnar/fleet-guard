@@ -1,0 +1,144 @@
+import { z } from "zod";
+import type { createClient } from "@/lib/supabase/server";
+import { parseTstzRange, toTstzRange } from "@/lib/time";
+
+// Odczyty dla Server Components, zawsze sesją użytkownika (RLS). Wiersze z bazy też sprawdzamy schematem:
+// zmiana kształtu odpowiedzi kończy się błędem, a nie cichym `undefined` w interfejsie.
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+export type VehicleKind = "ice" | "ev";
+export type ReservationStatus = "booked" | "in_use" | "returned" | "cancelled";
+
+const Vehicle = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  plate: z.string(),
+  kind: z.enum(["ice", "ev"]),
+});
+export type Vehicle = z.infer<typeof Vehicle>;
+
+const tstzRange = z.string().transform((raw) => parseTstzRange(raw));
+
+const Busy = z.object({ vehicle_id: z.uuid(), period: tstzRange });
+export type BusyPeriod = { vehicleId: string; start: Date; end: Date };
+
+const Reading = z.object({
+  km: z.union([z.number(), z.string()]).transform(Number),
+  read_at: z.string().transform((s) => new Date(s)),
+  voided_at: z.string().nullable(),
+});
+
+// Relacja jeden do jednego (unikalny klucz obcy) przychodzi z PostgREST jako obiekt; na wszelki wypadek
+// przyjmujemy też tablicę z jednym elementem.
+function oneOrNull<T extends z.ZodType>(schema: T) {
+  return z.union([schema, z.array(schema).max(1)]).nullable().transform((v) => (Array.isArray(v) ? (v[0] ?? null) : v));
+}
+
+const Usage = z.object({
+  checked_out_at: z.string().transform((s) => new Date(s)),
+  checked_in_at: z.string().nullable().transform((s) => (s ? new Date(s) : null)),
+  readings: z.array(Reading),
+});
+
+const MyReservation = z.object({
+  id: z.uuid(),
+  period: tstzRange,
+  purpose: z.string(),
+  status: z.enum(["booked", "in_use", "returned", "cancelled"]),
+  created_at: z.string().transform((s) => new Date(s)),
+  vehicle: Vehicle,
+  usage: oneOrNull(Usage),
+});
+export type MyReservation = z.infer<typeof MyReservation>;
+
+const MY_RESERVATION_COLUMNS =
+  "id, period, purpose, status, created_at, vehicle:vehicles!inner(id, name, plate, kind), " +
+  "usage:vehicle_usages(checked_out_at, checked_in_at, readings:odometer_readings(km, read_at, voided_at))";
+
+function fail(what: string, error: { code?: string } | null): never {
+  // Kod błędu do logów serwera; treść (może zawierać dane) zostaje w bazie.
+  console.error(`fleet: ${what} failed`, { code: error?.code ?? "parse" });
+  throw new Error(`Nie udało się pobrać danych (${what}).`);
+}
+
+export async function listVehicles(supabase: Supabase): Promise<Vehicle[]> {
+  const { data, error } = await supabase
+    .from("vehicles")
+    .select("id, name, plate, kind")
+    .eq("is_active", true)
+    .order("kind", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) fail("vehicles", error);
+  const parsed = z.array(Vehicle).safeParse(data);
+  if (!parsed.success) fail("vehicles", null);
+  return parsed.data;
+}
+
+// Zajętość wszystkich aut: tylko auto i okres (vehicle_availability, wymaganie 8). Okno najwyżej 62 dni (baza).
+export async function getBusyPeriods(supabase: Supabase, from: Date, to: Date): Promise<BusyPeriod[]> {
+  const { data, error } = await supabase.rpc("vehicle_availability", { p_from: from.toISOString(), p_to: to.toISOString() });
+  if (error) fail("availability", error);
+  const parsed = z.array(Busy).safeParse(data);
+  if (!parsed.success) fail("availability", null);
+  return parsed.data.map((row) => ({ vehicleId: row.vehicle_id, start: row.period.start, end: row.period.end }));
+}
+
+// Własne rezerwacje. Filtr user_id jawnie: admin widzi przez RLS wszystkie, a „Moje” to tylko jego.
+export async function listMyReservations(
+  supabase: Supabase,
+  userId: string,
+  kind: "active" | "history",
+): Promise<MyReservation[]> {
+  let query = supabase.from("reservations").select(MY_RESERVATION_COLUMNS).eq("user_id", userId);
+  query =
+    kind === "active"
+      ? query.in("status", ["booked", "in_use"]).order("period", { ascending: true }).limit(20)
+      : query.in("status", ["returned", "cancelled"]).order("period", { ascending: false }).limit(20);
+  const { data, error } = await query;
+  if (error) fail("reservations", error);
+  const parsed = z.array(MyReservation).safeParse(data);
+  if (!parsed.success) fail("reservations", null);
+  return parsed.data;
+}
+
+export async function getMyReservation(supabase: Supabase, userId: string, id: string): Promise<MyReservation | null> {
+  const { data, error } = await supabase
+    .from("reservations")
+    .select(MY_RESERVATION_COLUMNS)
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) fail("reservation", error);
+  if (!data) return null;
+  const parsed = MyReservation.safeParse(data);
+  if (!parsed.success) fail("reservation", null);
+  return parsed.data;
+}
+
+// Własne rezerwacje nakładające się na okno: do oznaczenia „Twoja” w zajętości (bez danych innych osób).
+export async function listMyPeriodsInWindow(supabase: Supabase, userId: string, from: Date, to: Date): Promise<BusyPeriod[]> {
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("vehicle_id, period")
+    .eq("user_id", userId)
+    .neq("status", "cancelled")
+    .overlaps("period", toTstzRange(from, to));
+  if (error) fail("my periods", error);
+  const parsed = z.array(Busy).safeParse(data);
+  if (!parsed.success) fail("my periods", null);
+  return parsed.data.map((row) => ({ vehicleId: row.vehicle_id, start: row.period.start, end: row.period.end }));
+}
+
+// Ostatnie cele własnych rezerwacji (podpowiedzi w formularzu, mniej pisania na telefonie).
+export async function recentPurposes(supabase: Supabase, userId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("reservations")
+    .select("purpose")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const parsed = z.array(z.object({ purpose: z.string() })).safeParse(data);
+  if (!parsed.success) return [];
+  return [...new Set(parsed.data.map((r) => r.purpose))].slice(0, 3);
+}

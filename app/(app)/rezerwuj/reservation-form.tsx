@@ -1,0 +1,261 @@
+"use client";
+
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { BoltIcon, FuelIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
+import { inputClass } from "@/components/ui/styles";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { conflicts } from "@/lib/reservations/availability";
+import { buildPeriod, DURATIONS, type DurationKey } from "@/lib/reservations/input";
+import type { Vehicle } from "@/lib/reservations/queries";
+import { formatRange, warsawWallTime, type LocalDate, type LocalTime } from "@/lib/time";
+import { createReservation } from "./actions";
+
+export type VehicleOption = Vehicle & { status: { tone: "ok" | "warn" | "busy"; label: string } };
+type BusyIso = { vehicleId: string; start: string; end: string };
+type Duration = DurationKey | "custom";
+
+const STATUS_DOT = { ok: "bg-ok", warn: "bg-warn", busy: "bg-danger" } as const;
+
+// Ścieżka ≤ 30 s (wymaganie z zadania): domyślnie „Teraz” i 2 h, więc wystarczy auto, cel i „Zarezerwuj”.
+// Podgląd i ostrzeżenie o kolizji to tylko podpowiedź; rozstrzyga baza (EXCLUDE), a akcja pokazuje jej wynik.
+export function ReservationForm({
+  vehicles,
+  busy,
+  purposes,
+  nowIso,
+  today,
+  defaultStart,
+  initialVehicleId,
+  initialDate,
+}: {
+  vehicles: VehicleOption[];
+  busy: BusyIso[];
+  purposes: string[];
+  nowIso: string;
+  today: LocalDate;
+  defaultStart: { date: LocalDate; time: LocalTime };
+  initialVehicleId?: string;
+  initialDate?: LocalDate;
+}) {
+  const [state, formAction] = useActionState(createReservation, null);
+  const [vehicleId, setVehicleId] = useState(initialVehicleId ?? "");
+  const [start, setStart] = useState<"now" | "later">(initialDate ? "later" : "now");
+  const [startDate, setStartDate] = useState(initialDate ?? defaultStart.date);
+  const [startTime, setStartTime] = useState(initialDate ? "08:00" : defaultStart.time);
+  const [duration, setDuration] = useState<Duration>("2h");
+  const [endDate, setEndDate] = useState(initialDate ?? defaultStart.date);
+  const [endTime, setEndTime] = useState("17:00");
+  const [purpose, setPurpose] = useState("");
+  const [now, setNow] = useState(() => new Date(nowIso));
+
+  // „Teraz” przesuwa się z zegarem; serwer i tak liczy początek w chwili zapisu.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const busyDates = useMemo(
+    () => busy.map((b) => ({ vehicleId: b.vehicleId, start: new Date(b.start), end: new Date(b.end) })),
+    [busy],
+  );
+
+  const period = buildPeriod({ vehicleId, start, startDate, startTime, duration, endDate, endTime, purpose: purpose || "-" }, now);
+  const clash = period.ok && vehicleId ? conflicts(busyDates, vehicleId, period.start, period.end) : [];
+  const selected = vehicles.find((v) => v.id === vehicleId);
+  const upcoming = vehicleId
+    ? busyDates.filter((b) => b.vehicleId === vehicleId && b.end > now).sort((a, b) => a.start.getTime() - b.start.getTime()).slice(0, 4)
+    : [];
+
+  function chooseCustomEnd() {
+    // Koniec „Do…” zaczyna od bieżącego podglądu (początek + 2 h), żeby nie zaczynać od pustych pól.
+    if (period.ok) {
+      const end = warsawWallTime(period.end);
+      setEndDate(end.date);
+      setEndTime(end.time);
+    }
+    setDuration("custom");
+  }
+
+  return (
+    <form action={formAction} className="flex flex-col gap-6">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-3 text-sm font-medium text-muted">1. Auto</legend>
+        <div className="grid grid-cols-2 gap-3">
+          {vehicles.map((v) => {
+            const active = v.id === vehicleId;
+            return (
+              <label
+                key={v.id}
+                className={`relative flex cursor-pointer flex-col gap-2 rounded-card border p-3.5 transition-colors ${
+                  active ? "border-accent bg-accent-soft ring-1 ring-accent" : "border-line bg-surface hover:border-line-strong"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="vehicleId"
+                  value={v.id}
+                  checked={active}
+                  onChange={() => setVehicleId(v.id)}
+                  className="sr-only"
+                  required
+                />
+                <span className="flex items-center justify-between">
+                  <span className={`grid size-8 place-items-center rounded-lg ${active ? "bg-accent text-on-accent" : "bg-raised text-muted"}`}>
+                    {v.kind === "ev" ? <BoltIcon className="size-4.5" /> : <FuelIcon className="size-4.5" />}
+                  </span>
+                  <span className="font-mono text-xs text-faint">{v.plate}</span>
+                </span>
+                <span className="font-medium leading-tight">{v.name}</span>
+                <span className="flex items-center gap-1.5 text-xs text-muted">
+                  <span className={`size-1.5 rounded-full ${STATUS_DOT[v.status.tone]}`} aria-hidden />
+                  <span className="tabular">{v.status.label}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {selected && upcoming.length > 0 && (
+          <p className="tabular text-xs text-muted">
+            {selected.name} zajęta: {upcoming.map((b) => formatRange(b.start, b.end, now)).join(" · ")}
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-3 text-sm font-medium text-muted">2. Od kiedy</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1">
+          {(
+            [
+              ["now", "Teraz"],
+              ["later", "Inny termin"],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+                start === value ? "bg-raised text-fg shadow-sm ring-1 ring-line-strong" : "text-muted hover:text-fg"
+              }`}
+            >
+              <input type="radio" name="start" value={value} checked={start === value} onChange={() => setStart(value)} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </div>
+        {start === "later" && (
+          <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+            <label className="flex flex-col gap-1.5 text-xs text-muted">
+              Data
+              <input type="date" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className={inputClass} required />
+            </label>
+            <label className="flex flex-col gap-1.5 text-xs text-muted">
+              Godzina
+              <input type="time" name="startTime" value={startTime} step={900} onChange={(e) => setStartTime(e.target.value)} className={inputClass} required />
+            </label>
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-3 text-sm font-medium text-muted">3. Na ile</legend>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(DURATIONS) as DurationKey[]).map((key) => (
+            <Chip key={key} name="duration" value={key} checked={duration === key} onChange={() => setDuration(key)}>
+              {DURATIONS[key]} h
+            </Chip>
+          ))}
+          <Chip name="duration" value="custom" checked={duration === "custom"} onChange={chooseCustomEnd}>
+            Do…
+          </Chip>
+        </div>
+        {duration === "custom" && (
+          <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+            <label className="flex flex-col gap-1.5 text-xs text-muted">
+              Data końca
+              <input type="date" name="endDate" value={endDate} min={today} onChange={(e) => setEndDate(e.target.value)} className={inputClass} required />
+            </label>
+            <label className="flex flex-col gap-1.5 text-xs text-muted">
+              Godzina
+              <input type="time" name="endTime" value={endTime} step={900} onChange={(e) => setEndTime(e.target.value)} className={inputClass} required />
+            </label>
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-3 text-sm font-medium text-muted">4. Cel</legend>
+        <input
+          type="text"
+          name="purpose"
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
+          maxLength={200}
+          placeholder="np. klient w Tarnowie"
+          autoComplete="off"
+          enterKeyHint="done"
+          className={inputClass}
+          required
+        />
+        <div className="flex flex-wrap gap-2">
+          {purposes.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPurpose(p)}
+              className={`min-h-9 rounded-full border px-3 text-sm transition-colors ${
+                purpose === p ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
+              }`}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-lg md:bottom-0">
+        {!period.ok ? (
+          <Notice tone="warning" title={period.message} />
+        ) : clash.length > 0 ? (
+          <Notice tone="warning" title="Auto jest zajęte w tym czasie">
+            <span className="tabular">{clash.map((b) => formatRange(b.start, b.end, now)).join(" · ")}</span>
+          </Notice>
+        ) : null}
+        {state?.error && (
+          <Notice tone="error" title={state.error}>
+            {state.conflicts && state.conflicts.length > 0 && <span className="tabular">Zajęte: {state.conflicts.join(" · ")}</span>}
+          </Notice>
+        )}
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="truncate font-medium">{selected ? selected.name : "Wybierz auto"}</span>
+          <span className="tabular shrink-0 text-muted">{period.ok ? formatRange(period.start, period.end, now) : "—"}</span>
+        </div>
+        <SubmitButton pendingLabel="Zapisywanie…">Zarezerwuj</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+function Chip({
+  name,
+  value,
+  checked,
+  onChange,
+  children,
+}: {
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={`flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full border px-4 text-sm font-medium transition-colors ${
+        checked ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
+      }`}
+    >
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
+      <span className="tabular">{children}</span>
+    </label>
+  );
+}
