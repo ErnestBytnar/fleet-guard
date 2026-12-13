@@ -19,8 +19,18 @@ pnpm supabase start
 pnpm dev                          # http://127.0.0.1:3000 (nie localhost: inny host dla cookies)
 ```
 
-Sprawdzenia: `pnpm lint`, `pnpm typecheck`, `pnpm test` (jednostkowe), `pnpm test:db` (pgTAP),
-`pnpm test:api` (rejestracja przez API, wymaga `pnpm supabase start`).
+Sprawdzenia: `pnpm lint`, `pnpm typecheck`, `pnpm test` (jednostkowe), `pnpm test:db` (pgTAP, w tym meta-testy
+konfiguracji), `pnpm test:api` (rejestracja i ataki na uprawnienia przez API, wymaga `pnpm supabase start`).
+CI (GitHub Actions) uruchamia wszystko przy każdym pushu; job `db` stawia lokalny Supabase w Dockerze.
+
+Pierwszy administrator (lokalnie i na nowej bazie): zaproszenie startowe dopisane przez właściciela bazy (SQL Editor
+albo `pnpm supabase db query`), potem logowanie tym adresem. Kolejne osoby zaprasza już admin w aplikacji
+(`admin_invite`), a role zmienia `admin_set_role`.
+
+```
+insert into public.invitations (email, role, bootstrap, expires_at)
+values ('ja@example.com', 'admin', true, now() + interval '7 days');
+```
 
 ## Wdrożenie (D-029)
 
