@@ -23,6 +23,10 @@ create function pg_temp.as_user(p_id uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'role', 'authenticated')::text, true)
 $$;
 
+-- Test nie zależy od danych z seeda: auta z seeda znikają w tej transakcji (rollback na końcu).
+delete from public.fuel_cards;
+delete from public.vehicles;
+
 -- Konta: admin (zaproszenie startowe), drugi admin, dwoje pracowników, księgowa (zaproszenie od admina).
 insert into public.allowed_domains (domain) values ('firma.pl');
 insert into public.invitations (email, role, bootstrap, expires_at) values
@@ -209,7 +213,7 @@ update public.reservations set purpose = 'Zmiana historii' where id = 'd0000000-
 update public.reservations set purpose = 'Zmiana trwającej' where id = 'd0000000-0000-0000-0000-000000000006';
 select throws_ok(
   $$ update public.reservations set status = 'returned' where id = 'd0000000-0000-0000-0000-000000000003' $$,
-  '42501', null, 'pracownik nie ustawia statusu returned'
+  'FG005', null, 'pracownik nie ustawia statusu returned (F4: trigger przed polityką)'
 );
 select throws_ok(
   $$ update public.reservations set user_id = 'e0000000-0000-0000-0000-000000000002' where id = 'd0000000-0000-0000-0000-000000000003' $$,
@@ -391,8 +395,8 @@ select throws_ok(
   '23505', null, 'przejazd: external_id unikalny (ponowne pobranie bez duplikatów)'
 );
 select throws_ok(
-  $$ insert into public.odometer_readings (vehicle_id, read_at, km, source) values ('b0000000-0000-0000-0000-000000000001', now(), -1, 'manual') $$,
-  '23514', null, 'licznik nieujemny'
+  $$ insert into public.odometer_readings (vehicle_id, read_at, km, source) values ('b0000000-0000-0000-0000-000000000002', '2026-11-01 08:00+01', -1, 'tesla_api') $$,
+  '23514', null, 'licznik nieujemny (auto bez odczytów, więc decyduje CHECK, a nie trigger F4)'
 );
 select col_type_is('public', 'fuel_transactions', 'liters', 'numeric(6,2)', 'litry jako numeric, nie float');
 
@@ -429,7 +433,7 @@ set local role authenticated;
 select throws_ok(
   $$ update public.reservations set period = tstzrange(now() - interval '1 day', now() - interval '20 hours', '[)')
      where id = 'd0000000-0000-0000-0000-000000000004' $$,
-  '42501', null, 'W1: pracownik nie przesuwa swojej rezerwacji w przeszłość'
+  'FG001', null, 'W1: pracownik nie przesuwa swojej rezerwacji w przeszłość (F4: trigger przed polityką)'
 );
 select throws_ok(
   $$ update public.reservations set period = tstzrange(now() - interval '1 minute', now() + interval '4 hours', '[)')

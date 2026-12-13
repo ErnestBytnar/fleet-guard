@@ -12,6 +12,7 @@ import { localExec, localSql, localStack, type LocalStack } from "./local-stack"
 const runId = randomUUID().slice(0, 8);
 const domain = `f3-${runId}.test`;
 const plate = `TST ${runId.slice(0, 5).toUpperCase()}`;
+const evPlate = `TSE ${runId.slice(0, 5).toUpperCase()}`;
 const email = (local: string) => `${local}@${domain}`;
 const vipEmail = `vip-${runId}@zaproszeni.test`;
 
@@ -23,7 +24,7 @@ let admin: Account;
 let jan: Account;
 let ewa: Account;
 let accounting: Account;
-const ids = { vehicle: randomUUID(), janRes: randomUUID(), ewaRes: randomUUID(), janUsage: randomUUID(), ewaUsage: randomUUID(), alert: randomUUID() };
+const ids = { vehicle: randomUUID(), ev: randomUUID(), janRes: randomUUID(), ewaRes: randomUUID(), janUsage: randomUUID(), ewaUsage: randomUUID(), alert: randomUUID() };
 
 function anonClient(key = stack.publishableKey): SupabaseClient {
   return createClient(stack.apiUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -63,6 +64,7 @@ beforeAll(async () => {
   localExec(`
     insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km)
     values ('${ids.vehicle}', '${plate}', 'Auto testowe', 'ice', 50, 6.5)`);
+  localExec(`insert into public.vehicles (id, plate, name, kind) values ('${ids.ev}', '${evPlate}', 'Elektryk testowy', 'ev')`);
   localExec(`
     insert into public.reservations (id, vehicle_id, user_id, period, purpose, status) values
       ('${ids.janRes}', '${ids.vehicle}', '${jan.id}', tstzrange(now() - interval '3 days', now() - interval '3 days' + interval '4 hours', '[)'), 'Klient', 'returned'),
@@ -73,7 +75,7 @@ beforeAll(async () => {
   localExec(`
     insert into public.odometer_readings (vehicle_id, usage_id, read_at, km, source, recorded_by) values
       ('${ids.vehicle}', '${ids.janUsage}', now() - interval '3 days', 1000, 'manual', '${jan.id}'),
-      ('${ids.vehicle}', null, now() - interval '1 day', 1330, 'tesla_api', null)`);
+      ('${ids.ev}', null, now() - interval '1 day', 1330, 'tesla_api', null)`);
   localExec(`
     insert into public.fuel_transactions (vehicle_id, card_last4, occurred_at, station, liters, amount_pln, reservation_id) values
       ('${ids.vehicle}', '4417', now() - interval '3 days', 'Stacja A', 38, 231.80, '${ids.janRes}'),
@@ -92,10 +94,10 @@ afterAll(() => {
   localExec(`delete from public.alert_people where alert_id = '${ids.alert}'`);
   localExec(`delete from public.alerts where id = '${ids.alert}'`);
   localExec(`delete from public.fuel_transactions where vehicle_id = '${ids.vehicle}'`);
-  localExec(`delete from public.odometer_readings where vehicle_id = '${ids.vehicle}'`);
+  localExec(`delete from public.odometer_readings where vehicle_id in ('${ids.vehicle}', '${ids.ev}')`);
   localExec(`delete from public.vehicle_usages where reservation_id in (select id from public.reservations where vehicle_id = '${ids.vehicle}')`);
   localExec(`delete from public.reservations where vehicle_id = '${ids.vehicle}'`);
-  localExec(`delete from public.vehicles where id = '${ids.vehicle}'`);
+  localExec(`delete from public.vehicles where id in ('${ids.vehicle}', '${ids.ev}')`);
   localExec(`delete from public.invitations where email like '%@${domain}' or email = '${vipEmail}'`);
   if (users) localExec(`delete from auth.users where id in (${users})`);
   localExec(`delete from public.allowed_domains where domain = '${domain}'`);
@@ -161,6 +163,8 @@ describe("odczyt cudzych danych (wymaganie 8)", () => {
   it("liczniki i paliwo: tylko własne, bez odczytów z API i transakcji poza rezerwacją", async () => {
     const odometer = await jan.client.from("odometer_readings").select("km").eq("vehicle_id", ids.vehicle);
     expect(odometer.data?.map((r) => Number(r.km))).toEqual([1000]);
+    const apiOdometer = await jan.client.from("odometer_readings").select("km").eq("vehicle_id", ids.ev);
+    expect(apiOdometer.data).toEqual([]);
     const fuel = await jan.client.from("fuel_transactions").select("station").eq("vehicle_id", ids.vehicle);
     expect(fuel.data?.map((r) => r.station)).toEqual(["Stacja A"]);
 
@@ -297,7 +301,8 @@ describe("rezerwacje przez API", () => {
       .from("reservations")
       .update({ period: `[${new Date(Date.now() - 2 * day).toISOString()},${new Date(Date.now() - 2 * day + 3_600_000).toISOString()})` })
       .eq("id", created.data!.id);
-    expect(moved.error?.code).toBe("42501");
+    // F4: trigger progów odrzuca przed polityką (FG001); polityka WITH CHECK zostaje jako druga warstwa.
+    expect(moved.error?.code).toBe("FG001");
     const forged = await jan.client.from("reservations").update({ period_set_at: "2026-01-01T00:00:00Z" }).eq("id", created.data!.id);
     expect(forged.error?.code).toBe("42501");
   });

@@ -28,9 +28,13 @@ insert into allowed_functions values
   ('public.admin_revoke_invitation(uuid)'),
   ('public.admin_set_active(uuid,boolean)'),
   ('public.admin_set_role(uuid,public.app_role)'),
+  ('public.cancel_reservation(uuid)'),
+  ('public.check_in(uuid,numeric)'),
+  ('public.check_out(uuid,numeric)'),
   ('public.close_alert(uuid,text)'),
   ('public.vehicle_availability(timestamp with time zone,timestamp with time zone)'),
   ('public.verify_audit_chain()'),
+  ('public.void_odometer_reading(uuid,text)'),
   -- private: wywoływane przez polityki RLS
   ('private.has_role(public.app_role)'),
   ('private.is_active_member()');
