@@ -46,8 +46,12 @@ Server Actions z walidacją zod, a granicą jest baza (RLS, triggery, funkcje `c
 - `/zajetosc`: oś doby dla każdego auta na dziś i 13 kolejnych dni (dni 23 h i 25 h przy zmianie czasu rysowane
   w rzeczywistym czasie), własne rezerwacje oznaczone „Twoja”. Księgowość widzi tylko ten ekran, bez przycisków zapisu.
 
-Lokalnie seed dodaje 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe). Na produkcji auta dodaje admin
-(SQL Editor do czasu ekranu administracji).
+Lokalnie seed dodaje 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe). Na produkcji auta z zadania
+dodaje `supabase/prod-vehicles.sql`, uruchamiany raz ręcznie w panelu Supabase (SQL Editor) po wdrożeniu migracji;
+dwa pozostałe auta spalinowe trzeba w nim uzupełnić danymi firmy.
+
+Auto, którego kierowca nie zwrócił (np. konto wyłączone), zwraca admin funkcją `admin_check_in` z powodem
+i licznikiem (D-032); ekran administracji w F8.
 
 ## Wdrożenie (D-029)
 
@@ -93,6 +97,10 @@ Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
   `returned` ustawia i tak tylko ta funkcja, więc jedno miejsce wystarcza. Zwrot przed początkiem okresu (odbiór do
   15 min wcześniej) skraca rezerwację do minuty; spóźniony zwrot nie wydłuża okresu (mógłby nachodzić na następną
   rezerwację), rzeczywisty czas zwrotu jest w `vehicle_usages` (D-031).
+- **Tolerancja ±30 min dotyczy okresu rezerwacji, a nie chwili jej utworzenia** (analiza §4: „rezerwacja utworzona
+  po zdarzeniu go nie pokrywa”). Rezerwacja pokrywa zdarzenie tylko, gdy `period_set_at` jest wcześniejsze niż
+  zdarzenie; 10.11 07:50 zostaje bez alertu przy założeniu, że rezerwacje z arkusza powstały przed swoim
+  początkiem [Z] (D-032).
 - **Godzina powtórzona przy zmianie czasu (np. 25.10.2026 02:30) jest odrzucana**, tak jak nieistniejąca. Plan
   zostawiał wybór (wcześniejszy offset albo odrzucenie); odrzucenie nie zgaduje, którą z dwóch chwil wybrał
   pracownik (D-031).

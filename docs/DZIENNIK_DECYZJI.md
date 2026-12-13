@@ -26,8 +26,46 @@
 
 ## Wpisy
 
+### D-032: Poprawki po przeglądzie bezpieczeństwa F4; zasada pokrycia zdarzenia rezerwacją
+- Data: 2026-12-13 | Faza: 4 | Status: PRZYJĘTA
+- Kontekst: przegląd `security-reviewer` po F4 (W1–W3, D1–D3, I1–I3) i test e2e ekranów (sesja lokalnego
+  użytkownika, wysyłka formularzy jak przeglądarka bez JS). Polecenie: W1, W2, D1 jedną migracją, najpierw
+  czerwone testy; W3 jako decyzja; D2, D3 przy okazji; I1–I3 do SECURITY.md.
+- Decyzje:
+  - W3 (zasada pokrycia, obowiązuje reguły F6 i przypisanie zdarzeń F5–F7): **tolerancja ±30 min dotyczy okresu
+    rezerwacji, ale rezerwacja pokrywa zdarzenie tylko, gdy `period_set_at` jest wcześniejsze niż zdarzenie**
+    (ściśle, bez tolerancji). Rezerwacja dopisana po tankowaniu, nawet w tolerancji wstecz 15 min, go nie pokrywa.
+    Sprawdzone na danych zadania (`lib/rules/coverage.ts`): 10.11 07:50 pokryte przez rezerwację 08:00–17:00 (bez
+    alertu, jak w analizie), 07.11 10:15 i 13.11 21:10 niepokryte. Warunek dla golden (F6): arkusz nie podaje chwili
+    utworzenia rezerwacji, przyjmujemy, że każda powstała przed swoim początkiem (w teście: dzień wcześniej) [Z].
+    Gdyby rezerwację z 10.11 utworzono po 07:50, alert byłby słuszny;
+  - W1: `admin_check_in(rezerwacja, km, powód)`: aktywny admin zwraca cudzą wydaną rezerwację (konto wyłączone,
+    brak zwrotu), powód 10–500 znaków w `vehicle_usages.admin_check_in_reason` (dziennik z autorem), ta sama logika
+    licznika i skracania co `check_in`; nie własną rezerwację. Ekran admina w F8, do tego czasu przez API;
+  - W2: wydanie przed początkiem odrzucone (FG018), gdy auto ma cudzą nieodebraną rezerwację w tym czasie.
+    Rezerwacja zwrócona nie blokuje (auto wróciło), także gdy zwrot przed początkiem zostawił minutę okresu;
+  - D1: trigger progów i statusów pomija tylko właściciela bazy (`postgres`, lokalnie `supabase_admin`); każda inna
+    rola z prawem zapisu jest kontrolowana. Test: `service_role` z nadanym w teście zapisem dostaje FG001 i FG005;
+  - D2: osobny kod FG025 (odczyt wyższy niż późniejszy); komunikat FG021 odsyła do admina, gdy licznik w aucie
+    naprawdę tyle pokazuje;
+  - D3: testy: kilka wierszy w jednym zapisie ponad limit (FG004, całość wycofana), skrócenie i wydłużenie własnej
+    rezerwacji przez REST (`period_set_at`), zwrot z wyłączonego konta, admin na cudzej rezerwacji (P0002);
+  - e2e znalazł trzy błędy UI, poprawione: id z bazy walidowane `z.guid()` (Postgres nie sprawdza wersji UUID, auta
+    z seeda wywracały `/rezerwuj`; seed ma teraz UUID v4); id rezerwacji w ukrytym polu zamiast `.bind()` w
+    komponencie klienta (wysyłka bez JS z błędem wisiała); komunikat licznika po polsku zamiast „Invalid input”;
+  - `supabase/prod-vehicles.sql`: auta z zadania (Octavia z kartą …4417, Tesla) do ręcznego uruchomienia w panelu;
+    dwóch pozostałych spalinowych nie wymyślamy na produkcji (szablon do uzupełnienia).
+- Wyniki: `pnpm test` 161/161, `pnpm test:db` 411/411 (nowy `reservations_review_fixes`, 29 asercji; przed migracją
+  25/28 czerwonych, potem mutacje W2 i D1 wywracają 5 testów), `pnpm test:api` 41/41, e2e 25/25 (trzy przebiegi
+  bez błędów), lint, typecheck.
+- Koszt / ryzyko: admin może zwrócić auto za kogoś (ślad w dzienniku, powód); W2 może zatrzymać wcześniejszy odbiór,
+  gdy poprzednia osoba nie odebrała auta (odbiór od początku własnej rezerwacji albo anulowanie przez tamtą osobę).
+- Skąd pomysł: przegląd bezpieczeństwa (propozycje AI), decyzja W3 i zakres poprawek: użytkownik.
+- Ślad: `supabase/migrations/20261213202908_f4_review_fixes.sql`, `supabase/tests/database/reservations_review_fixes.test.sql`,
+  `tests/api/reservations.test.ts`, `lib/rules/coverage.ts`, `tests/unit/rules/coverage.test.ts`, SECURITY.md.
+
 ### D-031: Rezerwacje, wydanie i zwrot, licznik, czas, ekrany (F4)
-- Data: 2026-12-13 | Faza: 4 | Status: PROPOZYCJA (decyzje podjęte samodzielnie na polecenie F4; do akceptacji)
+- Data: 2026-12-13 | Faza: 4 | Status: PRZYJĘTA (zaakceptowana 2026-12-13; poprawki po przeglądzie w D-032)
 - Kontekst: wymagania 3, 4, 8, 13; progi [Z] odłożone w D-020 i D-030; plan F4-1…F4-3; Z-04, Z-05, Z-06.
 - Decyzje:
   - 1) `lib/time` na `Intl` bez biblioteki: Luxon i date-fns-tz po cichu przesuwają godzinę nieistniejącą
