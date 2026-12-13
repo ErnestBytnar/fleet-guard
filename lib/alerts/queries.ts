@@ -55,18 +55,34 @@ const ALERT_COLUMNS =
   "vehicle:vehicles!inner(id, name, plate, kind), closer:profiles!alerts_closed_by_fkey(display_name, email), " +
   "people:alert_people(user_id, basis, person:profiles!alert_people_user_id_fkey(display_name, email))";
 
+const PAGE = 1000; // max_rows PostgREST: większe zapytanie zostałoby po cichu obcięte
+
+// Lista alertów, stronicowana. Ekran pokazuje najnowsze `limit`; eksport (complete) przy przekroczeniu limitu
+// kończy się błędem zamiast cichego obcięcia pliku.
 export async function listAlerts(
   supabase: Supabase,
-  { status, from, to, limit = 500 }: { status?: AlertStatus; from?: Date; to?: Date; limit?: number },
+  { status, from, to, limit = 500, complete = false }: { status?: AlertStatus; from?: Date; to?: Date; limit?: number; complete?: boolean },
 ): Promise<AlertRow[]> {
-  let query = supabase.from("alerts").select(ALERT_COLUMNS);
-  if (status) query = query.eq("status", status);
-  if (from && to) query = query.overlaps("period", `[${from.toISOString()},${to.toISOString()})`);
-  const { data, error } = await query.order("created_at", { ascending: false }).order("period", { ascending: false }).limit(limit);
-  if (error) fail("alerts", error);
-  const parsed = z.array(AlertRow).safeParse(data);
-  if (!parsed.success) fail("alerts", null);
-  return parsed.data;
+  const out: AlertRow[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    let query = supabase.from("alerts").select(ALERT_COLUMNS);
+    if (status) query = query.eq("status", status);
+    if (from && to) query = query.overlaps("period", `[${from.toISOString()},${to.toISOString()})`);
+    const size = Math.min(PAGE, limit + 1 - offset);
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + size - 1);
+    if (error) fail("alerts", error);
+    const parsed = z.array(AlertRow).safeParse(data);
+    if (!parsed.success) fail("alerts", null);
+    out.push(...parsed.data);
+    if (out.length > limit) {
+      if (complete) fail("alerts: ponad limit eksportu", null);
+      return out.slice(0, limit);
+    }
+    if (parsed.data.length < size) return out;
+  }
 }
 
 export async function getAlert(supabase: Supabase, id: string): Promise<AlertRow | null> {

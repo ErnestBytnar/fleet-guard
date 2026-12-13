@@ -33,6 +33,6 @@ export async function GET(request: Request): Promise<Response> {
       ? transactionsCsv(await listTransactions(supabase, from, to))
       : rodzaj === "rezerwacje"
         ? reservationsCsv(await listReservations(supabase, from, to))
-        : alertsCsv(await listAlerts(supabase, { from, to, limit: 5000 }));
+        : alertsCsv(await listAlerts(supabase, { from, to, limit: 50_000, complete: true }));
   return csvResponse(`fleet-guard-${rodzaj}-${miesiac}.csv`, body);
 }

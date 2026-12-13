@@ -84,19 +84,20 @@ const TransactionRow = z
   }));
 export type TransactionRow = z.infer<typeof TransactionRow>;
 
-const PAGE = 1000;
+const PAGE = 1000; // max_rows PostgREST
 
 async function paged<T>(what: string, schema: z.ZodType<T>, query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
   const out: T[] = [];
-  for (let offset = 0; offset < 20 * PAGE; offset += PAGE) {
+  // Najwyżej 50 000 wierszy na miesiąc; więcej to błąd, a nie po cichu obcięty raport albo eksport.
+  for (let offset = 0; ; offset += PAGE) {
+    if (offset >= 50 * PAGE) fail(`${what}: ponad limit raportu`, null);
     const { data, error } = await query(offset, offset + PAGE - 1);
     if (error) fail(what, error);
     const parsed = z.array(schema).safeParse(data);
     if (!parsed.success) fail(what, null);
     out.push(...parsed.data);
-    if (parsed.data.length < PAGE) break;
+    if (parsed.data.length < PAGE) return out;
   }
-  return out;
 }
 
 export function listTransactions(supabase: Supabase, from: Date, to: Date): Promise<TransactionRow[]> {
