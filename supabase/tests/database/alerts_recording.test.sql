@@ -131,7 +131,9 @@ select is((select count(*)::int from public.alert_people), 3, 'osoby powiązane 
 select is((select basis from public.alert_people ap join public.alerts a on a.id = ap.alert_id
            where a.dedupe_key = 'R-02:t1' and ap.user_id = 'e0000000-0000-0000-0000-000000000002'),
   'następna rezerwacja auta po zdarzeniu', 'podstawa powiązania zapisana');
-select is((select count(*)::int from public.audit_log where table_name = 'alerts' and operation = 'INSERT' and actor_role = 'service_role'),
+select is((select count(*)::int from public.audit_log l
+            where l.table_name = 'alerts' and l.operation = 'INSERT' and l.actor_role = 'service_role'
+              and l.row_id in (select id::text from public.alerts)),
   3, 'dziennik zmian: alerty wstawione przez service_role');
 
 -- Zamknięty alert nie wraca przy ponownym uruchomieniu reguł.

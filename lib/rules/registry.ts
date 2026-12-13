@@ -6,6 +6,7 @@ import { teslaManualOdometer } from "./r05-tesla-manual-odometer";
 import { teslaDriveOutsideReservation } from "./r06-tesla-drive-outside-reservation";
 import { chargeOutsideCompany } from "./r07-charge-outside-company";
 import { cardVehicleMismatch } from "./r08-card-vehicle-mismatch";
+import { attachUsage } from "./coverage";
 import type { AlertDraft, Rule, RuleInput } from "./types";
 
 // Rejestr reguł wykrywania (D-007, analiza §4). Nowa reguła: jeden plik w lib/rules (czysta funkcja), wpis tutaj
@@ -24,10 +25,12 @@ export const RULES: readonly Rule[] = [
 
 export const RULE_TITLES: Readonly<Record<string, string>> = Object.fromEntries(RULES.map((r) => [r.code, r.title]));
 
-// Wszystkie reguły na jednych faktach, w stałej kolejności (reguła, początek okresu, klucz).
+// Wszystkie reguły na jednych faktach, w stałej kolejności (reguła, początek okresu, klucz). Rezerwacje dostają
+// rzeczywisty przedział użycia, żeby pokrycie uwzględniało spóźniony zwrot (coverage.ts).
 export function evaluate(input: RuleInput, rules: readonly Rule[] = RULES): AlertDraft[] {
+  const facts = { ...input, reservations: attachUsage(input.reservations, input.usages) };
   return rules
-    .flatMap((rule) => rule.run(input))
+    .flatMap((rule) => rule.run(facts))
     .sort(
       (a, b) =>
         a.ruleCode.localeCompare(b.ruleCode) || a.period.start.getTime() - b.period.start.getTime() || a.dedupeKey.localeCompare(b.dedupeKey),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { coveringReservations, coversEvent, type CoverageReservation } from "@/lib/rules/coverage";
+import { evaluate } from "@/lib/rules/registry";
 import { localToInstant } from "@/lib/time";
+import { facts } from "./facts";
 
 // D-032 (W3): tolerancja ±30 min dotyczy okresu rezerwacji; pokrycie wymaga period_set_at wcześniejszego niż zdarzenie.
 // Arkusz zadania nie podaje chwili utworzenia rezerwacji: przyjmujemy, że każda powstała dzień przed początkiem [Z].
@@ -78,5 +80,44 @@ describe("pokrycie zdarzenia rezerwacją (D-032)", () => {
   it("anulowana rezerwacja i inne auto nie pokrywają", () => {
     expect(coversEvent(res(12, "2026-11-20", "08:00", "12:00", { status: "cancelled" }), OCTAVIA, at("2026-11-20", "09:00"))).toBe(false);
     expect(coversEvent(res(13, "2026-11-20", "08:00", "12:00"), "inne-auto", at("2026-11-20", "09:00"))).toBe(false);
+  });
+});
+
+// SECURITY.md I3: spóźniony zwrot nie wydłuża okresu rezerwacji, więc pokrycie łączy okres z rzeczywistym
+// przedziałem użycia (wydanie–zwrot; auto niezwrócone: do teraz). Inaczej tankowanie osoby, która ma auto po
+// końcu okresu, wyglądałoby na tankowanie bez rezerwacji.
+describe("pokrycie a rzeczywisty przedział użycia (I3)", () => {
+  const base = res(1, "2026-11-02", "08:00", "12:00");
+  const usage = (checkedIn: Date | null) => ({
+    id: "u1",
+    reservationId: "r1",
+    vehicleId: OCTAVIA,
+    checkedOutAt: at("2026-11-02", "08:00"),
+    checkedInAt: checkedIn,
+    readings: [],
+  });
+  const tx = (time: string) => ({ id: `t-${time}`, vehicleId: OCTAVIA, cardLast4: "4417", occurredAt: at("2026-11-02", time), station: "Orlen", liters: 30, amountPln: 180 });
+  const input = (reservations: CoverageReservation[], usages: ReturnType<typeof usage>[], time: string) =>
+    facts({
+      vehicles: [{ id: OCTAVIA, name: "Skoda Octavia", plate: "RZ 1234A", kind: "ice", tankCapacityL: 50, fuelNormL100km: 6.5 }],
+      cards: [{ vehicleId: OCTAVIA, last4: "4417", active: true }],
+      reservations: reservations.map((r) => ({ ...r, userId: "jan" })),
+      usages,
+      fuelTransactions: [tx(time)],
+    });
+  const r02 = (i: ReturnType<typeof input>) => evaluate(i).filter((a) => a.ruleCode === "R-02");
+
+  it("spóźniony zwrot 14:00: tankowanie 13:30 pokryte (bez R-02)", () => {
+    expect(r02(input([base], [usage(at("2026-11-02", "14:00"))], "13:30"))).toEqual([]);
+  });
+  it("auto niezwrócone (w użyciu po końcu okresu): tankowanie 3 h po końcu pokryte", () => {
+    expect(r02(input([{ ...base, status: "in_use" }], [usage(null)], "15:00"))).toEqual([]);
+  });
+  it("zwrot o czasie: tankowanie 13:30 nadal poza rezerwacją (R-02)", () => {
+    expect(r02(input([base], [usage(at("2026-11-02", "12:00"))], "13:30"))).toHaveLength(1);
+  });
+  it("rezerwacja ustawiona po zdarzeniu nie pokrywa go także przez przedział użycia (D-032)", () => {
+    const late = { ...base, periodSetAt: at("2026-11-02", "13:45") };
+    expect(r02(input([late], [usage(at("2026-11-02", "14:00"))], "13:30"))).toHaveLength(1);
   });
 });
