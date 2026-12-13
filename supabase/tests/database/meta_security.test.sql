@@ -160,7 +160,8 @@ select is(
   'tesla_charges.energy_kwh,tesla_charges.id,tesla_charges.started_at,tesla_charges.vehicle_id,'
   'tesla_drives.distance_km,tesla_drives.ended_at,tesla_drives.id,tesla_drives.odometer_end_km,'
   'tesla_drives.odometer_start_km,tesla_drives.started_at,tesla_drives.vehicle_id,'
-  'vehicle_usages.checked_in_at,vehicle_usages.checked_out_at,vehicle_usages.id,vehicle_usages.reservation_id,'
+  'vehicle_usages.checked_in_at,vehicle_usages.checked_in_by,vehicle_usages.checked_out_at,vehicle_usages.id,'
+  'vehicle_usages.reservation_id,'
   'vehicles.fuel_norm_l_100km,vehicles.id,vehicles.is_active,vehicles.kind,vehicles.name,vehicles.plate,'
   'vehicles.tank_capacity_l',
   'service_role czyta tylko kolumny potrzebne regułom'
