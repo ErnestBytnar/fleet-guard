@@ -35,12 +35,14 @@ insert into allowed_functions values
   ('private.has_role(public.app_role)'),
   ('private.is_active_member()');
 
--- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń.
+-- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
+-- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).
+create function pg_temp.signature(p_oid oid) returns text language sql stable set search_path = '' as $$
+  select p_oid::pg_catalog.regprocedure::text
+$$;
+
 create temp view app_functions as
-  select p.oid, n.nspname as schema, p.prosecdef, p.proconfig,
-         n.nspname || '.' || p.proname || '(' ||
-           coalesce((select string_agg(format_type(t, null), ',' order by ord)
-                     from unnest(p.proargtypes) with ordinality as a(t, ord)), '') || ')' as signature
+  select p.oid, n.nspname as schema, p.prosecdef, p.proconfig, pg_temp.signature(p.oid) as signature
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private')

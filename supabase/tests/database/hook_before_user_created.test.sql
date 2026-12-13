@@ -13,11 +13,14 @@ create extension if not exists pgtap with schema extensions;
 -- Dane testowe (transakcja jest wycofywana na końcu).
 insert into public.allowed_domains (domain) values ('firma.pl'), ('kancelaria.pl');
 
-insert into public.invitations (email, role, created_at, expires_at, used_at) values
-  ('gosc@gmail.com',      'employee',   now() - interval '1 day',  now() + interval '7 days',   null),
-  ('wygasle@gmail.com',   'accounting', now() - interval '8 days', now() - interval '1 minute', null),
-  ('uzyte@gmail.com',     'employee',   now() - interval '2 days', now() + interval '7 days',   now() - interval '1 day'),
-  ('graniczne@gmail.com', 'employee',   now() - interval '1 day',  now(),                       null);
+-- Zapraszający: od F3 zaproszenie wymaga invited_by (D2). Konto z dozwolonej domeny dostaje profil przy utworzeniu.
+insert into auth.users (id, email) values ('a0000000-0000-0000-0000-0000000000f1', 'zapraszajacy@firma.pl');
+
+insert into public.invitations (email, role, invited_by, created_at, expires_at, used_at) values
+  ('gosc@gmail.com',      'employee',   'a0000000-0000-0000-0000-0000000000f1', now() - interval '1 day',  now() + interval '7 days',   null),
+  ('wygasle@gmail.com',   'accounting', 'a0000000-0000-0000-0000-0000000000f1', now() - interval '8 days', now() - interval '1 minute', null),
+  ('uzyte@gmail.com',     'employee',   'a0000000-0000-0000-0000-0000000000f1', now() - interval '2 days', now() + interval '7 days',   now() - interval '1 day'),
+  ('graniczne@gmail.com', 'employee',   'a0000000-0000-0000-0000-0000000000f1', now() - interval '1 day',  now(),                       null);
 
 -- Zdarzenie w kształcie payloadu Supabase Auth (user.email, user.app_metadata.provider, user.user_metadata).
 -- Kształt sprawdzony na prawdziwym logowaniu (D-027): Google daje user_metadata.email_verified = true (boolean),
@@ -128,11 +131,11 @@ select ok(not has_function_privilege('authenticated', 'private.normalize_email(t
 
 -- Zaproszenie zapisuje się tylko w postaci znormalizowanej, więc hook i Faza 3 dopasowują ten sam tekst.
 select throws_ok(
-  $$ insert into public.invitations (email, expires_at) values ('Jan@gmail.com', now() + interval '1 day') $$,
+  $$ insert into public.invitations (email, invited_by, expires_at) values ('Jan@gmail.com', 'a0000000-0000-0000-0000-0000000000f1', now() + interval '1 day') $$,
   '23514', null, 'zaproszenie z wielkimi literami odrzucone przez CHECK'
 );
 select throws_ok(
-  $$ insert into public.invitations (email, expires_at) values (U&'x@\212Aancelaria.pl', now() + interval '1 day') $$,
+  $$ insert into public.invitations (email, invited_by, expires_at) values (U&'x@\212Aancelaria.pl', 'a0000000-0000-0000-0000-0000000000f1', now() + interval '1 day') $$,
   '23514', null, 'zaproszenie ze znakiem spoza ASCII odrzucone przez CHECK'
 );
 
@@ -187,7 +190,7 @@ select is(
   'neutralny komunikat odmowy'
 );
 
--- 6. Listy dostępu i flaga nie są dostępne przez API (polityki dla ról aplikacji dojdą w Fazie 3).
+-- 6. Listy dostępu i flaga nie są zapisywalne przez API (zaproszenia tylko funkcją admina, D2; domeny tylko SQL-em).
 --    Najgroźniejsze ataki: pracownik zaprasza znajomego, dopisuje jego domenę, „ożywia” zużyte zaproszenie
 --    albo włącza rejestrację e-mailem.
 set local role authenticated;
@@ -199,7 +202,7 @@ select throws_ok(
 );
 select throws_ok($$ update public.invitations set used_at = null, expires_at = now() + interval '1 year' $$, '42501', null, 'authenticated nie ożywi zaproszenia');
 select throws_ok($$ delete from public.invitations $$, '42501', null, 'authenticated nie usunie zaproszenia');
-select throws_ok($$ select count(*) from public.invitations $$, '42501', null, 'authenticated nie czyta zaproszeń');
+select is((select count(*) from public.invitations), 0::bigint, 'authenticated bez członkostwa nie widzi zaproszeń (RLS)');
 select throws_ok($$ update private.auth_settings set allow_email_signup = true $$, '42501', null, 'authenticated nie włączy rejestracji e-mailem');
 reset role;
 
