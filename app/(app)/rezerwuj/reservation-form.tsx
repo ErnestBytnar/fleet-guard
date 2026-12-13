@@ -42,7 +42,8 @@ export function ReservationForm({
   const [vehicleId, setVehicleId] = useState(initialVehicleId ?? "");
   const [start, setStart] = useState<"now" | "later">(initialDate ? "later" : "now");
   const [startDate, setStartDate] = useState(initialDate ?? defaultStart.date);
-  const [startTime, setStartTime] = useState(initialDate ? "08:00" : defaultStart.time);
+  // Dzień z zajętości: od 08:00, a dziś od najbliższego kwadransa (08:00 mogło już minąć).
+  const [startTime, setStartTime] = useState(initialDate && initialDate !== defaultStart.date ? "08:00" : defaultStart.time);
   const [duration, setDuration] = useState<Duration>("2h");
   const [endDate, setEndDate] = useState(initialDate ?? defaultStart.date);
   const [endTime, setEndTime] = useState("17:00");
