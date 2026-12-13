@@ -19,12 +19,12 @@ export function OdometerForm({
   requireKm: boolean;
   note?: string;
 }) {
-  const action = (mode === "check_out" ? checkOut : checkIn).bind(null, reservationId);
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction] = useActionState(mode === "check_out" ? checkOut : checkIn, null);
   const label = mode === "check_out" ? "Odbieram auto" : "Zwracam auto";
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="reservationId" value={reservationId} />
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium">
           Stan licznika {requireKm ? "" : <span className="font-normal text-muted">(opcjonalnie)</span>}
@@ -58,7 +58,7 @@ export function OdometerForm({
 
 // Anulowanie w dwóch krokach: przypadkowe dotknięcie nie anuluje rezerwacji.
 export function CancelForm({ reservationId }: { reservationId: string }) {
-  const [state, formAction] = useActionState(cancelReservation.bind(null, reservationId), null);
+  const [state, formAction] = useActionState(cancelReservation, null);
   const [confirming, setConfirming] = useState(false);
 
   if (!confirming) {
@@ -70,6 +70,7 @@ export function CancelForm({ reservationId }: { reservationId: string }) {
   }
   return (
     <form action={formAction} className="flex flex-col gap-3 rounded-card border border-danger/30 bg-danger-soft/40 p-4">
+      <input type="hidden" name="reservationId" value={reservationId} />
       <p className="text-sm">Anulować tę rezerwację? Auto od razu będzie wolne dla innych.</p>
       {state?.error && <Notice tone="error" title={state.error} />}
       <div className="grid grid-cols-2 gap-3">

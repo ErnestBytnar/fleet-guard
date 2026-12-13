@@ -10,11 +10,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export type ActionState = { error: string } | null;
 
-const ReservationId = z.uuid();
+const ReservationId = z.guid();
 const OdometerForm = z.object({ km: OdometerInput });
 
 // Wydanie, zwrot i anulowanie przez funkcje bazy (check_out, check_in, cancel_reservation) sesją użytkownika.
 // Funkcje same sprawdzają właściciela, rolę, okna czasowe i licznik; tu tylko walidacja wejścia i komunikat.
+// Identyfikator rezerwacji przychodzi z ukrytego pola formularza (nie z .bind() w komponencie klienta): działa też
+// bez JS, a i tak jest walidowany i sprawdzany przez bazę (cudza rezerwacja = P0002).
 
 async function guard(reservationId: unknown): Promise<{ id: string } | ActionState> {
   const viewer = await getViewer();
@@ -31,8 +33,8 @@ function done(id: string, flag: string): never {
   redirect(`/moje/${id}?${flag}=1`);
 }
 
-async function odometerAction(fn: "check_out" | "check_in", reservationId: string, formData: FormData): Promise<ActionState> {
-  const checked = await guard(reservationId);
+async function odometerAction(fn: "check_out" | "check_in", formData: FormData): Promise<ActionState> {
+  const checked = await guard(formData.get("reservationId"));
   if (!checked || "error" in checked) return checked;
   const form = OdometerForm.safeParse({ km: formData.get("km") ?? "" });
   if (!form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź stan licznika." };
@@ -46,16 +48,16 @@ async function odometerAction(fn: "check_out" | "check_in", reservationId: strin
   done(checked.id, fn === "check_out" ? "wydano" : "zwrocono");
 }
 
-export async function checkOut(reservationId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  return odometerAction("check_out", reservationId, formData);
+export async function checkOut(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return odometerAction("check_out", formData);
 }
 
-export async function checkIn(reservationId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  return odometerAction("check_in", reservationId, formData);
+export async function checkIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return odometerAction("check_in", formData);
 }
 
-export async function cancelReservation(reservationId: string): Promise<ActionState> {
-  const checked = await guard(reservationId);
+export async function cancelReservation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const checked = await guard(formData.get("reservationId"));
   if (!checked || "error" in checked) return checked;
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_reservation", { p_reservation_id: checked.id });
