@@ -78,7 +78,7 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.odometer_readings (vehicle_id, usage_id, read_at, km, source)
      values ('b0000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000004', '2026-11-07 12:00+01', 45950, 'manual') $$,
-  'FG021', null, 'odczyt wstawiony między innymi nie przekracza późniejszego (dane nie po kolei)'
+  'FG025', null, 'odczyt wstawiony między innymi nie przekracza późniejszego (dane nie po kolei; osobny kod, D2)'
 );
 select lives_ok(
   $$ insert into public.odometer_readings (vehicle_id, usage_id, read_at, km, source)
