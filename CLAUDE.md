@@ -35,6 +35,9 @@ Reguły dla SQL i dla kodu TS są w `.claude/rules/` i ładują się przy pracy 
 
 ## Sposób pracy
 - Zasady bezpieczeństwa są sztywne. Wszystko inne jest do dyskusji: jeśli widzisz lepsze rozwiązanie albo uważasz polecenie za błędne, napisz to PRZED implementacją (różnica, zyski, koszty, rekomendacja). Nie zmieniaj podejścia po cichu; decyzję podejmuję ja.
+- Tempo: całe części fazy naraz, commit po każdym kroku, jeden raport na końcu. Drobne decyzje podejmujesz sam według planu i analizy; w raporcie wypisz je w sekcji „Decyzje podjęte samodzielnie”.
+- Zatrzymaj się i zapytaj tylko przy: bezpieczeństwie, odejściu od analizy, produkcji (każdy zapis, w tym `--remote` bez `--read-only`, `git push`) albo czymś nieodwracalnym.
+- `security-reviewer` raz, na koniec fazy.
 - Zmiana uprawnień albo reguły: najpierw test pokazujący problem (czerwony), potem poprawka.
 - Małe kroki, jeden cel na commit (Conventional Commits). Problemy spoza zakresu zgłaszaj na końcu jako „Uwagi poza zakresem”, bez naprawiania.
 - Pokazuj dowody: uruchomioną komendę i jej wynik.
