@@ -13,9 +13,10 @@ const LOCAL_TARGET = "Target: custom Postgres (127.0.0.1:54322)";
 function supabase(args: string[]): { stdout: string; stderr: string } {
   const result = spawnSync("pnpm", ["exec", "supabase", ...args], { encoding: "utf8" });
   if (result.error || result.status !== 0) {
+    // Bez stdout: przy `status` zawiera lokalne klucze (secret, service_role, JWT secret).
     throw new Error(
       `supabase ${args.slice(0, 2).join(" ")} nie powiodło się (czy działa \`pnpm supabase start\`?)\n` +
-        `${result.error?.message ?? ""}${result.stderr ?? ""}${result.stdout ?? ""}`,
+        `${result.error?.message ?? ""}${result.stderr ?? ""}`,
     );
   }
   return { stdout: result.stdout, stderr: result.stderr };
