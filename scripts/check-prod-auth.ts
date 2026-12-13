@@ -1,14 +1,21 @@
 // W3 (D-026), część produkcyjna: ustawienia Auth widziane z internetu, tylko wartości publiczne.
-// Uruchomienie: pnpm check:prod-auth --url https://<ref>.supabase.co --key sb_publishable_... [--site https://<app>]
+// Uruchomienie: pnpm check:prod-auth --url https://<ref>.supabase.co --key sb_publishable_... \
+//   [--site https://<app>] [--google-client-id <id klienta fleet-guard-prod>]
 // Bez --site (aplikacja jeszcze niewdrożona) sprawdzenia aplikacji są POMINIĘTE, a nie zaliczone.
-// Bez sekretów: klucz publishable i tak jest w przeglądarce. Hook, flagę i site_url sprawdzamy osobno
-// (db query --remote --read-only, config diff, logowanie), bo publiczne API ich nie pokazuje.
+// Bez sekretów: klucz publishable i tak jest w przeglądarce. Hooka, flagi, site_url i listy przekierowań publiczne API
+// nie pokazuje: flaga i uprawnienia to scripts/prod-db-checks.sql, hook to logowanie kontem bez zaproszenia,
+// site_url i przekierowania to panel (SECURITY.md, „Konfiguracja produkcji poza repozytorium”).
 
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({
-  options: { url: { type: "string" }, key: { type: "string" }, site: { type: "string" } },
+  options: {
+    url: { type: "string" },
+    key: { type: "string" },
+    site: { type: "string" },
+    "google-client-id": { type: "string" },
+  },
 });
 
 function origin(name: string, value: string | undefined): string {
@@ -44,12 +51,31 @@ function check(ok: boolean, label: string, detail = ""): void {
 
 // 1. Tylko Google, rejestracja włączona (zaproszenia jej wymagają), bez e-maila, telefonu i kont anonimowych.
 const settingsResponse = await request(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: key } });
-const settings = (await settingsResponse.json().catch(() => ({}))) as { external?: Record<string, boolean>; disable_signup?: boolean };
+const settings = (await settingsResponse.json().catch(() => ({}))) as {
+  external?: Record<string, boolean>;
+  disable_signup?: boolean;
+  saml_enabled?: boolean;
+  mailer_autoconfirm?: boolean;
+};
 const external = settings.external ?? {};
 const enabled = Object.entries(external).filter(([, on]) => on).map(([name]) => name);
 check(settingsResponse.ok, "GET /auth/v1/settings", `HTTP ${settingsResponse.status}`);
 check(enabled.length === 1 && enabled[0] === "google", "włączony wyłącznie provider google", `włączone: ${enabled.join(", ") || "brak"}`);
 check(settings.disable_signup === false, "rejestracja nowych kont włączona (pierwsze logowanie z zaproszenia)");
+check(settings.saml_enabled === false, "SSO SAML wyłączone", `saml_enabled=${String(settings.saml_enabled)}`);
+// Ma znaczenie tylko przy ponownym włączeniu e-maila: wtedy konto bez potwierdzenia adresu nie powinno powstać od razu.
+check(settings.mailer_autoconfirm === false, "e-mail bez autopotwierdzania", `mailer_autoconfirm=${String(settings.mailer_autoconfirm)}`);
+
+// 1b. Schemat private nie jest wystawiony przez Data API (tam są hook i flaga rejestracji).
+const privateSchema = await request(`${supabaseUrl}/rest/v1/auth_settings?select=*`, {
+  headers: { apikey: key, "accept-profile": "private" },
+});
+const privateBody = (await privateSchema.json().catch(() => ({}))) as { code?: string };
+check(
+  privateSchema.status === 406 && privateBody.code === "PGRST106",
+  "Data API odrzuca schemat private (PGRST106)",
+  `HTTP ${privateSchema.status}, ${privateBody.code ?? "bez code"}`,
+);
 
 // 2. Rejestracja e-mailem odrzucona przez Auth, zanim dotrze do hooka. Adres w domenie zarezerwowanej (RFC 2606).
 const probeEmail = `w3-probe-${randomUUID().slice(0, 8)}@example.com`;
@@ -87,7 +113,13 @@ check(
   google?.searchParams.get("redirect_uri") ?? "brak",
 );
 check(scopes.includes("email") && scopes.includes("profile"), "zakresy Google zawierają email i profile", scopes.join(" "));
-console.log(`INFO client_id Google: ${google?.searchParams.get("client_id") ?? "brak"} (ma być klient fleet-guard-prod)`);
+const clientId = google?.searchParams.get("client_id") ?? "brak";
+const expectedClientId = values["google-client-id"];
+if (expectedClientId) {
+  check(clientId === expectedClientId, "client_id Google = klient fleet-guard-prod", clientId);
+} else {
+  console.log(`POMINIĘTE client_id Google (brak --google-client-id; jest: ${clientId})`);
+}
 
 // 4. Aplikacja odpowiada pod adresem produkcyjnym.
 if (siteUrl) {
