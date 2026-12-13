@@ -22,15 +22,16 @@ function supabase(args: string[]): { stdout: string; stderr: string } {
   return { stdout: result.stdout, stderr: result.stderr };
 }
 
-export type LocalStack = { apiUrl: string; publishableKey: string };
+// secretKey: lokalny klucz secret (service_role), tylko do testów ataku kluczem secret. Nigdy go nie wypisujemy.
+export type LocalStack = { apiUrl: string; publishableKey: string; secretKey: string };
 
 export function localStack(): LocalStack {
   const { stdout } = supabase(["status", "-o", "json", "--output-format", "json"]);
-  const status = JSON.parse(stdout) as { API_URL?: string; PUBLISHABLE_KEY?: string };
-  if (status.API_URL !== LOCAL_API_URL || !status.PUBLISHABLE_KEY) {
-    throw new Error(`Oczekiwano lokalnego API ${LOCAL_API_URL}, jest: ${String(status.API_URL)}`);
+  const status = JSON.parse(stdout) as { API_URL?: string; PUBLISHABLE_KEY?: string; SECRET_KEY?: string };
+  if (status.API_URL !== LOCAL_API_URL || !status.PUBLISHABLE_KEY || !status.SECRET_KEY) {
+    throw new Error(`Oczekiwano lokalnego API ${LOCAL_API_URL} z kluczami, jest: ${String(status.API_URL)}`);
   }
-  return { apiUrl: status.API_URL, publishableKey: status.PUBLISHABLE_KEY };
+  return { apiUrl: status.API_URL, publishableKey: status.PUBLISHABLE_KEY, secretKey: status.SECRET_KEY };
 }
 
 // SQL na lokalnej bazie jako właściciel (postgres). Wyłącznie wartości wygenerowane przez test.
