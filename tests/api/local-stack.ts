@@ -1,11 +1,14 @@
 import { spawnSync } from "node:child_process";
 
 // Dostęp do LOKALNEGO stosu Supabase dla testów API. Testy dopisują dane i kasują konta, więc:
-// - nigdy nie przekazujemy `--remote`;
-// - adres API musi być lokalny, a `db query` musi zgłosić lokalny cel (CLI wypisuje go na stderr).
+// - SQL idzie zawsze na jawny adres lokalnej bazy (`--remote=<url>`), a nie na domyślny cel CLI, który mogłaby
+//   zmienić konfiguracja albo zmienne środowiskowe;
+// - adres API musi być lokalny, a `db query` musi zgłosić ten sam cel (CLI wypisuje go na stderr).
+// Hasło `postgres` to publiczna wartość domyślna lokalnego stosu, jak w `pnpm test:db`.
 
 const LOCAL_API_URL = "http://127.0.0.1:54321";
-const LOCAL_TARGET = "Target: local stack";
+const LOCAL_DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const LOCAL_TARGET = "Target: custom Postgres (127.0.0.1:54322)";
 
 function supabase(args: string[]): { stdout: string; stderr: string } {
   const result = spawnSync("pnpm", ["exec", "supabase", ...args], { encoding: "utf8" });
@@ -31,7 +34,7 @@ export function localStack(): LocalStack {
 
 // SQL na lokalnej bazie jako właściciel (postgres). Wyłącznie wartości wygenerowane przez test.
 function localQuery(query: string): string {
-  const { stdout, stderr } = supabase(["db", "query", "--output-format", "json", query]);
+  const { stdout, stderr } = supabase(["db", "query", `--remote=${LOCAL_DB_URL}`, "--output-format", "json", query]);
   if (!stderr.includes(LOCAL_TARGET)) {
     throw new Error(`db query nie potwierdziło lokalnego celu; przerywam. stderr: ${stderr}`);
   }

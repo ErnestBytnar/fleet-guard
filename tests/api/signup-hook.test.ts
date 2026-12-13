@@ -14,6 +14,8 @@ const allowedDomain = `w3-dozwolona-${runId}.test`;
 const foreignDomain = `w3-obca-${runId}.test`;
 
 let stack: LocalStack;
+// Ustawiane dopiero po pierwszym zapytaniu z potwierdzonym lokalnym celem; bez tego afterAll niczego nie kasuje.
+let verifiedLocal = false;
 
 async function signUp(email: string): Promise<{ status: number; body: Record<string, unknown> }> {
   const response = await fetch(`${stack.apiUrl}/auth/v1/signup`, {
@@ -34,6 +36,7 @@ beforeAll(() => {
   const [settings] = localSql<{ allow_email_signup: boolean }>(
     "select allow_email_signup from private.auth_settings",
   );
+  verifiedLocal = true;
   if (settings?.allow_email_signup !== true) {
     throw new Error("Lokalna flaga allow_email_signup jest wyłączona; uruchom `pnpm supabase db reset` (seed).");
   }
@@ -41,7 +44,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  if (!stack) return;
+  if (!verifiedLocal) return;
   localExec(`delete from auth.users where email like '%@w3-%-${runId}.test'`);
   localExec(`delete from public.allowed_domains where domain = '${allowedDomain}'`);
 });
