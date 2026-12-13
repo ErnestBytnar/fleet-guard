@@ -38,6 +38,22 @@ checks(name, value, expected) as (
      (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
      '0'),
+    ('EXECUTE na record_alerts: tylko klucz secret (F6)',
+     (select string_agg(a.grantee::regrole::text, ',' order by a.grantee::regrole::text)
+        from pg_proc p, aclexplode(p.proacl) a
+       where p.oid = 'public.record_alerts(jsonb)'::regprocedure and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
+     'service_role'),
+    ('EXECUTE na import_fuel_transactions (F5)',
+     (select string_agg(a.grantee::regrole::text, ',' order by a.grantee::regrole::text)
+        from pg_proc p, aclexplode(p.proacl) a
+       where p.oid = 'public.import_fuel_transactions(text,text,jsonb,jsonb)'::regprocedure
+         and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
+     'authenticated'),
+    ('kolumny rezerwacji czytane kluczem secret (F6, bez celu)',
+     (select string_agg(attname, ',' order by attname) from pg_attribute
+       where attrelid = 'public.reservations'::regclass and attnum > 0 and not attisdropped
+         and has_column_privilege('service_role', attrelid, attnum, 'SELECT')),
+     'id,period,period_set_at,status,user_id,vehicle_id'),
     ('publiczne buckety Storage',
      (select count(*)::text from storage.buckets where public),
      '0')

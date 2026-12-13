@@ -27,6 +27,27 @@ funkcje i kolumny, których produkcyjna baza jeszcze nie ma. Dlatego kolejność
 Commit z nową migracją nie trafia na `main`, dopóki migracja nie jest na produkcji. Zmiana tylko w aplikacji
 (bez migracji) może iść od razu przez `git push`.
 
+## Wdrożenie F5–F6 (import CSV, reguły, alerty)
+
+Trzy nowe migracje: `20261213225643_f5_fuel_import`, `20261213230931_f6_alert_recording`,
+`20261213232819_f6_coverage_actual_usage`. Wszystkie dopisują obiekty albo podmieniają funkcję prywatną; stara
+wersja aplikacji (F4) działa na nowej bazie.
+
+1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`.
+2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te trzy migracje; potem `pnpm supabase db push`.
+3. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`: nowe wiersze (EXECUTE na
+   `record_alerts` tylko `service_role`, na `import_fuel_transactions` tylko `authenticated`, kolumny rezerwacji
+   czytane kluczem secret bez `purpose`) mają `ok = true`.
+4. Vercel → Settings → Environment Variables: `SUPABASE_SECRET_KEY` = klucz secret projektu (Supabase → Project
+   Settings → API Keys → Secret keys; najlepiej osobny klucz o nazwie np. `vercel-rules`, żeby dało się go wymienić
+   bez ruszania innych), środowisko **tylko Production**, oznaczony jako **Sensitive**. Bez niego aplikacja działa,
+   ale reguły się nie uruchamiają.
+5. `git push` na `main` (wdrożenie zbuduje się już z kluczem).
+6. Sprawdzenie aplikacji: admin wgrywa mały plik CSV (np. jedna transakcja z zadania), raport pokazuje „Nowe 1”;
+   ponowne wgranie: „Ten plik był już wgrany”; „Alerty” → „Uruchom reguły” kończy się komunikatem, a nie błędem
+   klucza; eksport CSV z „Raporty” otwiera się w Excelu z polskimi znakami. Dane z importu na produkcji są
+   prawdziwe: plik testowy wgrywaj tylko, jeśli firma się na to zgadza (transakcji nie da się usunąć z aplikacji).
+
 ## Cofnięcie
 
 - **Aplikacja:** Vercel, Deployments, poprzedni deployment, „Promote to Production” (rollback). Działa od razu,

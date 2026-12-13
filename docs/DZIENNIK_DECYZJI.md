@@ -26,6 +26,36 @@
 
 ## Wpisy
 
+### D-033: F5–F6: import i eksport CSV, silnik reguł, alerty (decyzje do akceptacji)
+- Data: 2026-12-14 | Faza: 5–6 | Status: PROPOZYCJA
+- Kontekst: F5 (import i eksport CSV) i F6 (reguły R-01–R-08, alerty, golden) według planu i analizy §4; drobne
+  decyzje podjęte w trakcie, do zatwierdzenia.
+- Decyzje:
+  - import: klucz naturalny transakcji (auto, karta, chwila, litry, kwota; bez stacji i podpisu, które operator
+    zapisuje różnie); skrót pliku NIE jest unikalny (plan: UNIQUE): ponowne wgranie jest dozwolone, raport ostrzega
+    „plik już wgrany”, a duplikaty blokuje klucz naturalny; poprawiony plik po odrzuceniu wierszy można wgrać od razu;
+  - import: data bez strefy czasowej odrzucona (nie zgadujemy), karta nieznana albo innego auta importowana (R-08),
+    błędy bez treści wiersza (tylko pole i powód z numerem linii);
+  - reguły zapisuje serwer kluczem secret przez `record_alerts()` (EXECUTE tylko `service_role`, kontrola roli
+    z tokenu); `service_role` czyta tylko kolumny potrzebne regułom; admin uruchamia reguły przyciskiem, ale nie
+    zapisuje alertów sesją (Z-07);
+  - R-01 i R-03 w miesiącach kalendarzowych; R-01: próg 5 l [Z], bak ×1,1, spalanie norma + 1,0 (scenariusz A),
+    bilans liczony zachłannie (równy LP, `scripts/analysis/check_tank_greedy.py`), najkrótsze okno z nadwyżką;
+    klucz alertu z ostatnią transakcją (nowa transakcja w miesiącu = nowy alert);
+  - R-05: jeden alert na użycie (oba odczyty), R-06 i R-07: alert na przejazd i ładowanie; R-08 wdrożona (analiza
+    §4), choć dane zadania jej nie wywołują;
+  - pokrycie zdarzenia: okres ±30 min albo rzeczywisty przedział wydanie–zwrot (SECURITY.md I3), zawsze z
+    `period_set_at` wcześniejszym niż zdarzenie;
+  - osoby powiązane: rezerwacje w okresie alertu (R-01, R-03), ostatnia przed i następna po zdarzeniu bez rezerwacji
+    (R-02, R-06, R-07), zwrot przed i wydanie po luce (R-04), autor wpisu (R-05);
+  - seed: osoby z arkusza jako fikcyjne konta bez hasła (`*@przyklad.invalid`), rezerwacje utworzone dzień przed
+    startem; te same identyfikatory co fixture golden (test API porównuje oba);
+  - zakres reguł: bieżący miesiąc i trzy poprzednie; reguły po imporcie, po zwrocie auta (`after()`) i przyciskiem.
+- Dlaczego: każda z tych decyzji wynika z analizy (§4, Z-06, Z-07, Z-13) albo zamyka lukę wskazaną w przeglądzie F4.
+- Koszt / ryzyko: klucz secret w Vercel (SECURITY.md, Z-10); alert R-01 nie aktualizuje się po zmianie odczytów.
+- Skąd pomysł: propozycje AI w trakcie F5–F6.
+- Ślad: commity F5–F6, `tests/golden`, `supabase/tests/database/{fuel_import,alerts_recording,coverage_usage}.test.sql`.
+
 ### D-032: Poprawki po przeglądzie bezpieczeństwa F4; zasada pokrycia zdarzenia rezerwacją
 - Data: 2026-12-13 | Faza: 4 | Status: PRZYJĘTA
 - Kontekst: przegląd `security-reviewer` po F4 (W1–W3, D1–D3, I1–I3) i test e2e ekranów (sesja lokalnego

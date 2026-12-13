@@ -19,9 +19,12 @@ pnpm supabase start
 pnpm dev                          # http://127.0.0.1:3000 (nie localhost: inny host dla cookies)
 ```
 
-Sprawdzenia: `pnpm lint`, `pnpm typecheck`, `pnpm test` (jednostkowe), `pnpm test:db` (pgTAP, w tym meta-testy
-konfiguracji), `pnpm test:api` (rejestracja i ataki na uprawnienia przez API, wymaga `pnpm supabase start`).
-CI (GitHub Actions) uruchamia wszystko przy każdym pushu; job `db` stawia lokalny Supabase w Dockerze.
+Sprawdzenia: `pnpm lint`, `pnpm typecheck`, `pnpm test` (jednostkowe), `pnpm test:golden` (dane z zadania →
+alerty z analizy), `pnpm test:db` (pgTAP, w tym meta-testy konfiguracji), `pnpm test:api` (rejestracja, ataki na
+uprawnienia i silnik reguł na bazie z seedem, wymaga `pnpm supabase start` i bazy po `pnpm supabase db reset`),
+`pnpm test:e2e` (ekrany z sesją lokalnego użytkownika, wymaga też `pnpm dev`; reguły po imporcie potrzebują
+`SUPABASE_SECRET_KEY` lokalnego stosu z `pnpm supabase status`). CI (GitHub Actions) uruchamia wszystko poza e2e
+przy każdym pushu; job `db` stawia lokalny Supabase w Dockerze.
 
 Pierwszy administrator (lokalnie i na nowej bazie): zaproszenie startowe dopisane przez właściciela bazy (SQL Editor
 albo `pnpm supabase db query`), potem logowanie tym adresem. Kolejne osoby zaprasza już admin w aplikacji
@@ -53,6 +56,38 @@ dwa pozostałe auta spalinowe mają te same wymyślone dane co seed [Z], do popr
 Auto, którego kierowca nie zwrócił (np. konto wyłączone), zwraca admin funkcją `admin_check_in` z powodem
 i licznikiem (D-032); ekran administracji w F8.
 
+## Ekrany (F5, F6)
+
+- `/import` (admin, link z „Raporty”): plik CSV od operatora kart (UTF-8, średnik, do 1 MB). Wiersze błędne formalnie
+  wracają z numerem linii i nie są zapisywane; wiersze podejrzane (52 l, karta spoza systemu, tankowanie poza
+  rezerwacją) są zapisywane i ocenia je silnik reguł. Ten sam plik drugi raz albo ta sama transakcja w innym pliku nie
+  tworzy duplikatu (klucz: auto, karta, chwila, litry, kwota); raport ostrzega, że plik był już wgrany. Transakcja
+  trafia do rezerwacji, która ją pokrywa (D-032).
+- `/raporty` (admin, księgowość): miesiąc (Europe/Warsaw), podsumowanie, transakcje z osobą z rezerwacji albo
+  „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów. Pliki przez `lib/csv/export`: BOM, średnik,
+  przecinek dziesiętny, tekst zaczynający się od `= + - @`, tabulatora albo CR/LF dostaje apostrof (bez wykonania
+  formuły w Excelu).
+- `/alerty` (admin, księgowość; start dla księgowości): otwarte, zamknięte, wszystkie. Admin uruchamia reguły
+  przyciskiem; reguły ruszają też po imporcie i po zwrocie auta. Szczegóły alertu: wyjaśnienie z liczbami, dane
+  źródłowe (transakcje, odczyty, przejazdy, ładowania), osoby powiązane z zastrzeżeniem „powiązanie nie oznacza
+  sprawstwa”, zamknięcie z komentarzem 10–2000 znaków (osoba powiązana nie zamyka), historia z dziennika zmian.
+
+## Reguły wykrywania i test golden (F6)
+
+Reguły R-01–R-08 (analiza §4) to czyste funkcje w `lib/rules` (jedna reguła, jeden plik) z rejestrem
+`lib/rules/registry.ts`. Serwer wczytuje fakty kluczem secret (reguły widzą dane wszystkich, a pracownik tylko
+swoje), a alerty zapisuje `public.record_alerts()`, wykonywalna wyłącznie przez klucz secret, z deduplikacją po
+`dedupe_key`: ponowne uruchomienie nie tworzy duplikatów i nie otwiera zamkniętych alertów.
+
+`pnpm test:golden` liczy reguły na danych z tabel zadania (`tests/golden/task-data.ts`) i oczekuje dokładnie 9
+alertów z analizy: R-01 (Octavia 03–13.11 ≥ 61,9 l, ok. 377 zł; okno 12–13.11 ≥ 19,8 l), R-02 ×2 (07.11 10:15,
+13.11 21:10), R-03 (13,6 l/100 km), R-04 (330 km), R-05 (19.11: 12 760 vs 13 088), R-06 ×2 (17.11 20:30, 18.11 07:20),
+R-07 (Supercharger 17.11 22:20); bez alertu dla 10.11 07:50, ładowania firmowego 16.11 i różnicy 1 km 17.11. Seed
+lokalnej bazy ma te same dane i identyfikatory: `pnpm test:api` sprawdza, że fakty wczytane z bazy dają identyczne
+szkice alertów. Bilans baku liczy aplikacja zachłannie (bez solvera); `python3 scripts/analysis/check_tank_greedy.py`
+porównuje go z programem liniowym z `fuel_bounds.py` (te same wyniki dla danych zadania, nigdy surowszy na 5000
+losowych przypadkach).
+
 ## Wdrożenie (D-029)
 
 Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
@@ -68,6 +103,8 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 3. Vercel, zmienne środowiskowe: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
    `NEXT_PUBLIC_SITE_URL` (tylko Production, dokładnie adres aplikacji), `ENABLE_EXPERIMENTAL_COREPACK=1`;
    Node 24.x. `NEXT_PUBLIC_*` trafiają do kodu przy budowaniu, więc ich zmiana wymaga nowego builda.
+   Od F6 także `SUPABASE_SECRET_KEY` (klucz secret projektu, tylko Production, oznaczony jako Sensitive): bez niego
+   aplikacja działa, ale reguły się nie uruchamiają (import i przycisk „Uruchom reguły” pokazują komunikat).
 4. Sprawdzenie:
    ```
    pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> \
@@ -82,6 +119,9 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
   (bezpieczna porażka, D-027).
 - Aplikacja Google jest w trybie Testing: zalogują się tylko konta z listy testerów.
 - Darmowy Supabase usypia projekt po 7 dniach bez aktywności; Vercel Hobby uruchamia cron najwyżej raz dziennie.
+- Reguły oceniają bieżący miesiąc i trzy poprzednie (Europe/Warsaw). Odczyt licznika sprzed tego zakresu nie
+  ogranicza bilansu, więc wynik na brzegu zakresu jest najwyżej łagodniejszy.
+- Seed lokalny ma osoby z arkusza zadania jako fikcyjne konta bez hasła (`*@przyklad.invalid`); produkcja ich nie ma.
 
 ## Zmiany względem analizy
 
@@ -105,3 +145,7 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 - **Godzina powtórzona przy zmianie czasu (np. 25.10.2026 02:30) jest odrzucana**, tak jak nieistniejąca. Plan
   zostawiał wybór (wcześniejszy offset albo odrzucenie); odrzucenie nie zgaduje, którą z dwóch chwil wybrał
   pracownik (D-031).
+- **R-01 i R-03 liczone w miesiącach kalendarzowych (Europe/Warsaw)** (analiza §4: „jeden alert na auto i okres”,
+  bez definicji okresu). Miesiąc to okres rozliczenia księgowości; bak przechodzi przez granicę miesiąca, więc wynik
+  jest najwyżej łagodniejszy. Nowa transakcja w miesiącu, dla którego alert już jest, tworzy nowy alert z pełniejszym
+  bilansem; poprzedni zostaje do zamknięcia z komentarzem (D-033, propozycja).
