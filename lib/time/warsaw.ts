@@ -149,6 +149,12 @@ function dayWord(date: LocalDate, today: LocalDate): string {
   return label === "Dziś" || label === "Jutro" || label === "Wczoraj" ? label.toLowerCase() : label;
 }
 
+// Chwila bez odniesienia do „dziś”, z rokiem: do wyjaśnień alertów i eksportu („pt. 06.11.2026 18:00”).
+export function formatDateTime(instant: Date): string {
+  const { date, time } = warsawWallTime(instant);
+  return `${weekdayShort(date)} ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)} ${time}`;
+}
+
 // Chwila do wyświetlenia: „dziś 14:00”, „jutro 08:00”, „śr. 16.12 08:00”.
 export function formatMoment(instant: Date, now: Date): string {
   const { date, time } = warsawWallTime(instant);
