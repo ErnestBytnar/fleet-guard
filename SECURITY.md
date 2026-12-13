@@ -50,9 +50,9 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
 | Klucze legacy `anon` i `service_role` | wyłączone (2026-12-13); tylko publishable i secret (D-011) | `service_role` omija RLS, a wymiana klucza secret go nie unieważnia (Z-10) | panel (API Keys → Legacy) |
 | Schematy Data API | `public`, `graphql_public`; `private` odrzucany | hook i flaga dostępne przez REST (Z-19) | `check:prod-auth` (406, PGRST106) |
 | RLS, Realtime, Storage | każda tabela `public` z RLS; publikacja `supabase_realtime` pusta; brak publicznych bucketów | dane poza RLS (Z-19) | `scripts/prod-db-checks.sql`; od F3 meta-testy pgTAP |
-| Wymuszanie SSL bazy | **wyłączone (do decyzji, D-029)** | połączenie z bazą bez szyfrowania | `pnpm supabase ssl-enforcement get --project-ref <ref> --experimental` |
+| Wymuszanie SSL bazy | włączone (2026-12-13, D-029) | połączenie z bazą bez szyfrowania | `pnpm supabase ssl-enforcement get --project-ref <ref> --experimental` |
 | Vercel | `NEXT_PUBLIC_SITE_URL` tylko Production; bez `SUPABASE_SECRET_KEY`, dopóki niepotrzebny; funkcje w `dub1` (`vercel.json`) | Z-10 | panel Vercela |
-| Vercel Deployment Protection | podglądy za logowaniem Vercela (Standard Protection) **[do potwierdzenia w panelu]** | podgląd z niedokończonym kodem dostępny publicznie | panel Vercela |
+| Vercel Deployment Protection | podglądy za logowaniem Vercela (Standard Protection), potwierdzone 2026-12-13 | podgląd z niedokończonym kodem dostępny publicznie | panel Vercela |
 | Ciasteczka `sb-*` | `HttpOnly`, `Secure`, `SameSite=Lax`, `Max-Age` najwyżej 14 dni (W4) | kradzież sesji przez XSS (Z-16) | `tests/unit/auth/session-cookies.test.ts`; na produkcji: nagłówki weryfikatora PKCE (curl), ciasteczka sesji w przeglądarce |
 
 ## Procedura wymiany tokenu Tessie

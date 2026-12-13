@@ -68,7 +68,10 @@
     czyli hook działa na produkcji; ciasteczka sesji `sb-…-auth-token.0/.1`: HttpOnly, Secure, SameSite=Lax;
   - po logowaniu w przeglądarce zostały dwa ciasteczka `…-flow-<hash>-code-verifier` (biblioteka ich nie usuwa
     po wymianie kodu); bezużyteczne bez kodu i HttpOnly, od W4 żyją najwyżej 14 dni;
-  - klucze legacy `anon`/`service_role` wyłączone w panelu; wymuszanie SSL bazy wyłączone (do decyzji).
+  - klucze legacy `anon`/`service_role` wyłączone w panelu; wymuszanie SSL bazy było wyłączone, włączone po przeglądzie
+    (`ssl-enforcement get`: `database: true`); Deployment Protection podglądów potwierdzone; projekt przemianowany
+    na `fleet-guard`;
+  - po wdrożeniu W4: ciasteczka PKCE na produkcji z `Max-Age=1209600`, `check:prod-auth` 12/12.
 - Koszt / ryzyko: konfiguracja Auth produkcji jest poza repo (lista w SECURITY.md; `check:prod-auth` wykrywa tylko część zmian:
   providery i rejestrację, ale nie hook, `site_url` ani listę przekierowań);
   ekran zgody pokazuje domenę `supabase.co`; logują się tylko testerzy Google (rekruterzy: decyzja przy D-010);
