@@ -32,6 +32,23 @@ insert into public.invitations (email, role, bootstrap, expires_at)
 values ('ja@example.com', 'admin', true, now() + interval '7 days');
 ```
 
+## Ekrany (F4)
+
+Mobile-first, ciemny motyw. Dane pobiera wyłącznie serwer (Server Components) sesją użytkownika, zapisy idą przez
+Server Actions z walidacją zod, a granicą jest baza (RLS, triggery, funkcje `check_out`, `check_in`,
+`cancel_reservation`). Czas tylko przez `lib/time` (Europe/Warsaw).
+
+- `/rezerwuj` (start dla pracownika i admina): auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel →
+  „Zarezerwuj”. Domyślnie „Teraz” i 2 h, więc najkrótsza ścieżka to 3 dotknięcia (auto, podpowiedź celu, zapis).
+  Kolizja: komunikat z zajętymi okresami auta (bez osób).
+- `/moje`: własne rezerwacje; szczegóły z odbiorem i zwrotem (licznik obowiązkowy dla aut spalinowych, w Tesli
+  opcjonalny do porównania), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem.
+- `/zajetosc`: oś doby dla każdego auta na dziś i 13 kolejnych dni (dni 23 h i 25 h przy zmianie czasu rysowane
+  w rzeczywistym czasie), własne rezerwacje oznaczone „Twoja”. Księgowość widzi tylko ten ekran, bez przycisków zapisu.
+
+Lokalnie seed dodaje 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe). Na produkcji auta dodaje admin
+(SQL Editor do czasu ekranu administracji).
+
 ## Wdrożenie (D-029)
 
 Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
@@ -69,4 +86,13 @@ Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
   do dziennika. Zaproszenia admin zarządza w aplikacji (`admin_invite`, `admin_revoke_invitation`). (D-030)
 - **Rezerwacja pokrywa zdarzenie według `period_set_at`, nie `created_at`** (analiza §4: „rezerwacja utworzona po
   zdarzeniu go nie pokrywa”). Okres rezerwacji można zmienić, więc reguły porównują zdarzenie z chwilą ostatniego
-  ustawienia okresu; wynik przeglądu bezpieczeństwa F3 (W1, D-030).
+  ustawienia okresu; wynik przeglądu bezpieczeństwa F3 (W1, D-030). Od F4 skrócenie okresu (wcześniejszy zwrot) nie zmienia
+  `period_set_at`: skrócona rezerwacja niczego nowego nie pokrywa, a inaczej tankowanie w trakcie jazdy wypadłoby
+  z pokrycia po wcześniejszym zwrocie (D-031).
+- **Wcześniejszy zwrot skraca okres w funkcji `check_in()`, a nie w osobnym triggerze** (analiza §6). Status
+  `returned` ustawia i tak tylko ta funkcja, więc jedno miejsce wystarcza. Zwrot przed początkiem okresu (odbiór do
+  15 min wcześniej) skraca rezerwację do minuty; spóźniony zwrot nie wydłuża okresu (mógłby nachodzić na następną
+  rezerwację), rzeczywisty czas zwrotu jest w `vehicle_usages` (D-031).
+- **Godzina powtórzona przy zmianie czasu (np. 25.10.2026 02:30) jest odrzucana**, tak jak nieistniejąca. Plan
+  zostawiał wybór (wcześniejszy offset albo odrzucenie); odrzucenie nie zgaduje, którą z dwóch chwil wybrał
+  pracownik (D-031).

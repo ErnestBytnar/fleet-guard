@@ -26,6 +26,46 @@
 
 ## Wpisy
 
+### D-031: Rezerwacje, wydanie i zwrot, licznik, czas, ekrany (F4)
+- Data: 2026-12-13 | Faza: 4 | Status: PROPOZYCJA (decyzje podjęte samodzielnie na polecenie F4; do akceptacji)
+- Kontekst: wymagania 3, 4, 8, 13; progi [Z] odłożone w D-020 i D-030; plan F4-1…F4-3; Z-04, Z-05, Z-06.
+- Decyzje:
+  - 1) `lib/time` na `Intl` bez biblioteki: Luxon i date-fns-tz po cichu przesuwają godzinę nieistniejącą
+    i wybierają jeden wariant powtórzonej. Godzinę **nieistniejącą i powtórzoną odrzucamy** z komunikatem;
+    czas trwania „2 h” to rzeczywiste godziny, limit „14 dni” liczony w dobach lokalnych (jak w bazie);
+  - 2) progi [Z] dla zapisów pracownika przez API (trigger przed polityką, wykrywa `current_user = 'authenticated'`,
+    więc funkcje `SECURITY DEFINER` i właściciel go omijają): wstecz 15 min, 15 min–14 dni lokalnych, 5 aktywnych
+    rezerwacji (blokada doradcza na osobę); admin bez progów (korekty, serwis). Statusy `in_use`/`returned` tylko
+    funkcjami, przez API tylko `booked → cancelled` (także admin); jedno auto wydane naraz (indeks częściowy);
+  - 3) `check_out` (od 15 min przed początkiem do końca, licznik obowiązkowy dla spalinowych), `check_in`
+    (wcześniejszy zwrot skraca okres; przed początkiem do minuty; spóźniony nie wydłuża), `cancel_reservation`
+    (także rozpoczętej, nieodebranej), `void_odometer_reading` (admin, powód, nie własny odczyt);
+  - 4) licznik: trigger z blokadą auta, bez cofania względem wcześniejszych i późniejszych odczytów, 1000 km na
+    rozpoczętą dobę, bez przyszłości; łańcuch z odczytów źródła wiarygodnego (spalinowe: ręczne, Tesla: API). Wpis
+    ręczny w Tesli tylko do porównania (R-05): inaczej zaniżony wpis (19.11: 12 760) zablokowałby późniejsze dane
+    z auta (13 088). Odczyt niezmienny także dla właściciela; DELETE bez uprawnień dla ról API (sprzątanie testów);
+  - 5) skrócenie okresu nie zmienia `period_set_at` (rozwinięcie W1 z D-030; inaczej tankowanie w trasie wypadłoby
+    z pokrycia po wcześniejszym zwrocie);
+  - 6) kody błędów `FGnnn` w bazie, aplikacja mapuje je na stałe komunikaty (bez cudzych danych, np. stanu licznika);
+  - 7) R-04 jako pierwsza czysta reguła z rejestrem (`lib/rules`); tylko auta spalinowe; zapis alertów w F6;
+  - 8) wygląd: ciemny motyw (tokeny OKLCH w `@theme`, jeden akcent indygo, trzy kolory stanu), Geist przez
+    `next/font`, własne komponenty bez shadcn/ui (kilka prostych elementów, zero nowych zależności), dolna nawigacja
+    na telefonie, cele dotyku ≥ 44 px, natywne pola daty i godziny;
+  - 9) ścieżka rezerwacji: start aplikacji = formularz, domyślnie „Teraz” i 2 h, podpowiedzi celu z własnej historii;
+    3 dotknięcia (auto, cel, „Zarezerwuj”), z innym terminem 5–6; po zapisie ekran rezerwacji z odbiorem auta;
+  - 10) seed: 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe [Z]); testy pgTAP niezależne od seeda.
+- Wyniki: `pnpm test` 130/130 (macierz DST, wejście formularza, zajętość, R-04: dane zadania → jeden alert 330 km),
+  `pnpm test:db` 382/382 (nowy plik `reservations_usage`, 71 asercji; najpierw czerwony 65/71), `pnpm test:api` 37/37
+  (nowy `reservations.test.ts`, 12 przypadków), lint, typecheck, `pnpm build`. Mutacje (bez reguły skracania
+  `period_set_at`, limit doby 10⁷ km, tolerancja wstecz 100 lat, ciche przesunięcie godziny nieistniejącej
+  i powtórzonej) wywracają testy. Trzy testy F3 odrzucają teraz kodem triggera (FG001, FG005) zamiast 42501.
+- Koszt / ryzyko: progi [Z] trzeba potwierdzić z firmą; admin bez progów (zaufany, w dzienniku); auto niezwrócone
+  blokuje kolejne wydanie do interwencji admina (bez ekranu admina do F8); ścieżka ≤ 30 s policzona w dotknięciach,
+  nie zmierzona na telefonie.
+- Skąd pomysł: plan F4 i polecenie „decyduj sam”; szczegóły propozycja AI.
+- Ślad: commity F4, `supabase/migrations/20261213175148_*`, `supabase/tests/database/reservations_usage.test.sql`,
+  `tests/api/reservations.test.ts`, `lib/time`, `lib/reservations`, `lib/rules`, `app/(app)`.
+
 ### D-030: Fundament bezpieczeństwa (F3): role, zaproszenia, dziennik, RLS, CI
 - Data: 2026-12-13 | Faza: 3 | Status: PRZYJĘTA
 - Kontekst: wymagania 2, 7, 8, 10; analiza §5–§6; otwarte sprawy W2, D2, `is_active` i D3 (wariant C) z D-026 oraz I1 z D-029.
