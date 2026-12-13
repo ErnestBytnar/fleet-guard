@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { sessionCookieOptions } from "./cookie-options";
+import { sessionCookieOptions, withSessionMaxAge } from "./cookie-options";
 import { supabaseEnv } from "./env";
 
 // Odświeżenie sesji przed renderowaniem: wygasły token wymieniamy, a nowe cookies trafiają
@@ -23,7 +23,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
         }
         response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, withSessionMaxAge(options));
         }
         // Cache-Control/Expires/Pragma: odpowiedź z tokenem nie może trafić do cache CDN (inny użytkownik dostałby sesję).
         for (const [key, value] of Object.entries(headers)) {

@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { sessionCookieOptions } from "./cookie-options";
+import { sessionCookieOptions, withSessionMaxAge } from "./cookie-options";
 import { supabaseEnv } from "./env";
 
 // Klient z sesją użytkownika dla Server Components, Server Actions i route handlerów.
@@ -19,7 +19,7 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, withSessionMaxAge(options));
           }
         } catch {
           // Server Component nie może zapisywać cookies. Sesję odświeża wtedy proxy.ts.
