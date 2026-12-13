@@ -19,13 +19,24 @@ checks(name, value, expected) as (
      'supabase_auth_admin'),
     ('md5 definicji hooka (jak lokalnie)',
      (select md5(pg_get_functiondef(hook.oid)) from hook),
-     'f4e68eee66fe74f3bc8c39b151556dba'),
+     'fa2aa3b129ea41d51b5de2a028beeff0'),  -- po F3 (hook odrzuca unieważnione zaproszenia)
     ('tabele public bez RLS',
      (select count(*)::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity),
      '0'),
     ('tabele w publikacji supabase_realtime',
      (select count(*)::text from pg_publication_tables where pubname = 'supabase_realtime'),
+     '0'),
+    ('łańcuch dziennika zmian spójny (F3)',
+     (select valid::text from private.audit_chain_status()),
+     'true'),
+    ('aktywni administratorzy (F3)',
+     (select (count(*) > 0)::text from public.user_roles r join public.profiles p on p.id = r.user_id
+       where r.role = 'admin' and p.is_active),
+     'true'),
+    ('funkcje public wołalne przez anon (F3)',
+     (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
      '0'),
     ('publiczne buckety Storage',
      (select count(*)::text from storage.buckets where public),

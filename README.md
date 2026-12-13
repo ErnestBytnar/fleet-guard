@@ -37,7 +37,8 @@ values ('ja@example.com', 'admin', true, now() + interval '7 days');
 Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
 Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno.
 
-1. Migracje: `pnpm supabase db push --remote --dry-run`, potem bez `--dry-run`. Nigdy `--include-seed`:
+1. Migracje: przed F3 sprawdzenie danych `pnpm supabase db query --remote --read-only -f scripts/prod-db-preflight-f3.sql`
+   (wszystkie `ok` = true), potem `pnpm supabase db push --remote --dry-run` i bez `--dry-run`. Nigdy `--include-seed`:
    seed włącza rejestrację e-mailem. Reguła `deny` w `.claude/settings.json` łapie tylko podstawowe formy polecenia,
    więc to ograniczenie wygody dla Claude Code, nie zabezpieczenie.
 2. Auth w panelu Supabase według tabeli „Konfiguracja produkcji poza repozytorium” w [`SECURITY.md`](SECURITY.md).
