@@ -26,6 +26,77 @@
 
 ## Wpisy
 
+### D-029: Wdrożenie szkieletu (F2-3): Supabase, Vercel, klient Google prod
+- Data: 2026-12-13 | Faza: 2 | Status: PRZYJĘTA
+- Kontekst: D-006 (szkielet na produkcji), W3 z D-026, I1 i E z D-027, D-022 (Node), D-011 (klucze).
+- Decyzje:
+  - 1) Supabase CLI 3.6 celuje w produkcję tylko flagą `--remote` (domyślnie lokalnie), więc reguła D-016
+    `db reset --linked` nie chroniła produkcji: po `link` `db reset --remote` skasowałby bazę i wykonał seed
+    (`allow_email_signup = true`). `deny` dla `db reset … --remote` i `config push` (wysłałby `site_url` 127.0.0.1
+    i włączony e-mail z `config.jsonc`), `ask` dla `test db --remote` (`db query --remote` najpierw w `ask`, po
+    przeglądzie w `deny`, zob. W3). Test na `--help`:
+    czerwony (przechodzi), potem zielony (blokada). W trybie auto `ask` nie zatrzymał poleceń (`git push --help`
+    przeszedł), więc realną blokadą jest tylko `deny`; zapis na produkcji tylko po zgodzie w rozmowie (CLAUDE.md);
+  - 2) zakresy Google: Supabase wysyła `scope=email profile` (sprawdzone na `/authorize`); w Google zarejestrowane
+    `openid`, `userinfo.email`, `userinfo.profile`; bez `scopes` w kodzie, bo zmiana mogłaby zmienić kształt
+    `user_metadata`, na którym opiera się D-028;
+  - 3) bez `SUPABASE_SECRET_KEY` na Vercelu, dopóki kod go nie używa (dojdzie z `lib/supabase/admin.ts`);
+  - 4) region: projekt powstał w `eu-west-1` (Irlandia), a nie w planowanym `eu-central-1`. Wariant A: zostaje
+    (oba w UE, różnica opóźnienia pomijalna), funkcje Vercela w `dub1` przez `vercel.json`. Ustawienie regionu w panelu
+    i redeploy dawały nadal `iad1` (`x-vercel-id`), a plik w repo działa przy każdym wdrożeniu;
+  - 5) pnpm przez corepack (`ENABLE_EXPERIMENTAL_COREPACK=1`, build: „using pnpm v12.29.0”); Node w panelu 24.x,
+    zgodnie z `engines` (panel pokazywał domyślnie 26.x);
+  - 6) Auth produkcji ustawiany w panelu, nie przez `config push`: tylko Google (klient `fleet-guard-prod`,
+    jedyny redirect URI to callback Supabase, bez JS origins, tryb Testing z listą testerów), e-mail, telefon
+    i konta anonimowe wyłączone, rejestracja włączona (pierwsze logowanie z zaproszenia), `site_url` dokładnie
+    równy adresowi aplikacji (I1), jedna ścieżka powrotu `/auth/callback`, hook `before_user_created`.
+    `NEXT_PUBLIC_SITE_URL` tylko w Production;
+  - 7) W3 w trzech częściach: `pnpm test:api` (lokalnie: obca domena 403 z komunikatem hooka i bez konta,
+    dozwolona 200), `pnpm check:prod-auth` (publiczne API produkcji, bez sekretów), SQL `--read-only` (flaga,
+    EXECUTE na hooku, md5 zgodne z lokalnym);
+  - 8) pierwszy admin przez zaproszenie dopisane SQL-em (`invited_by` puste, ważne 7 dni); rola zadziała od F3.
+- Wyniki (2026-12-13):
+  - `test:api` 2/2; mutacje hooka (przepuść wszystkich / odrzuć wszystkich) wywracają po jednym przypadku;
+  - `check:prod-auth` 12/12 (po W5): tylko `google`, SAML wyłączone, bez autopotwierdzania e-maila, schemat `private`
+    odrzucany przez Data API (406, PGRST106), e-mail odrzucony z `email_provider_disabled` (HTTP 400), 302 do Google
+    z `redirect_uri` projektu i `client_id` klienta `fleet-guard-prod`, `/login` 200; zły `client_id` daje FAIL;
+  - produkcja (`scripts/prod-db-checks.sql`, 6/6): `allow_email_signup = false`, EXECUTE na hooku poza
+    właścicielem tylko `supabase_auth_admin`, md5 hooka jak lokalnie (także po włączeniu hooka w panelu), 0 tabel
+    `public` bez RLS, pusta publikacja Realtime, 0 publicznych bucketów;
+  - region funkcji `dub1`; HSTS z `preload`; ciasteczka weryfikatora PKCE: `Secure; HttpOnly; SameSite=lax`;
+  - logowanie: konto zaproszone zalogowane; drugie konto (tester Google bez zaproszenia) dostało „Brak dostępu”,
+    czyli hook działa na produkcji; ciasteczka sesji `sb-…-auth-token.0/.1`: HttpOnly, Secure, SameSite=Lax;
+  - po logowaniu w przeglądarce zostały dwa ciasteczka `…-flow-<hash>-code-verifier` (biblioteka ich nie usuwa
+    po wymianie kodu); bezużyteczne bez kodu i HttpOnly, od W4 żyją najwyżej 14 dni;
+  - klucze legacy `anon`/`service_role` wyłączone w panelu; wymuszanie SSL bazy wyłączone (do decyzji).
+- Koszt / ryzyko: konfiguracja Auth produkcji jest poza repo (lista w SECURITY.md; `check:prod-auth` wykrywa tylko część zmian:
+  providery i rejestrację, ale nie hook, `site_url` ani listę przekierowań);
+  ekran zgody pokazuje domenę `supabase.co`; logują się tylko testerzy Google (rekruterzy: decyzja przy D-010);
+  darmowy Supabase usypia projekt po 7 dniach bez ruchu.
+- Skąd pomysł: ustalenia 1, 2 i rozjazd regionu wykrył AI; decyzje 1–5, wariant A, `deny` dla `config push`
+  i `vercel.json` moje.
+- Przegląd (security-reviewer, `276dc08..620dfb9`; decyzje moje):
+  - W1 (sprawdzone: `pnpm exec supabase --debug db reset --remote` omija `deny`): wzorce poleceń nie są granicą.
+    Poświadczenia produkcji nie zostają na maszynie: po wdrożeniu `supabase logout` i `unlink`, logowanie CLI tylko
+    na czas wdrożenia. Hook `PreToolUse` odrzucony (jak w D-016);
+  - W2: `--include-seed*` łapie też `--include-seed=true` (czerwony, potem zielony);
+  - W3: `db query --remote` w `deny` (dowolny SQL jako właściciel); sprawdzenia produkcji uruchamia człowiek
+    (`scripts/prod-db-checks.sql`). Ochrona gałęzi `main` odrzucona przy jednej osobie; push tylko za zgodą (CLAUDE.md);
+  - W4: `@supabase/ssr` przy zapisie nadpisuje `maxAge` na 400 dni i ignoruje `cookieOptions.maxAge` (sprawdzone
+    w `dist/main/cookies.js`; prosta poprawka z przeglądu nie działała, test został czerwony). Limit 14 dni
+    w `setAll` klienta serwerowego i proxy, usunięcie (`maxAge 0`) bez zmian; mutacja proxy wywraca test.
+    Okno przesuwa się przy odświeżeniu tokenu (co najmniej co godzinę aktywności);
+  - W5: `client_id`, SAML, autopotwierdzanie i schemat `private` w `check:prod-auth`. Odłożone: `site_url` przez
+    `state` (wymaga potwierdzenia na GoTrue), hook przez Management API (token osobisty);
+  - W6: tabela w SECURITY.md uzupełniona (klucze legacy, schematy, RLS/Realtime/Storage, manual linking, SSL,
+    Deployment Protection);
+  - D1: SQL testów API na jawny adres lokalnej bazy (`--remote=<url>`, cel „custom Postgres (127.0.0.1:54322)”),
+    `afterAll` kasuje tylko po potwierdzeniu celu; D3: błąd `supabase status` bez stdout (lokalne klucze);
+  - I1 (zmienne `SUPABASE_*` a cel CLI) do zbadania w F3; I2 zrobione (`scripts/prod-db-checks.sql`);
+    I3 (podglądy 500) opisane w README.
+- Ślad: commity `606e2f5`…`bc5cb0c`, `tests/api/`, `scripts/check-prod-auth.ts`, `scripts/prod-db-checks.sql`,
+  `lib/supabase/cookie-options.ts`, `vercel.json`, `.claude/settings.json`.
+
 ### D-028: Hook wymaga adresu potwierdzonego przez Google
 - Data: 2026-12-12 | Faza: 2 | Status: PRZYJĘTA (zamyka D-026 B)
 - Kontekst: D-026 B odłożyło `email_verified`, bo nie było wiadomo, czy pole jest w payloadzie. Próba B z D-027 pokazała:
