@@ -15,10 +15,15 @@ const MESSAGES: Record<string, string> = {
   FG015: "Auto z tej rezerwacji nie jest wydane.",
   FG016: "Anulować można tylko rezerwację przed odebraniem auta.",
   FG017: "Auto jest wyłączone z użytku.",
+  FG018: "Auto ma jeszcze wcześniejszą rezerwację. Odbierzesz je od początku swojej rezerwacji.",
   FG020: "Tego odczytu licznika nie da się zapisać.",
-  FG021: "Stan licznika jest niższy niż ostatnio zapisany dla tego auta. Sprawdź wpis.",
+  FG021:
+    "Stan licznika jest niższy niż ostatnio zapisany dla tego auta. Sprawdź wpis. Jeśli licznik w aucie naprawdę " +
+    "tyle pokazuje, skontaktuj się z administratorem floty: poprzedni odczyt mógł być błędny.",
   FG022: "Przyrost licznika jest nierealny (ponad 1000 km na dobę). Sprawdź wpis.",
   FG023: "Odczyt licznika nie może pochodzić z przyszłości.",
+  FG024: "Zapisanego odczytu licznika nie da się zmienić. Błędny odczyt unieważnia administrator.",
+  FG025: "Stan licznika jest wyższy niż odczyt zapisany później. Skontaktuj się z administratorem floty.",
   "22023": "Sprawdź wpisane wartości.",
   "23505": "Auto nie zostało jeszcze zwrócone po poprzedniej rezerwacji. Skontaktuj się z administratorem floty.",
   "23P01": "Auto jest zajęte w tym czasie.",
