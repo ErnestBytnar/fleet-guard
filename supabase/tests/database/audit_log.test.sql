@@ -1,7 +1,8 @@
 -- Dziennik zmian tylko do dopisywania (wymaganie 7, Z-09, Z-18; D-030).
 -- - wiersze dopisuje wyłącznie trigger; kto (actor_id, actor_role), kiedy, co (tabela, operacja, stara i nowa wartość);
 -- - nikt nie edytuje ani nie usuwa wpisów: role API nie mają uprawnień, a triggery blokują też właściciela bazy;
--- - łańcuch hashy wykrywa podmianę, usunięcie wpisu ze środka i obcięcie końca (właściciel może wyłączyć triggery).
+-- - łańcuch hashy wykrywa podmianę, usunięcie wpisu ze środka i obcięcie końca bez przeliczenia hashy; właściciel,
+--   który przeliczy cały łańcuch i głowę, wymaga kotwicy poza bazą (SECURITY.md, ryzyka szczątkowe).
 --
 -- Uruchamiaj przez `pnpm test:db`.
 begin;

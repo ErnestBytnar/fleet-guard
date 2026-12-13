@@ -26,6 +26,50 @@
 
 ## Wpisy
 
+### D-030: Fundament bezpieczeństwa (F3): role, zaproszenia, dziennik, RLS, CI
+- Data: 2026-12-13 | Faza: 3 | Status: PRZYJĘTA
+- Kontekst: wymagania 2, 7, 8, 10; analiza §5–§6; otwarte sprawy W2, D2, `is_active` i D3 (wariant C) z D-026 oraz I1 z D-029.
+- Decyzje:
+  - 1) job `db` w CI jako pierwszy krok: lokalny Supabase (db, auth, rest, kong), `test:db`, `test:api`, atrapy danych Google;
+  - 2) członkostwo (`profiles.is_active`) i rola powstają raz, w triggerze na `auth.users`, z zaproszenia (pierwszeństwo)
+    albo domeny, i są związane z `user_id`; nic nie czyta uprawnień z bieżącego e-maila (W2). Trigger powtarza warunki
+    hooka, więc konto utworzone z jego pominięciem nie dostaje roli (przegląd W2). Konta sprzed F3: backfill z ważnością
+    zaproszenia w chwili rejestracji;
+  - 3) zaproszenia (D2): zapis przez API tylko `admin_invite` i `admin_revoke_invitation`; jedno otwarte zaproszenie
+    na adres (indeks częściowy); `invited_by` puste tylko przy `bootstrap = true` i roli admin (pierwszy admin, D-029 pkt 8);
+    ważność 1–30 dni; adres z kontem odrzucany; hook odrzuca unieważnione;
+  - 4) domeny zmienia tylko właściciel bazy (odstępstwo od D-026 A, README „Zmiany względem analizy”);
+  - 5) `admin_set_role` i `admin_set_active`: aktywny admin, nie na sobie, zawsze zostaje aktywny admin (blokada wierszy
+    adminów i ponowna kontrola); `has_role` wymaga aktywnego konta;
+  - 6) dziennik: trigger `SECURITY DEFINER`, łańcuch hashy z głową w `private.audit_chain_head` (FOR UPDATE szereguje
+    dopisywanie), blokady UPDATE/DELETE/TRUNCATE także dla właściciela, TRUNCATE tabel audytowanych zablokowany,
+    `verify_audit_chain()` dla admina; audyt obejmuje też profile, domeny, auta, karty i osoby powiązane z alertem;
+  - 7) domyślne uprawnienia Supabase w `public` cofnięte (tabele, sekwencje, funkcje); `service_role` bez zapisu list
+    dostępu, ról, profili i dziennika, bez uprawnień do tabel floty do F6/F7; `authenticated` bez USAGE na `private`
+    (polityki i tak wołają funkcje); meta-testy także dla uprawnień kolumnowych (przegląd D4);
+  - 8) schemat floty z analizy §6 bez `fuel_imports` (F5) i `sync_runs` (F7); progi [Z], wydanie i zwrot w F4 (D-020);
+    pracownik zmienia tylko swoje przyszłe rezerwacje i nie przesuwa ich na okres, który już się zaczął; `period_set_at`
+    (chwila ustawienia okresu) zamiast `created_at` w regułach (przegląd W1, README); bez rezerwacji wyłączonego auta;
+    księgowość tylko czyta (także profile, bez rezerwowania); nikt nie usuwa rezerwacji, aut ani alertów;
+  - 9) I1: w CLI 3.6 żadna z 7 zmiennych (`SUPABASE_DB_URL`, `_POSTGRES_URL`, `_ENV`, `_PROJECT_ID`, `_PROFILE`,
+    `_REMOTE`, `_WORKDIR`) nie zmienia celu poleceń bez flag; `--remote=<url>` wygrywa z `SUPABASE_DB_URL`;
+    `SUPABASE_PROJECT_ID` wskazuje projekt dla gołego `--remote` (łapie go `deny`). `SUPABASE_LINKED` niesprawdzane
+    (ryzyko trafienia w produkcję).
+- Wyniki: `pnpm test:db` 311/311 (6 plików), `pnpm test:api` 25/25, od zera w konfiguracji CI; mutacje (tabela bez RLS,
+  zapis roli, `has_role` bez `is_active`, brak blokady dziennika, rola z e-maila, brak EXCLUDE, `created_at` od klienta,
+  osoba w zajętości, poprawki z przeglądu) wywracają testy. Testy wykryły dwa błędy: CHECK zamknięcia alertu
+  przepuszczający NULL oraz `UPDATE` bez `WHERE` w triggerze audytu (odrzucany przez `safeupdate` w PostgREST).
+- Przegląd (security-reviewer, `7b6ea93..70920b0`; decyzje moje): bez krytycznych. W1 (przesunięcie rezerwacji
+  w przeszłość), W2 (przyjęcie konta bez warunków hooka), D4, D5 (wyłączone auto), D8 (TRUNCATE) poprawione
+  z czerwonymi testami; D1 (właściciel przeliczy łańcuch: kotwica poza bazą z cronem F7), D2 (drugie konto admina przy
+  zasadzie dwóch par oczu), D3 (klucz secret przejmuje konta przez Auth Admin API), D6 (konto bez członkostwa),
+  D7 (opis Z-03) opisane w SECURITY.md. Odnotowane, bez zmian: akcje w CI przypięte tagami, nie SHA.
+- Koszt / ryzyko: jedna migracja na role i dziennik (duża, ale kolejność jest wymuszona); poprawki jako osobne migracje
+  zamiast edycji zacommitowanych; `audit_log` rośnie lokalnie przy każdym `test:api` (wpisów nie da się usunąć).
+- Skąd pomysł: plan F3 i przegląd D-026; projekt szczegółów propozycja AI; odstępstwo 4 i decyzje z przeglądu moje.
+- Ślad: commity `c6d31db`…`9af8085`, `supabase/migrations/20261213*.sql`, `supabase/tests/database/*`,
+  `tests/api/permissions.test.ts`, `.github/workflows/ci.yml`, SECURITY.md, README.
+
 ### D-029: Wdrożenie szkieletu (F2-3): Supabase, Vercel, klient Google prod
 - Data: 2026-12-13 | Faza: 2 | Status: PRZYJĘTA
 - Kontekst: D-006 (szkielet na produkcji), W3 z D-026, I1 i E z D-027, D-022 (Node), D-011 (klucze).
