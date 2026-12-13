@@ -13,11 +13,11 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(79);
+select plan(92);
 
 create function pg_temp.new_user(p_id uuid, p_email text) returns void language sql as $$
-  insert into auth.users (id, email, raw_app_meta_data, aud, role, created_at, updated_at)
-  values (p_id, p_email, '{"provider": "google"}', 'authenticated', 'authenticated', now(), now())
+  insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data, aud, role, created_at, updated_at)
+  values (p_id, p_email, '{"provider": "google"}', '{"email_verified": true}', 'authenticated', 'authenticated', now(), now())
 $$;
 create function pg_temp.as_user(p_id uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'role', 'authenticated')::text, true)
@@ -415,6 +415,97 @@ select is(
    )),
   null, 'tabele floty audytowane'
 );
+
+-- 8. Przegląd F3, W1 (Z-06): przesunięcie rezerwacji w przeszłość. Pracownik nie ustawi okresu zaczynającego się
+--    przed chwilą zmiany, a każda zmiana okresu zapisuje period_set_at (reguły porównują z nim chwilę zdarzenia).
+update public.reservations set created_at = now() - interval '2 days', period_set_at = now() - interval '2 days'
+ where id = 'd0000000-0000-0000-0000-000000000004';
+select is(
+  (select period_set_at from public.reservations where id = 'd0000000-0000-0000-0000-000000000004'),
+  now() - interval '2 days', 'period_set_at bez zmiany okresu zostaje'
+);
+select pg_temp.as_user('e0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select throws_ok(
+  $$ update public.reservations set period = tstzrange(now() - interval '1 day', now() - interval '20 hours', '[)')
+     where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  '42501', null, 'W1: pracownik nie przesuwa swojej rezerwacji w przeszłość'
+);
+select throws_ok(
+  $$ update public.reservations set period = tstzrange(now() - interval '1 minute', now() + interval '4 hours', '[)')
+     where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  '42501', null, 'W1: ani na okres, który już się zaczął'
+);
+select lives_ok(
+  $$ update public.reservations set period = tstzrange(now() + interval '4 days', now() + interval '4 days 2 hours', '[)')
+     where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  'pracownik przesuwa swoją rezerwację na inny przyszły termin'
+);
+select throws_ok(
+  $$ update public.reservations set period_set_at = now() - interval '1 year' where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  '42501', null, 'pracownik nie ustawia period_set_at'
+);
+reset role;
+select results_eq(
+  $$ select period_set_at = now(), created_at = now() - interval '2 days' from public.reservations
+      where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  $$ values (true, true) $$,
+  'W1: zmiana okresu ustawia period_set_at na chwilę zmiany, created_at bez zmian'
+);
+select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select lives_ok(
+  $$ update public.reservations set period = tstzrange('2026-11-04 08:00+01', '2026-11-04 10:00+01', '[)')
+     where id = 'd0000000-0000-0000-0000-000000000004' $$,
+  'admin może przenieść rezerwację w przeszłość (korekta) ...'
+);
+reset role;
+select is(
+  (select period_set_at from public.reservations where id = 'd0000000-0000-0000-0000-000000000004'),
+  now(), '... ale period_set_at pokazuje chwilę korekty'
+);
+select ok(
+  (select period_set_at = created_at from public.reservations where id = 'd0000000-0000-0000-0000-000000000001'),
+  'nowa rezerwacja: period_set_at = created_at'
+);
+
+-- 9. Przegląd F3, D5: rezerwacja wyłączonego auta odrzucona (zajętość go nie pokazuje).
+update public.vehicles set is_active = false where plate = 'RZ 2000B';
+select pg_temp.as_user('e0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select throws_ok(
+  $$ insert into public.reservations (vehicle_id, user_id, period, purpose)
+     values ((select id from public.vehicles where plate = 'RZ 2000B'), 'e0000000-0000-0000-0000-000000000001',
+             tstzrange(now() + interval '40 days', now() + interval '41 days', '[)'), 'Wyłączone auto') $$,
+  '42501', null, 'D5: pracownik nie rezerwuje wyłączonego auta'
+);
+reset role;
+select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select throws_ok(
+  $$ insert into public.reservations (vehicle_id, user_id, period, purpose)
+     values ((select id from public.vehicles where plate = 'RZ 2000B'), 'e0000000-0000-0000-0000-000000000001',
+             tstzrange(now() + interval '40 days', now() + interval '41 days', '[)'), 'Wyłączone auto') $$,
+  '42501', null, 'D5: admin też nie rezerwuje wyłączonego auta'
+);
+reset role;
+
+-- 10. Przegląd F3, D8: TRUNCATE tabel audytowanych omija triggery wierszowe, więc jest blokowany (także właściciel).
+select is(
+  (select array_agg(t order by t) from unnest(array[
+     'allowed_domains', 'invitations', 'profiles', 'user_roles',
+     'reservations', 'vehicle_usages', 'odometer_readings', 'alerts', 'alert_people', 'vehicles', 'fuel_cards'
+   ]) as t
+   where not exists (
+     select 1 from pg_trigger tg join pg_proc p on p.oid = tg.tgfoid
+     where tg.tgrelid = ('public.' || t)::regclass and p.proname = 'audit_reject_change'
+       and (tg.tgtype & 32) <> 0 and not tg.tgisinternal
+   )),
+  null, 'D8: każda tabela audytowana ma blokadę TRUNCATE'
+);
+set local role postgres;
+select throws_ok($$ truncate public.alert_people $$, '42501', null, 'D8: właściciel nie czyści tabeli audytowanej TRUNCATE-em');
+reset role;
 
 select * from finish();
 rollback;

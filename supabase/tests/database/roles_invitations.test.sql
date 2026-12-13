@@ -11,13 +11,16 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(78);
 
-create function pg_temp.new_user(p_id uuid, p_email text, p_name text default null) returns void
+-- Konto jak z Supabase Auth: domyślnie Google z adresem potwierdzonym przez Google (payload z D-027).
+create function pg_temp.new_user(p_id uuid, p_email text, p_name text default null,
+                                 p_provider text default 'google', p_verified jsonb default 'true') returns void
 language sql as $$
   insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data, aud, role, created_at, updated_at)
-  values (p_id, p_email, jsonb_build_object('full_name', p_name), '{"provider": "google"}', 'authenticated',
-          'authenticated', now(), now())
+  values (p_id, p_email,
+          jsonb_strip_nulls(jsonb_build_object('full_name', p_name, 'email_verified', p_verified)),
+          jsonb_build_object('provider', p_provider), 'authenticated', 'authenticated', now(), now())
 $$;
 
 -- Ustawia tożsamość jak PostgREST; rolę przełączamy osobno (`set local role authenticated`).
@@ -371,6 +374,32 @@ select ok(
 update auth.users set email = 'jan@obca-domena.pl' where id = 'e0000000-0000-0000-0000-000000000001';
 select pg_temp.as_user('e0000000-0000-0000-0000-000000000001');
 select ok(private.is_active_member(), 'W2: członkostwo związane z user_id, nie z bieżącą domeną adresu');
+
+-- 9. Przegląd F3, W2: przyjęcie konta powtarza warunki hooka. Konto utworzone z pominięciem hooka (hook wyłączony
+--    w panelu, Auth Admin API z kluczem secret) nie dostaje członkostwa ani roli i nie zużywa zaproszenia.
+insert into public.invitations (email, role, invited_by, expires_at) values
+  ('niepotwierdzony@gmail.com', 'admin', 'a0000000-0000-0000-0000-000000000001', now() + interval '1 day'),
+  ('bez-pola@gmail.com',        'admin', 'a0000000-0000-0000-0000-000000000001', now() + interval '1 day'),
+  ('haslo@gmail.com',           'admin', 'a0000000-0000-0000-0000-000000000001', now() + interval '1 day'),
+  ('github@gmail.com',          'admin', 'a0000000-0000-0000-0000-000000000001', now() + interval '1 day');
+update private.auth_settings set allow_email_signup = false;
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000011', 'niepotwierdzony@gmail.com', null, 'google', 'false');
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000012', 'bez-pola@gmail.com', null, 'google', null);
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000013', 'haslo@gmail.com', null, 'email', null);
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000014', 'github@gmail.com', null, 'github', 'true');
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000015', 'ktos@firma.pl', null, 'google', 'false');
+select is(
+  (select count(*) from public.profiles where id::text like 'f0000000-0000-0000-0000-0000000000%'),
+  0::bigint, 'W2: konta, które hook by odrzucił (niepotwierdzony adres, brak pola, e-mail bez flagi, inny provider), bez profilu'
+);
+select is(
+  (select count(*) from public.invitations
+    where email in ('niepotwierdzony@gmail.com', 'bez-pola@gmail.com', 'haslo@gmail.com', 'github@gmail.com') and used_at is not null),
+  0::bigint, 'W2: zaproszenia admina nie zostały zużyte'
+);
+update private.auth_settings set allow_email_signup = true;
+select pg_temp.new_user('f0000000-0000-0000-0000-000000000016', 'haslo2@firma.pl', null, 'email', null);
+select is(pg_temp.role_of('f0000000-0000-0000-0000-000000000016'), 'employee', 'e-mail przy włączonej fladze (lokalne testy API): rola employee');
 
 select * from finish();
 rollback;

@@ -11,8 +11,8 @@ create extension if not exists pgtap with schema extensions;
 select plan(33);
 
 create function pg_temp.new_user(p_id uuid, p_email text) returns void language sql as $$
-  insert into auth.users (id, email, raw_app_meta_data, aud, role, created_at, updated_at)
-  values (p_id, p_email, '{"provider": "google"}', 'authenticated', 'authenticated', now(), now())
+  insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data, aud, role, created_at, updated_at)
+  values (p_id, p_email, '{"provider": "google"}', '{"email_verified": true}', 'authenticated', 'authenticated', now(), now())
 $$;
 create function pg_temp.as_user(p_id uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'role', 'authenticated')::text, true)

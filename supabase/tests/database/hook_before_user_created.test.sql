@@ -14,7 +14,8 @@ create extension if not exists pgtap with schema extensions;
 insert into public.allowed_domains (domain) values ('firma.pl'), ('kancelaria.pl');
 
 -- Zapraszający: od F3 zaproszenie wymaga invited_by (D2). Konto z dozwolonej domeny dostaje profil przy utworzeniu.
-insert into auth.users (id, email) values ('a0000000-0000-0000-0000-0000000000f1', 'zapraszajacy@firma.pl');
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+  values ('a0000000-0000-0000-0000-0000000000f1', 'zapraszajacy@firma.pl', '{"provider": "google"}', '{"email_verified": true}');
 
 insert into public.invitations (email, role, invited_by, created_at, expires_at, used_at) values
   ('gosc@gmail.com',      'employee',   'a0000000-0000-0000-0000-0000000000f1', now() - interval '1 day',  now() + interval '7 days',   null),

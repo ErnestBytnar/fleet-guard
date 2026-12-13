@@ -281,6 +281,27 @@ describe("rezerwacje przez API", () => {
     expect(backdated.error?.code).toBe("42501");
   });
 
+  it("pracownik nie przesuwa swojej przyszłej rezerwacji w przeszłość (przegląd F3, W1, Z-06)", async () => {
+    const day = 86_400_000;
+    const created = await jan.client
+      .from("reservations")
+      .insert({
+        vehicle_id: ids.vehicle, user_id: jan.id, purpose: "Przyszła",
+        period: `[${new Date(Date.now() + 40 * day).toISOString()},${new Date(Date.now() + 40 * day + 3_600_000).toISOString()})`,
+      })
+      .select("id")
+      .single();
+    expect(created.error).toBeNull();
+
+    const moved = await jan.client
+      .from("reservations")
+      .update({ period: `[${new Date(Date.now() - 2 * day).toISOString()},${new Date(Date.now() - 2 * day + 3_600_000).toISOString()})` })
+      .eq("id", created.data!.id);
+    expect(moved.error?.code).toBe("42501");
+    const forged = await jan.client.from("reservations").update({ period_set_at: "2026-01-01T00:00:00Z" }).eq("id", created.data!.id);
+    expect(forged.error?.code).toBe("42501");
+  });
+
   it("alert: admin powiązany z alertem nie zamyka go, inny admin tak (Z-07)", async () => {
     // jan jest powiązany z alertem; nadajemy mu rolę admin na czas testu.
     expect((await admin.client.rpc("admin_set_role", { p_user_id: jan.id, p_role: "admin" })).error).toBeNull();

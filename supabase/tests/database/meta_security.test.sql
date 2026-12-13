@@ -76,8 +76,10 @@ select is(
 select is(
   (select array_agg(schema || '.' || relname order by 1) from app_relations
     where relkind <> 'S'
-      and has_table_privilege('anon', oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
-  null, 'anon nie ma uprawnień do żadnej tabeli ani widoku'
+      and (has_table_privilege('anon', oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+           -- uprawnienia do pojedynczych kolumn has_table_privilege pomija (przegląd F3, D4)
+           or has_any_column_privilege('anon', oid, 'SELECT, INSERT, UPDATE, REFERENCES'))),
+  null, 'anon nie ma uprawnień do żadnej tabeli, widoku ani kolumny'
 );
 select is(
   (select array_agg(schema || '.' || relname order by 1) from app_relations
@@ -88,8 +90,9 @@ select is(
 select is(
   (select array_agg(schema || '.' || relname order by 1) from app_relations
     where relkind <> 'S'
-      and has_table_privilege('public', oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
-  null, 'PUBLIC nie ma uprawnień do żadnej tabeli ani widoku'
+      and (has_table_privilege('public', oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+           or has_any_column_privilege('public', oid, 'SELECT, INSERT, UPDATE, REFERENCES'))),
+  null, 'PUBLIC nie ma uprawnień do żadnej tabeli, widoku ani kolumny'
 );
 
 -- 3. Widoki.
