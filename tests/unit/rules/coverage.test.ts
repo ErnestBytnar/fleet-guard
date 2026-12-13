@@ -120,4 +120,28 @@ describe("pokrycie a rzeczywisty przedział użycia (I3)", () => {
     const late = { ...base, periodSetAt: at("2026-11-02", "13:45") };
     expect(r02(input([late], [usage(at("2026-11-02", "14:00"))], "13:30"))).toHaveLength(1);
   });
+
+  // Przegląd F5–F6, W-1: przedział użycia pokrywa zdarzenia najwyżej do początku następnej rezerwacji auta, inaczej
+  // auto niezwrócone w systemie „przykrywa” wszystko do zwrotu.
+  const next = res(2, "2026-11-02", "16:00", "18:00", { status: "booked" });
+  it("auto niezwrócone: tankowanie po początku następnej rezerwacji (i poza jej okresem) nie jest pokryte (R-02)", () => {
+    expect(r02(input([{ ...base, status: "in_use" }, next], [usage(null)], "19:00"))).toHaveLength(1);
+  });
+  it("auto niezwrócone: przed początkiem następnej rezerwacji nadal pokryte", () => {
+    expect(r02(input([{ ...base, status: "in_use" }, next], [usage(null)], "15:00"))).toEqual([]);
+  });
+  it("spóźniony zwrot po początku następnej rezerwacji: pokrycie przedziałem użycia kończy się na jej początku", () => {
+    const early = res(3, "2026-11-02", "13:00", "13:15", { status: "cancelled" });
+    const nextAt13 = res(4, "2026-11-02", "13:00", "13:15", { status: "booked" });
+    const returnedLate = usage(at("2026-11-02", "16:00"));
+    expect(r02(input([base, early], [returnedLate], "14:00"))).toEqual([]); // anulowana nie ogranicza
+    expect(r02(input([base, nextAt13], [returnedLate], "14:00"))).toHaveLength(1);
+  });
+  it("okres następnej rezerwacji nie pokrywa zdarzeń, gdy auto jest jeszcze wydane w poprzedniej (FG014)", () => {
+    const nextAt13 = res(4, "2026-11-02", "13:00", "15:00", { status: "booked" });
+    const returnedLate = usage(at("2026-11-02", "14:00"));
+    expect(r02(input([base, nextAt13], [returnedLate], "13:30"))).toHaveLength(1); // auto u Jana: ani Jan, ani Ewa
+    expect(r02(input([base, nextAt13], [returnedLate], "14:20"))).toEqual([]); // po zwrocie: okres Ewy
+    expect(r02(input([base, nextAt13], [returnedLate], "12:40"))).toEqual([]); // przed 13:00: przedział użycia Jana
+  });
 });
