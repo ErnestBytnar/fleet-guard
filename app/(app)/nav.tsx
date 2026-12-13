@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarIcon, ListIcon, PlusIcon } from "@/components/ui/icons";
+import { AlertIcon, CalendarIcon, ListIcon, PlusIcon, ReportIcon } from "@/components/ui/icons";
 
-export type NavItem = { href: "/rezerwuj" | "/moje" | "/zajetosc"; label: string };
+export type NavItem = { href: "/rezerwuj" | "/moje" | "/zajetosc" | "/alerty" | "/raporty"; label: string };
 
-const ICONS = { "/rezerwuj": PlusIcon, "/moje": ListIcon, "/zajetosc": CalendarIcon } as const;
+const ICONS = { "/rezerwuj": PlusIcon, "/moje": ListIcon, "/zajetosc": CalendarIcon, "/alerty": AlertIcon, "/raporty": ReportIcon } as const;
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// Telefon: pasek u dołu, w zasięgu kciuka. Ukryty, gdy jest tylko jedna pozycja (księgowość).
+// Telefon: pasek u dołu, w zasięgu kciuka (najwyżej 5 pozycji). Ukryty, gdy jest tylko jedna.
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   if (items.length < 2) return null;

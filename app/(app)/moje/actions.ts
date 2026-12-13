@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { dbErrorMessage } from "@/lib/reservations/errors";
 import { OdometerInput } from "@/lib/reservations/input";
+import { runRules } from "@/lib/rules/engine";
 import { createClient } from "@/lib/supabase/server";
 
 export type ActionState = { error: string } | null;
@@ -45,6 +47,9 @@ async function odometerAction(fn: "check_out" | "check_in", formData: FormData):
     console.warn(`reservations: ${fn} failed`, { code: error.code });
     return { error: dbErrorMessage(error.code) };
   }
+  // Po zwrocie: reguły na nowych odczytach (np. luka licznika, R-04) po wysłaniu odpowiedzi, żeby nie wydłużać
+  // ścieżki pracownika. Wynik (także brak klucza) nie dotyczy pracownika; alerty widzi admin.
+  if (fn === "check_in") after(() => runRules().then(() => undefined));
   done(checked.id, fn === "check_out" ? "wydano" : "zwrocono");
 }
 

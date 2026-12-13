@@ -2,23 +2,31 @@ import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 import { LogoutIcon } from "@/components/ui/icons";
 import { buttonClass } from "@/components/ui/styles";
-import { canDrive, getViewer, ROLE_LABELS } from "@/lib/auth/viewer";
+import { getViewer, ROLE_LABELS, type Role } from "@/lib/auth/viewer";
 import { BottomNav, TopNav, type NavItem } from "./nav";
 
 // Układ zalogowanej części. Kontrola sesji tutaj to tylko wygoda: każda strona i Server Action sprawdza ją sama,
-// a o danych decyduje RLS. Pracownik i admin widzą rezerwacje; księgowość tylko zajętość (bez przycisków zapisu).
+// a o danych decyduje RLS. Pracownik: rezerwacje i zajętość. Admin: to samo oraz alerty i raporty (z importem).
+// Księgowość: alerty (bez zamykania), raporty z eksportem i zajętość, bez przycisków zapisu.
+function navItems(role: Role | null): NavItem[] {
+  const drive: NavItem[] = [
+    { href: "/rezerwuj", label: "Rezerwuj" },
+    { href: "/moje", label: "Moje" },
+    { href: "/zajetosc", label: "Zajętość" },
+  ];
+  const review: NavItem[] = [
+    { href: "/alerty", label: "Alerty" },
+    { href: "/raporty", label: "Raporty" },
+  ];
+  if (role === "admin") return [...drive, ...review];
+  if (role === "employee") return drive;
+  if (role === "accounting") return [...review, { href: "/zajetosc", label: "Zajętość" }];
+  return [];
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
-
-  const items: NavItem[] = canDrive(viewer.role)
-    ? [
-        { href: "/rezerwuj", label: "Rezerwuj" },
-        { href: "/moje", label: "Moje" },
-        { href: "/zajetosc", label: "Zajętość" },
-      ]
-    : viewer.role === "accounting"
-      ? [{ href: "/zajetosc", label: "Zajętość" }]
-      : [];
+  const items = navItems(viewer.role);
 
   const who = viewer.name ?? viewer.email;
 

@@ -1,0 +1,45 @@
+"use client";
+
+import { useActionState } from "react";
+import { Notice } from "@/components/ui/notice";
+import { inputClass } from "@/components/ui/styles";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { closeAlert, runRulesNow } from "./actions";
+
+export function RunRulesForm() {
+  const [state, formAction] = useActionState(runRulesNow, null);
+  return (
+    <form action={formAction} className="flex flex-col gap-2 sm:w-56">
+      <SubmitButton variant="secondary" size="md" pendingLabel="Sprawdzanie…">
+        Uruchom reguły
+      </SubmitButton>
+      {state?.error && <Notice tone="error" title={state.error} />}
+    </form>
+  );
+}
+
+export function CloseAlertForm({ alertId }: { alertId: string }) {
+  const [state, formAction] = useActionState(closeAlert, null);
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <input type="hidden" name="alertId" value={alertId} />
+      <label className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">Komentarz do zamknięcia</span>
+        <textarea
+          name="comment"
+          required
+          minLength={10}
+          maxLength={2000}
+          rows={4}
+          placeholder="Co sprawdzono i z jakim wynikiem, np. „Rozmowa z kierowcą 15.11: tankowanie kanistra do agregatu, faktura nr …”."
+          className={`${inputClass} min-h-28 py-3 text-sm`}
+        />
+        <span className="text-xs text-muted">Od 10 do 2000 znaków. Komentarz i autor trafiają do dziennika zmian.</span>
+      </label>
+      {state?.error && <Notice tone="error" title={state.error} />}
+      <SubmitButton size="md" pendingLabel="Zamykanie…">
+        Zamknij alert
+      </SubmitButton>
+    </form>
+  );
+}
