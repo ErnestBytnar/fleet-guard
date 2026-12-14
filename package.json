@@ -19,7 +19,8 @@
     "test:api": "vitest run --config vitest.api.config.ts",
     "test:golden": "vitest run --config vitest.golden.config.ts",
     "test:e2e": "node scripts/e2e.mjs",
-    "check:prod-auth": "node scripts/check-prod-auth.ts"
+    "check:prod-auth": "node scripts/check-prod-auth.ts",
+    "analysis:pdf": "pandoc docs/analiza.md -o docs/analiza.pdf --pdf-engine=xelatex -V papersize=a4 -V fontsize=11pt -V geometry:margin=1.8cm -V mainfont=\"TeX Gyre Termes\" -V mathfont=\"TeX Gyre Termes Math\" -V colorlinks=true"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
