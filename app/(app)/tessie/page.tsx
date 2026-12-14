@@ -86,8 +86,8 @@ export default async function TessiePage({ searchParams }: { searchParams: Promi
 
       {runs.length === 0 ? (
         <EmptyState icon={<RefreshIcon className="size-6" />} title="Jeszcze nie było synchronizacji.">
-          Pierwsza uruchomi się w nocy albo po „Synchronizuj teraz”. Tu pojawi się historia: nowe przejazdy, ładowania
-          i&nbsp;stan licznika.
+          Po pierwszej synchronizacji (automatycznej albo „Synchronizuj teraz”) pojawi się tu historia: nowe przejazdy,
+          ładowania i&nbsp;stan licznika.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Historia synchronizacji">
