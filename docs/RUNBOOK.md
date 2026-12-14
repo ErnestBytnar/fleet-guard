@@ -90,6 +90,17 @@ działa na nowej bazie.
      `vehicle_state.odometer` z `/state` (panel Tessie) z licznikiem na ekranie auta; po synchronizacji licznik
      w historii ma się zgadzać z autem. Zła jednostka: unieważnij odczyt `tesla_api` (admin) i popraw zmienną.
 
+## Wdrożenie F8 (ekran użytkowników, strona 404, dokumentacja)
+
+Bez migracji: ekran `/uzytkownicy` woła funkcje bazy z F3 (`admin_invite`, `admin_revoke_invitation`,
+`admin_set_role`, `admin_set_active`), które produkcja już ma.
+
+1. Lokalnie zielono (krok 1 na górze), `git push` na `main`.
+2. Sprawdzenie: admin → Alerty → „Użytkownicy i zaproszenia”; lista kont, ważne zaproszenia, domeny.
+3. **Konta rekruterów:** dla każdego adresu zaproszenie z rolą (Administrator / Pracownik) na tym ekranie i dopisanie
+   adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen → Test users).
+   Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
+
 ## Cofnięcie
 
 - **Aplikacja:** Vercel, Deployments, poprzedni deployment, „Promote to Production” (rollback). Działa od razu,
