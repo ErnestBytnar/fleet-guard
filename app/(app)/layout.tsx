@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 import { LogoutIcon } from "@/components/ui/icons";
+import { initials } from "@/components/ui/initials";
 import { buttonClass } from "@/components/ui/styles";
 import { getViewer, ROLE_LABELS, type Role } from "@/lib/auth/viewer";
 import { BottomNav, SectionLabel, TopNav, type NavItem } from "./nav";
@@ -22,13 +23,6 @@ function navItems(role: Role | null): NavItem[] {
   if (role === "employee") return drive;
   if (role === "accounting") return [...review, { href: "/zajetosc", label: "Zajętość" }];
   return [];
-}
-
-// Inicjały do awatara: z imienia i nazwiska, a bez nich z adresu e-mail.
-function initials(name: string | null, email: string): string {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 0 ? words.slice(0, 2).map((w) => w[0]) : [email[0] ?? "?"];
-  return letters.join("").toUpperCase();
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {

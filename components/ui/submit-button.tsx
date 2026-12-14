@@ -13,7 +13,7 @@ export function SubmitButton({
 }: {
   children: React.ReactNode;
   pendingLabel: string;
-  variant?: "primary" | "secondary" | "danger" | "inverse";
+  variant?: "primary" | "secondary" | "danger" | "quietDanger" | "inverse";
   size?: "md" | "lg";
   disabled?: boolean;
 }) {

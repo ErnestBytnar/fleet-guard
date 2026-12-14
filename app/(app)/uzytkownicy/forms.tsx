@@ -87,10 +87,10 @@ export function RoleForm({ id, role }: { id: string; role: Role | null }) {
 export function ActiveForm({ id, active }: { id: string; active: boolean }) {
   const [state, formAction] = useActionState(setActive, null);
   return (
-    <form action={formAction} className="flex flex-col gap-2">
+    <form action={formAction} className="flex shrink-0 flex-col items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="active" value={active ? "false" : "true"} />
-      <SubmitButton variant="secondary" size="md" pendingLabel="Zapis…">
+      <SubmitButton variant={active ? "quietDanger" : "secondary"} size="md" pendingLabel="Zapis…">
         {active ? "Wyłącz konto" : "Włącz konto"}
       </SubmitButton>
       {state?.error && <Notice tone="error" title={state.error} />}

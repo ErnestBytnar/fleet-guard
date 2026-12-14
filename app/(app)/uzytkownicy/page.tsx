@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+import { initials } from "@/components/ui/initials";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { bootstrapAccountIds, listAllowedDomains, listInvitations, listMembers, type InvitationState } from "@/lib/admin/users";
@@ -33,6 +34,19 @@ const STATE_LABELS: Record<InvitationState, [string, Tone]> = {
 // Dostęp do aplikacji (D-010): domena firmowa (lista tylko do odczytu, zmienia ją właściciel bazy, D-030) albo
 // zaproszenie z rolą nadawaną przy pierwszym logowaniu. Tu admin zaprasza (np. konta rekruterów), unieważnia
 // zaproszenia, zmienia role i wyłącza konta. Tylko admin; uprawnienia sprawdzają funkcje bazy.
+// Adres e-mail łamany przed „@”, gdy się nie mieści (zamiast cięcia w środku nazwy); <wbr> nie zmienia tekstu.
+function Email({ value }: { value: string }) {
+  const at = value.indexOf("@");
+  if (at <= 0) return <>{value}</>;
+  return (
+    <>
+      {value.slice(0, at)}
+      <wbr />
+      {value.slice(at)}
+    </>
+  );
+}
+
 export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await getViewer();
   if (viewer.role !== "admin") redirect("/");
@@ -110,25 +124,36 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             const owner = bootstrap.has(m.id);
             return (
               <li key={m.id} className={`${cardClass} flex flex-col gap-3 p-4`}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{m.name ?? m.email}</p>
-                    {m.name && <p className="truncate text-sm text-muted">{m.email}</p>}
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`grid size-10 shrink-0 place-items-center rounded-full border text-sm font-semibold ${
+                      m.active ? "border-line-strong bg-raised text-muted" : "border-danger/30 bg-danger-soft text-danger"
+                    }`}
+                    aria-hidden
+                  >
+                    {initials(m.name, m.email)}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="min-w-0 leading-snug">
+                      <p className={`font-medium ${m.name ? "truncate" : "break-words"}`}>{m.name ?? <Email value={m.email} />}</p>
+                      {m.name && (
+                        <p className="text-sm break-words text-muted">
+                          <Email value={m.email} />
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 empty:hidden">
+                      {/* Rolę osoby z formularzem pokazuje pole wyboru niżej; znacznik tylko przy koncie bez formularza. */}
+                      {m.role && (self || owner) && <Badge tone={m.role === "admin" ? "accent" : "muted"}>{ROLE_LABELS[m.role]}</Badge>}
+                      {!m.active && <Badge tone="danger">Wyłączone</Badge>}
+                      {owner && <Badge tone="muted">Konto startowe</Badge>}
+                      {self && <Badge tone="ok">Ty</Badge>}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {m.role && <Badge tone={m.role === "admin" ? "accent" : "muted"}>{ROLE_LABELS[m.role]}</Badge>}
-                    {!m.active && <Badge tone="danger">Wyłączone</Badge>}
-                    {owner && <Badge tone="muted">Konto startowe</Badge>}
-                    {self && <Badge tone="ok">Ty</Badge>}
-                  </div>
+                  {!self && !owner && <ActiveForm id={m.id} active={m.active} />}
                 </div>
                 {owner && !self && <p className="text-xs text-muted">Konto właściciela floty: rolę i stan zmienia tylko właściciel bazy.</p>}
-                {!self && !owner && (
-                  <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
-                    <RoleForm id={m.id} role={m.role} />
-                    <ActiveForm id={m.id} active={m.active} />
-                  </div>
-                )}
+                {!self && !owner && <RoleForm id={m.id} role={m.role} />}
               </li>
             );
           })}
