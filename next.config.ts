@@ -1,11 +1,25 @@
 import type { NextConfig } from "next";
 
+// Nagłówki bezpieczeństwa (Z-16, przegląd F8, ustalenie 4, D-036). CSP bez script-src (bez nonce, bez zmian
+// w renderowaniu): zakaz osadzania w ramce (clickjacking), base-uri i object-src. Bez form-action: logowanie bez JS
+// to POST zakończony przekierowaniem do Supabase i Google, a Chrome stosuje form-action także do przekierowań.
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     // Import CSV (F5): plik do 1 MB w formularzu Server Action; domyślny limit 1 MB obejmuje też narzut
     // multipart. Właściwy limit pliku sprawdza akcja i parser (lib/csv/parse-fuel.ts).
     serverActions: { bodySizeLimit: "2mb" },
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
 };
 

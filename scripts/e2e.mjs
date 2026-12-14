@@ -422,6 +422,13 @@ try {
   // 11. Bez logowania
   const anon = await fetch(`${APP}/rezerwuj`, { redirect: "manual" });
   check(anon.status === 307 && anon.headers.get("location")?.includes("/login"), "bez sesji: przekierowanie do logowania");
+  // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
+  const loginPage = await fetch(`${APP}/login`);
+  check(
+    loginPage.headers.get("x-frame-options") === "DENY" && (loginPage.headers.get("content-security-policy") ?? "").includes("frame-ancestors 'none'") &&
+      loginPage.headers.get("x-content-type-options") === "nosniff",
+    "nagłówki: X-Frame-Options DENY, CSP frame-ancestors 'none', nosniff",
+  );
 } finally {
   cleanup();
 }
