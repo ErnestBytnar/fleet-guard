@@ -54,6 +54,9 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             <Link href="/tessie" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
               Tesla: synchronizacja z Tessie
             </Link>
+            <Link href="/uzytkownicy" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+              Użytkownicy i zaproszenia
+            </Link>
           </div>
         )}
       </div>

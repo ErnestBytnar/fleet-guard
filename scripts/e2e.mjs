@@ -137,6 +137,7 @@ function cleanup() {
          and created_at in (select run_at from public.sync_runs where triggered_by in ${users})`);
   sql(`delete from public.sync_runs where triggered_by in ${users}`);
   sql(`delete from public.reservations where user_id in ${users}`);
+  sql(`delete from public.invitations where email like '%@demo-%.test' or invited_by in ${users} or revoked_by in ${users}`);
   sql(`delete from auth.users where email like '%@demo-%.test'`);
   sql(`delete from public.allowed_domains where domain like 'demo-%.test'`);
 }
@@ -362,6 +363,40 @@ try {
   }
   const mockNoAuth = await fetch(`${APP}/api/mock/tessie/5YJ3E7EA1PF000777/drives`);
   check(mockNoAuth.status === 401, `atrapa Tessie: bez nagłówka Bearer 401 (${mockNoAuth.status})`);
+
+  // 13d. Użytkownicy i zaproszenia (F8): zaproszenie z rolą (np. konto rekrutera), duplikat odrzucony, unieważnienie,
+  // zmiana roli i wyłączenie konta innej osoby. Przyjęcie zaproszenia przy logowaniu sprawdza pgTAP (hook).
+  const us = await get(admin, "/uzytkownicy");
+  const ust = text(us.html);
+  check(us.status === 200 && ust.includes("Zaproś osobę") && ust.includes(domain), "admin: ekran użytkowników z domeną", us);
+  const invitee = `rekruter-${run}@demo-inv-${run}.test`;
+  const inv = await submit(admin, "/uzytkownicy", us.html, "Zaproś", { email: ` ${invitee.toUpperCase()} `, role: "accounting", days: "14" });
+  check(inv.status === 303 && inv.location?.endsWith("/uzytkownicy?zaproszono=1"), "zaproszenie z rolą zapisane", inv);
+  const invRow = sql(`select id, role, invited_by, (expires_at - created_at) > interval '13 days' as long from public.invitations where email = '${invitee}'`)[0];
+  check(invRow?.role === "accounting" && invRow.invited_by === admin.id && invRow.long, "zaproszenie: adres znormalizowany, rola, autor, ważność 14 dni");
+  const dup = await submit(admin, "/uzytkownicy", us.html, "Zaproś", { email: invitee, role: "admin", days: "7" });
+  check(dup.status === 200 && text(dup.html).includes("ważne zaproszenie"), "drugie zaproszenie na ten sam adres odrzucone", dup);
+  const badMail = await submit(admin, "/uzytkownicy", us.html, "Zaproś", { email: "nie-adres", role: "employee", days: "7" });
+  check(badMail.status === 200 && text(badMail.html).includes("Nieprawidłowy adres"), "zaproszenie: zły adres odrzucony", badMail);
+  const us2 = await get(admin, "/uzytkownicy");
+  check(text(us2.html).includes(invitee), "zaproszenie na liście ważnych");
+  const rev = await submit(admin, "/uzytkownicy", us2.html, `value="${invRow?.id}"`, {});
+  check(rev.status === 303 && sql(`select revoked_by from public.invitations where id = '${invRow?.id}'`)[0]?.revoked_by === admin.id, "zaproszenie unieważnione przez admina", rev);
+  const piotr = await login(`piotr@${domain}`);
+  const us3 = await get(admin, "/uzytkownicy");
+  const roleForm = [...us3.html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(`value="${piotr.id}"`) && f.includes("Zmień rolę"));
+  check(Boolean(roleForm), "konto innej osoby z formularzem roli");
+  const setAcc = await submit(admin, "/uzytkownicy", roleForm ?? "", "Zmień rolę", { role: "accounting" });
+  check(setAcc.status === 303 && sql(`select role from public.user_roles where user_id = '${piotr.id}'`)[0]?.role === "accounting", "rola zmieniona na księgowość", setAcc);
+  check((await get(piotr, "/alerty")).status === 200, "nowa rola działa od razu (piotr widzi alerty)");
+  const us4 = await get(admin, "/uzytkownicy");
+  const offForm = [...us4.html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(`value="${piotr.id}"`) && f.includes("Wyłącz konto"));
+  const off = await submit(admin, "/uzytkownicy", offForm ?? "", "Wyłącz konto", {});
+  check(off.status === 303 && sql(`select is_active from public.profiles where id = '${piotr.id}'`)[0]?.is_active === false, "konto wyłączone", off);
+  check(text((await get(piotr, "/zajetosc")).html).includes("Brak dostępu"), "wyłączone konto: brak dostępu mimo ważnej sesji");
+  const selfForms = [...us4.html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]).filter((f) => f.includes(`value="${admin.id}"`));
+  check(selfForms.length === 0, "własne konto bez formularzy roli i wyłączenia");
+  check((await get(jan, "/uzytkownicy")).status === 307 && (await get(acc, "/uzytkownicy")).status === 307, "pracownik i księgowość: /uzytkownicy przekierowuje");
 
   // 14. Księgowość: alerty bez zamykania, raporty i eksport odporny na formuły
   const accA = await get(acc, `/alerty/${alertId}`);

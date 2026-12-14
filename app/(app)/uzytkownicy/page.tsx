@@ -1,0 +1,178 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { ChevronLeftIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
+import { cardClass } from "@/components/ui/styles";
+import { listAllowedDomains, listInvitations, listMembers, type InvitationState } from "@/lib/admin/users";
+import { ROLE_LABELS, getViewer } from "@/lib/auth/viewer";
+import type { Tone } from "@/lib/reservations/status";
+import { createClient } from "@/lib/supabase/server";
+import { formatDateTime } from "@/lib/time";
+import { ActiveForm, InviteForm, RevokeInvitationForm, RoleForm } from "./forms";
+
+export const metadata: Metadata = { title: "Użytkownicy · Fleet Guard" };
+
+const Query = z.object({
+  zaproszono: z.literal("1").optional().catch(undefined),
+  uniewazniono: z.literal("1").optional().catch(undefined),
+  rola: z.literal("1").optional().catch(undefined),
+  wlaczono: z.literal("1").optional().catch(undefined),
+  wylaczono: z.literal("1").optional().catch(undefined),
+});
+
+const STATE_LABELS: Record<InvitationState, [string, Tone]> = {
+  open: ["Ważne", "accent"],
+  expired: ["Wygasłe", "muted"],
+  used: ["Wykorzystane", "ok"],
+  revoked: ["Unieważnione", "muted"],
+};
+
+// Dostęp do aplikacji (D-010): domena firmowa (lista tylko do odczytu, zmienia ją właściciel bazy, D-030) albo
+// zaproszenie z rolą nadawaną przy pierwszym logowaniu. Tu admin zaprasza (np. konta rekruterów), unieważnia
+// zaproszenia, zmienia role i wyłącza konta. Tylko admin; uprawnienia sprawdzają funkcje bazy.
+export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const viewer = await getViewer();
+  if (viewer.role !== "admin") redirect("/");
+  const query = Query.parse(await searchParams);
+  const supabase = await createClient();
+  const now = new Date();
+  const [members, invitations, domains] = await Promise.all([listMembers(supabase), listInvitations(supabase, now), listAllowedDomains(supabase)]);
+  const open = invitations.filter((i) => i.state === "open");
+  const history = invitations.filter((i) => i.state !== "open");
+
+  const success = query.zaproszono
+    ? "Zaproszenie zapisane. Osoba loguje się przez Google tym adresem i dostaje rolę."
+    : query.uniewazniono
+      ? "Zaproszenie unieważnione."
+      : query.rola
+        ? "Rola zmieniona."
+        : query.wylaczono
+          ? "Konto wyłączone: dostęp znika od razu, także przy ważnej sesji."
+          : query.wlaczono
+            ? "Konto włączone."
+            : null;
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <Link href="/alerty" className="flex items-center gap-1 text-sm text-muted hover:text-fg">
+        <ChevronLeftIcon className="size-4" /> Alerty
+      </Link>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Użytkownicy i zaproszenia</h1>
+        <p className="mt-1 text-sm text-muted">
+          Dostęp ma konto Google z domeny firmy albo z ważnym zaproszeniem. Każda zmiana trafia do dziennika zmian.
+        </p>
+      </div>
+
+      {success && <Notice tone="success" title={success} />}
+
+      <section className={`${cardClass} flex flex-col gap-4 p-5`} aria-labelledby="invite-heading">
+        <h2 id="invite-heading" className="text-lg font-semibold">
+          Zaproś osobę
+        </h2>
+        <InviteForm />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="open-heading">
+        <h2 id="open-heading" className="text-lg font-semibold">
+          Ważne zaproszenia <span className="text-sm font-normal text-muted">({open.length})</span>
+        </h2>
+        {open.length === 0 ? (
+          <div className={`${cardClass} p-6 text-center text-sm text-muted`}>Brak ważnych zaproszeń.</div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {open.map((i) => (
+              <li key={i.id} className={`${cardClass} flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{i.email}</p>
+                  <p className="text-sm text-muted">
+                    {ROLE_LABELS[i.role]} · ważne do <span className="tabular">{formatDateTime(i.expiresAt)}</span>
+                  </p>
+                </div>
+                <RevokeInvitationForm id={i.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="members-heading">
+        <h2 id="members-heading" className="text-lg font-semibold">
+          Konta <span className="text-sm font-normal text-muted">({members.length})</span>
+        </h2>
+        <ul className="flex flex-col gap-3">
+          {members.map((m) => {
+            const self = m.id === viewer.id;
+            return (
+              <li key={m.id} className={`${cardClass} flex flex-col gap-3 p-4`}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{m.name ?? m.email}</p>
+                    {m.name && <p className="truncate text-sm text-muted">{m.email}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {m.role && <Badge tone={m.role === "admin" ? "accent" : "muted"}>{ROLE_LABELS[m.role]}</Badge>}
+                    {!m.active && <Badge tone="danger">Wyłączone</Badge>}
+                    {self && <Badge tone="ok">Ty</Badge>}
+                  </div>
+                </div>
+                {!self && (
+                  <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+                    <RoleForm id={m.id} role={m.role} />
+                    <ActiveForm id={m.id} active={m.active} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className={`${cardClass} flex flex-col gap-2 p-5`} aria-labelledby="domains-heading">
+        <h2 id="domains-heading" className="text-lg font-semibold">
+          Domeny firmowe
+        </h2>
+        {domains.length === 0 ? (
+          <p className="text-sm text-muted">Brak domen: dostęp tylko przez zaproszenia.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {domains.map((d) => (
+              <li key={d}>
+                <Badge tone="muted">{d}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-muted">Listę domen zmienia właściciel bazy (SQL), nie aplikacja (README, „Zmiany względem analizy”).</p>
+      </section>
+
+      {history.length > 0 && (
+        <section className="flex flex-col gap-3" aria-labelledby="history-heading">
+          <h2 id="history-heading" className="text-lg font-semibold">
+            Historia zaproszeń
+          </h2>
+          <ul className={`${cardClass} divide-y divide-line`}>
+            {history.map((i) => {
+              const [label, tone] = STATE_LABELS[i.state];
+              return (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                  <span className="min-w-0 truncate">
+                    {i.email} <span className="text-muted">· {ROLE_LABELS[i.role]}</span>
+                    {i.bootstrap && <span className="text-muted"> · startowe</span>}
+                  </span>
+                  <span className="flex items-center gap-2 text-xs text-faint">
+                    <span className="tabular">{formatDateTime(i.createdAt)}</span>
+                    <Badge tone={tone}>{label}</Badge>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

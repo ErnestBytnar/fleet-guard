@@ -3,7 +3,9 @@ import { cache } from "react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = "employee" | "accounting" | "admin";
+import type { Role } from "./roles";
+
+export { ROLE_LABELS, type Role } from "./roles";
 
 export type Viewer = {
   id: string;
@@ -11,12 +13,6 @@ export type Viewer = {
   name: string | null;
   // null: zalogowany, ale bez członkostwa (konto wyłączone albo przyjęte bez hooka): RLS i tak nic nie pokaże.
   role: Role | null;
-};
-
-export const ROLE_LABELS: Record<Role, string> = {
-  employee: "Pracownik",
-  accounting: "Księgowość",
-  admin: "Administrator",
 };
 
 const RoleRow = z.object({ role: z.enum(["employee", "accounting", "admin"]) });
