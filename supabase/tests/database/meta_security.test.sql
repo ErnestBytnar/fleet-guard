@@ -146,7 +146,8 @@ select is(
   null, 'każda funkcja w public i private ma SET search_path = '''''
 );
 
--- Klucz secret (F6): czyta tylko kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów wpisów
+-- Klucz secret (F6): czyta tylko kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów wpisów poza
+-- autorem rezerwacji, D-036,
 -- i profili) i niczego nie zapisuje wprost. Nowy GRANT dla service_role wywraca ten test (przegląd F5–F6, D-4).
 select is(
   (select string_agg(r.relname || '.' || a.attname, ',' order by r.relname, a.attname)
@@ -157,7 +158,7 @@ select is(
   'fuel_transactions.occurred_at,fuel_transactions.station,fuel_transactions.vehicle_id,'
   'odometer_readings.id,odometer_readings.km,odometer_readings.read_at,odometer_readings.source,'
   'odometer_readings.usage_id,odometer_readings.vehicle_id,odometer_readings.voided_at,'
-  'reservations.id,reservations.period,reservations.period_set_at,reservations.status,reservations.user_id,'
+  'reservations.created_by,reservations.id,reservations.period,reservations.period_set_at,reservations.status,reservations.user_id,'
   'reservations.vehicle_id,tesla_charges.charger_type,tesla_charges.cost_pln,tesla_charges.ended_at,'
   'tesla_charges.energy_kwh,tesla_charges.id,tesla_charges.started_at,tesla_charges.vehicle_id,'
   'tesla_drives.distance_km,tesla_drives.ended_at,tesla_drives.id,tesla_drives.odometer_end_km,'

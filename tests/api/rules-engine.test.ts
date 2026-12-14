@@ -66,3 +66,26 @@ describe("silnik reguł na bazie z seedem", () => {
     expect(error).not.toBeNull();
   });
 });
+
+// D-036 (przegląd F8, ustalenie 2): admin może zarezerwować auto dla innej osoby; autor rezerwacji jest osobą
+// powiązaną z alertem, więc silnik musi go znać. Klucz secret czyta reservations.created_by.
+describe("autor rezerwacji w faktach silnika", () => {
+  it("rezerwacja Anny utworzona przez Marka: createdBy w faktach, Marek powiązany z alertem okresu", async () => {
+    const id = "39999999-0000-4000-8000-000000000001";
+    localExec(
+      `insert into public.reservations (id, vehicle_id, user_id, created_by, period, purpose, status, created_at)
+       values ('${id}', '${TASK_INPUT.vehicles[0]!.id}', '20000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000004',
+               tstzrange('2026-11-11 08:00+01', '2026-11-11 10:00+01', '[)'), 'Test API D-036', 'booked', '2026-11-10 08:00+01')`,
+    );
+    try {
+      const facts = await loadFacts(admin, november);
+      expect(facts.reservations.find((r) => r.id === id)?.createdBy).toBe("20000000-0000-4000-8000-000000000004");
+      const r01 = evaluate(facts).find((a) => a.ruleCode === "R-01");
+      // Marek ma też własną rezerwację w okresie: jedna osoba, podstawy połączone (merge).
+      const marek = r01?.people.find((p) => p.userId === "20000000-0000-4000-8000-000000000004");
+      expect(marek?.basis).toContain("rezerwację utworzyła inna osoba");
+    } finally {
+      localExec(`delete from public.reservations where id = '${id}'`);
+    }
+  });
+});

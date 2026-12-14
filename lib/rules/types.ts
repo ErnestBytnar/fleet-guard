@@ -18,7 +18,9 @@ export type VehicleFacts = {
 export type FuelCardFacts = { vehicleId: string; last4: string; active: boolean };
 
 // Rezerwacja (bez celu: reguły go nie potrzebują) z osobą, która ją ma: do listy osób powiązanych.
-export type ReservationFacts = CoverageReservation & { userId: string };
+// createdBy: autor rezerwacji (admin może zarezerwować dla innej osoby); null albo brak = brak autora w danych
+// (seed, wpis właściciela bazy). Autor różny od userId jest osobą powiązaną z alertem (D-036).
+export type ReservationFacts = CoverageReservation & { userId: string; createdBy?: string | null };
 
 export type ReadingFacts = { id: string; readAt: Date; km: number; voided: boolean };
 

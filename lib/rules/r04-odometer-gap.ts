@@ -1,5 +1,5 @@
 import { at, km } from "./format";
-import { merge } from "./people";
+import { merge, reservationPeople } from "./people";
 import type { AlertDraft, ReadingFacts, RelatedPerson, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-04 (analiza §4): licznik przy wydaniu jest wyższy niż przy poprzednim zwrocie tego samego auta o więcej niż
@@ -15,12 +15,12 @@ function valid(readings: ReadingFacts[]): ReadingFacts[] {
 
 // Kto oddał auto przed luką i kto je odebrał po niej.
 function people(input: RuleInput, prev: UsageFacts, next: UsageFacts): RelatedPerson[] {
-  const owner = (u: UsageFacts) => input.reservations.find((r) => r.id === u.reservationId)?.userId;
-  const before = owner(prev);
-  const after = owner(next);
+  const reservation = (u: UsageFacts) => input.reservations.find((r) => r.id === u.reservationId);
+  const before = reservation(prev);
+  const after = reservation(next);
   return merge([
-    ...(before ? [{ userId: before, basis: "zwrot auta przed luką licznika" }] : []),
-    ...(after ? [{ userId: after, basis: "wydanie auta po luce licznika" }] : []),
+    ...(before ? reservationPeople(before, "zwrot auta przed luką licznika") : []),
+    ...(after ? reservationPeople(after, "wydanie auta po luce licznika") : []),
   ]);
 }
 

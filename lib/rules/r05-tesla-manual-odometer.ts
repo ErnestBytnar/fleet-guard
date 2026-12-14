@@ -1,4 +1,5 @@
 import { at, km, spanPeriod } from "./format";
+import { reservationPeople } from "./people";
 import type { AlertDraft, RelatedPerson, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-05 (analiza §4, wymaganie Tessie): licznik wpisany ręcznie przy wydaniu albo zwrocie Tesli różni się od
@@ -35,8 +36,8 @@ function apiKmAt(points: ApiPoint[], t: number) {
 }
 
 function owner(input: RuleInput, usage: UsageFacts): RelatedPerson[] {
-  const userId = input.reservations.find((r) => r.id === usage.reservationId)?.userId;
-  return userId ? [{ userId, basis: "wpis licznika przy rezerwacji" }] : [];
+  const reservation = input.reservations.find((r) => r.id === usage.reservationId);
+  return reservation ? reservationPeople(reservation, "wpis licznika przy rezerwacji") : [];
 }
 
 export const teslaManualOdometer: Rule = {

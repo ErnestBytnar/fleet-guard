@@ -5,6 +5,16 @@ import type { RelatedPerson, ReservationFacts } from "./types";
 
 const active = (r: ReservationFacts, vehicleId: string) => r.vehicleId === vehicleId && r.status !== "cancelled";
 
+export const CREATED_BY_OTHER = "rezerwację utworzyła inna osoba";
+
+// Osoba z rezerwacji i autor rezerwacji, gdy to ktoś inny (D-036, przegląd F8, ustalenie 2): admin, który
+// zarezerwował auto dla innej osoby, mógł nim jeździć w jej okresie, więc nie zamknie alertu sam (Z-07).
+export function reservationPeople(r: ReservationFacts, basis: string): RelatedPerson[] {
+  const people = [{ userId: r.userId, basis }];
+  if (r.createdBy && r.createdBy !== r.userId) people.push({ userId: r.createdBy, basis: CREATED_BY_OTHER });
+  return people;
+}
+
 // Zdarzenie bez rezerwacji: ostatnia rezerwacja auta przed nim i pierwsza po nim (kto oddał auto, kto je odebrał).
 export function peopleAround(reservations: ReservationFacts[], vehicleId: string, instant: Date): RelatedPerson[] {
   const t = instant.getTime();
@@ -17,8 +27,8 @@ export function peopleAround(reservations: ReservationFacts[], vehicleId: string
     if (start > t && (!after || start < after.start.getTime())) after = r;
   }
   return merge([
-    ...(before ? [{ userId: before.userId, basis: "ostatnia rezerwacja auta przed zdarzeniem" }] : []),
-    ...(after ? [{ userId: after.userId, basis: "następna rezerwacja auta po zdarzeniu" }] : []),
+    ...(before ? reservationPeople(before, "ostatnia rezerwacja auta przed zdarzeniem") : []),
+    ...(after ? reservationPeople(after, "następna rezerwacja auta po zdarzeniu") : []),
   ]);
 }
 
@@ -27,7 +37,7 @@ export function peopleDuring(reservations: ReservationFacts[], vehicleId: string
   return merge(
     reservations
       .filter((r) => active(r, vehicleId) && r.start.getTime() <= end.getTime() && r.end.getTime() >= start.getTime())
-      .map((r) => ({ userId: r.userId, basis: "rezerwacja auta w okresie alertu" })),
+      .flatMap((r) => reservationPeople(r, "rezerwacja auta w okresie alertu")),
   );
 }
 

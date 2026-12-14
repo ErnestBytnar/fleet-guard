@@ -151,3 +151,10 @@ describe("R-09: zwrot po czasie", () => {
     expect(all[0]!.evidence).toMatchObject({ drive_ids: ["d-sob"], charge_ids: ["c-sob"] });
   });
 });
+
+describe("R-09: autor cudzej rezerwacji powiązany (D-036)", () => {
+  it("rezerwację Jana utworzył admin: admin w osobach powiązanych", () => {
+    const alerts = run(reservation({ createdBy: ADMIN }), usage(at("2026-11-23", "08:00")));
+    expect(alerts[0]?.people).toContainEqual({ userId: ADMIN, basis: "rezerwację utworzyła inna osoba" });
+  });
+});

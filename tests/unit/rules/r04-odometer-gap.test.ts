@@ -118,3 +118,21 @@ describe("R-04: luka licznika między użyciami", () => {
     expect(RULES.map((r) => r.code)).toContain("R-04");
   });
 });
+
+describe("R-04: autor cudzej rezerwacji powiązany (D-036)", () => {
+  it("rezerwację po luce utworzył admin dla innej osoby: obie osoby i admin w powiązanych", () => {
+    const ADMIN = "20000000-0000-4000-8000-000000000009";
+    const res = (n: number, userId: string, createdBy: string | null) => ({
+      id: `r${n}`,
+      vehicleId: OCTAVIA,
+      userId,
+      createdBy,
+      start: at("2026-11-01", "08:00"),
+      end: at("2026-11-01", "09:00"),
+      periodSetAt: at("2026-10-01", "08:00"),
+      status: "returned" as const,
+    });
+    const alerts = odometerGap.run({ ...input(octaviaSheet), reservations: [res(4, "tomasz", null), res(5, "anna", ADMIN)] });
+    expect(alerts[0]?.people.map((p) => p.userId)).toEqual(["tomasz", "anna", ADMIN]);
+  });
+});

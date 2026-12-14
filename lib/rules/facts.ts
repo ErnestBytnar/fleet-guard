@@ -59,7 +59,7 @@ export async function loadFacts(client: SupabaseClient, from: Date, asOf: Date =
     // id karty nie jest potrzebne regułom (i nie ma go w uprawnieniach service_role): kolejność po aucie i numerze.
     all(client, "fuel_cards", "vehicle_id, last4, is_active", ["vehicle_id", "last4", "is_active"]),
     // Rezerwacja trwająca w zakresie, nawet utworzona dużo wcześniej.
-    all(client, "reservations", "id, vehicle_id, user_id, period, status, period_set_at", ["id"], (q) => q.overlaps("period", `[${since},infinity)`)),
+    all(client, "reservations", "id, vehicle_id, user_id, created_by, period, status, period_set_at", ["id"], (q) => q.overlaps("period", `[${since},infinity)`)),
     all(client, "vehicle_usages", "id, reservation_id, checked_out_at, checked_in_at, checked_in_by", ["id"], (q) => q.gte("checked_out_at", since)),
     all(client, "odometer_readings", "id, vehicle_id, usage_id, read_at, km, source, voided_at", ["id"], (q) => q.gte("read_at", since)),
     all(client, "fuel_transactions", "id, vehicle_id, card_last4, occurred_at, station, liters, amount_pln", ["id"], (q) => q.gte("occurred_at", since)),
@@ -71,6 +71,7 @@ export async function loadFacts(client: SupabaseClient, from: Date, asOf: Date =
     id: String(r.id),
     vehicleId: String(r.vehicle_id),
     userId: String(r.user_id),
+    createdBy: r.created_by == null ? null : String(r.created_by),
     ...parseTstzRange(String(r.period)),
     periodSetAt: date(r.period_set_at),
     status: r.status as ReservationFacts["status"],

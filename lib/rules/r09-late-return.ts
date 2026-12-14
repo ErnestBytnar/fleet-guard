@@ -1,6 +1,6 @@
 import { COVERAGE_TOLERANCE_MS } from "./coverage";
 import { at, duration, idList, km, liters, spanPeriod } from "./format";
-import { merge } from "./people";
+import { merge, reservationPeople } from "./people";
 import type { AlertDraft, RelatedPerson, ReservationFacts, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-09 „zwrot po czasie” (D-034, przegląd F5–F6 W-1): spóźniony zwrot nie wydłuża okresu rezerwacji, a zdarzenia
@@ -68,16 +68,14 @@ function check(input: RuleInput, usage: UsageFacts, reservation: ReservationFact
     ? ` Tolerancja to ${duration(LATE_RETURN_TOLERANCE_MS)}. Do początku następnej rezerwacji auta zdarzenia z tego czasu są przypisane do tej rezerwacji, bo auto było wydane.`
     : "";
 
-  const people: RelatedPerson[] = [
-    {
-      userId: reservation.userId,
-      basis: !late
-        ? "rezerwacja, której zwrot wpisała inna osoba"
-        : returned === null
-          ? "rezerwacja z autem bez zwrotu po czasie"
-          : "rezerwacja z autem zwróconym po czasie",
-    },
-  ];
+  const people: RelatedPerson[] = reservationPeople(
+    reservation,
+    !late
+      ? "rezerwacja, której zwrot wpisała inna osoba"
+      : returned === null
+        ? "rezerwacja z autem bez zwrotu po czasie"
+        : "rezerwacja z autem zwróconym po czasie",
+  );
   if (byOther) people.push({ userId: usage.checkedInBy!, basis: "zwrot auta wpisany w systemie" });
 
   return {

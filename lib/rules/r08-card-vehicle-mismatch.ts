@@ -1,6 +1,6 @@
 import { coveringReservations } from "./coverage";
 import { at, liters, pln, pointPeriod } from "./format";
-import { peopleAround } from "./people";
+import { merge, peopleAround, reservationPeople } from "./people";
 import type { AlertDraft, RelatedPerson, Rule } from "./types";
 
 // R-08 (analiza §4): karta z transakcji nie jest aktywną kartą auta, na które operator zapisał transakcję
@@ -29,7 +29,7 @@ export const cardVehicleMismatch: Rule = {
           : "nie jest przypisana do żadnego auta";
       const covering = coveringReservations(reservations, tx.vehicleId, tx.occurredAt);
       const people: RelatedPerson[] = covering.length
-        ? covering.map((r) => ({ userId: r.userId, basis: "rezerwacja obejmująca transakcję" }))
+        ? merge(covering.flatMap((r) => reservationPeople(r, "rezerwacja obejmująca transakcję")))
         : peopleAround(reservations, tx.vehicleId, tx.occurredAt);
       alerts.push({
         ruleCode: "R-08",
