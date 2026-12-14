@@ -142,3 +142,47 @@ export async function recentPurposes(supabase: Supabase, userId: string): Promis
   if (!parsed.success) return [];
   return [...new Set(parsed.data.map((r) => r.purpose))].slice(0, 3);
 }
+
+// Auta wydane (status in_use), dla admina: zwrot za osobę, która nie wpisała go sama (admin_check_in). RLS: admin
+// czyta wszystkie rezerwacje; dla innych ról zapytanie zwraca tylko własne, a strona i tak wpuszcza tylko admina.
+const CheckedOut = z.object({
+  id: z.guid(),
+  user_id: z.guid(),
+  period: tstzRange,
+  vehicle: Vehicle,
+  person: z.object({ display_name: z.string().nullable(), email: z.string() }).nullable(),
+  usage: oneOrNull(z.object({ checked_out_at: z.string().transform((s) => new Date(s)) })),
+});
+export type CheckedOutReservation = {
+  id: string;
+  userId: string;
+  start: Date;
+  end: Date;
+  vehicle: Vehicle;
+  person: string | null;
+  checkedOutAt: Date | null;
+};
+
+export async function listCheckedOut(supabase: Supabase): Promise<CheckedOutReservation[]> {
+  const { data, error } = await supabase
+    .from("reservations")
+    .select(
+      "id, user_id, period, vehicle:vehicles!inner(id, name, plate, kind), " +
+        "person:profiles!reservations_user_id_fkey(display_name, email), usage:vehicle_usages(checked_out_at)",
+    )
+    .eq("status", "in_use")
+    .order("period", { ascending: true })
+    .limit(100);
+  if (error) fail("checked out", error);
+  const parsed = z.array(CheckedOut).safeParse(data);
+  if (!parsed.success) fail("checked out", null);
+  return parsed.data.map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    start: r.period.start,
+    end: r.period.end,
+    vehicle: r.vehicle,
+    person: r.person ? (r.person.display_name ?? r.person.email) : null,
+    checkedOutAt: r.usage?.checked_out_at ?? null,
+  }));
+}

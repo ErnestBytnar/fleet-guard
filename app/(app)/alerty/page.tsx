@@ -45,7 +45,14 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           <h1 className="text-2xl font-semibold tracking-tight">Alerty</h1>
           <p className="mt-1 text-sm text-muted">Rozbieżności w danych auta i okresu. Alert nie wskazuje winnego: to punkt do sprawdzenia.</p>
         </div>
-        {viewer.role === "admin" && <RunRulesForm />}
+        {viewer.role === "admin" && (
+          <div className="flex flex-col gap-2 sm:w-56">
+            <RunRulesForm />
+            <Link href="/zwroty" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+              Auta wydane (zwrot przez admina)
+            </Link>
+          </div>
+        )}
       </div>
 
       {query.nowe !== undefined && (
