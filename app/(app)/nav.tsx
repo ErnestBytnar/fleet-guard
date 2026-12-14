@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertIcon, CalendarIcon, ListIcon, PlusIcon, ReportIcon } from "@/components/ui/icons";
 
@@ -10,6 +10,18 @@ const ICONS = { "/rezerwuj": PlusIcon, "/moje": ListIcon, "/zajetosc": CalendarI
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+// Wskaźnik „ładuje się” na klikniętej pozycji (useLinkStatus): bez loading.tsx, więc przekierowania z kontroli roli
+// zostają prawdziwymi 307. Element jest zawsze w układzie, zmienia się tylko przezroczystość (bez przesunięć).
+function PendingBar({ className }: { className: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute rounded-full bg-accent transition-opacity ${pending ? "animate-pulse opacity-100" : "opacity-0"} ${className}`}
+    />
+  );
 }
 
 // Nazwa sekcji pod nazwą aplikacji w nagłówku na telefonie: po przewinięciu widać, gdzie się jest.
@@ -50,8 +62,9 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-accent" : "text-faint hover:text-muted"}`}
+                className={`relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-accent" : "text-faint hover:text-muted"}`}
               >
+                <PendingBar className="inset-x-5 top-0 h-0.5" />
                 <Icon className="size-6" />
                 {label}
               </Link>
@@ -76,9 +89,10 @@ export function TopNav({ items }: { items: NavItem[] }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}
+                className={`relative block rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}
               >
                 {label}
+                <PendingBar className="inset-x-3 bottom-0.5 h-0.5" />
               </Link>
             </li>
           );
