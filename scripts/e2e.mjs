@@ -429,6 +429,11 @@ try {
       loginPage.headers.get("x-content-type-options") === "nosniff",
     "nagłówki: X-Frame-Options DENY, CSP frame-ancestors 'none', nosniff",
   );
+  // RODO (D-036): informacja dla pracowników dostępna bez logowania, z linkiem z ekranu logowania.
+  const privacy = await fetch(`${APP}/prywatnosc`, { redirect: "manual" });
+  const privacyText = text(await privacy.text());
+  check(privacy.status === 200 && privacyText.includes("Twoje prawa") && privacyText.includes("nie zapisujemy tras"), "prywatność: strona bez logowania");
+  check(text(await (await fetch(`${APP}/login`)).text()).includes("Jakie dane zbiera aplikacja"), "logowanie: link do prywatności");
 } finally {
   cleanup();
 }

@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+          <Link href="/" className="flex min-h-11 items-center gap-2.5 font-semibold tracking-tight">
             <span className="grid size-8 place-items-center rounded-lg bg-accent text-sm font-bold text-on-accent">FG</span>
             <span className="hidden sm:inline">Fleet Guard</span>
           </Link>
@@ -65,6 +65,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </p>
           </div>
         )}
+        <footer className="mt-10 flex justify-center">
+          <Link href="/prywatnosc" className="flex min-h-11 items-center px-3 text-xs text-faint underline-offset-4 hover:text-fg hover:underline">
+            Prywatność: jakie dane zbieramy
+          </Link>
+        </footer>
       </div>
 
       <BottomNav items={items} />

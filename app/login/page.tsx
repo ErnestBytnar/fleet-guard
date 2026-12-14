@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { signInWithGoogle } from "@/app/auth/actions";
@@ -48,6 +49,10 @@ export default async function LoginPage({
           Zaloguj przez Google
         </button>
       </form>
+
+      <Link href="/prywatnosc" className="-mt-4 flex min-h-11 items-center justify-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+        Jakie dane zbiera aplikacja
+      </Link>
     </main>
   );
 }
