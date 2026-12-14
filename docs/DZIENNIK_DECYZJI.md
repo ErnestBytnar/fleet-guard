@@ -33,12 +33,14 @@
 - Decyzja:
   - przedział użycia (wydanie–zwrot) pokrywa zdarzenia najwyżej do początku następnej nieanulowanej rezerwacji auta;
   - okres rezerwacji (±30 min) nie pokrywa zdarzenia, gdy auto jest wtedy wydane w innej rezerwacji (następna
-    osoba nie mogła go odebrać, FG014): zdarzenie w nakładaniu zostaje bez przypisania (alert) [decyzja AI
-    w trakcie wdrożenia, do potwierdzenia];
+    osoba nie mogła go odebrać, FG014): zdarzenie w nakładaniu zostaje bez przypisania (alert); zaproponowane
+    przez AI w trakcie wdrożenia, zaakceptowane 2026-12-14;
   - R-09: alert przy zwrocie ponad 30 min po końcu rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu
     (osobny klucz) i zawsze przy zwrocie wpisanym przez inną osobę (admin); ta osoba jest powiązana (Z-07);
     alert wymienia tankowania, przejazdy i ładowania od końca rezerwacji;
   - klucz secret czyta `vehicle_usages.checked_in_by` (bez powodu zwrotu).
+  - zwrot przez admina (`admin_check_in`) ma ekran „Auta wydane” (`/zwroty`, link z „Alerty”) i uruchamia reguły
+    po zapisie, jak zwykły zwrot.
 - Dlaczego: zamyka W-1 bez przypisywania zdarzeń osobie, która auta nie miała.
 - Koszt / ryzyko: więcej alertów przy przedłużonych wyjazdach bez przesunięcia rezerwacji.
 - Ślad: migracje `f6_coverage_until_next_reservation`, `f6_rules_checked_in_by`; `lib/rules/r09-late-return.ts`.

@@ -69,8 +69,11 @@ i licznikiem (D-032); ekran administracji w F8.
   formuły w Excelu).
 - `/alerty` (admin, księgowość; start dla księgowości): otwarte, zamknięte, wszystkie. Admin uruchamia reguły
   przyciskiem; reguły ruszają też po imporcie i po zwrocie auta. Szczegóły alertu: wyjaśnienie z liczbami, dane
-  źródłowe (transakcje, odczyty, przejazdy, ładowania), osoby powiązane z zastrzeżeniem „powiązanie nie oznacza
+  źródłowe (wydanie i zwrot, transakcje, odczyty, przejazdy, ładowania), osoby powiązane z zastrzeżeniem „powiązanie nie oznacza
   sprawstwa”, zamknięcie z komentarzem 10–2000 znaków (osoba powiązana nie zamyka), historia z dziennika zmian.
+- `/zwroty` (admin, link z „Alerty”): auta wydane, oznaczenie „Po czasie” i zwrot za osobę, która nie wpisała go
+  sama (licznik, powód 10–500 znaków). Taki zwrot uruchamia reguły i zawsze daje alert R-09, w którym admin jest
+  osobą powiązaną (zamknąć go musi inny admin).
 
 ## Reguły wykrywania i test golden (F6)
 
