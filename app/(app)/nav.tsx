@@ -12,6 +12,26 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+// Nazwa sekcji pod nazwą aplikacji w nagłówku na telefonie: po przewinięciu widać, gdzie się jest.
+const SECTIONS: [prefix: string, label: string][] = [
+  ["/rezerwuj", "Rezerwacja"],
+  ["/moje", "Moje rezerwacje"],
+  ["/zajetosc", "Zajętość"],
+  ["/alerty", "Alerty"],
+  ["/raporty", "Raporty"],
+  ["/import", "Import transakcji"],
+  ["/zwroty", "Auta wydane"],
+  ["/tessie", "Tesla"],
+  ["/uzytkownicy", "Użytkownicy"],
+];
+
+export function SectionLabel() {
+  const pathname = usePathname();
+  const label = SECTIONS.find(([prefix]) => isActive(pathname, prefix))?.[1];
+  if (!label) return null;
+  return <span className="block truncate text-xs font-normal text-faint sm:hidden">{label}</span>;
+}
+
 // Telefon: pasek u dołu, w zasięgu kciuka (najwyżej 5 pozycji). Ukryty, gdy jest tylko jedna.
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();

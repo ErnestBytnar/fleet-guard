@@ -3,7 +3,7 @@ import { signOut } from "@/app/auth/actions";
 import { LogoutIcon } from "@/components/ui/icons";
 import { buttonClass } from "@/components/ui/styles";
 import { getViewer, ROLE_LABELS, type Role } from "@/lib/auth/viewer";
-import { BottomNav, TopNav, type NavItem } from "./nav";
+import { BottomNav, SectionLabel, TopNav, type NavItem } from "./nav";
 
 // Układ zalogowanej części. Kontrola sesji tutaj to tylko wygoda: każda strona i Server Action sprawdza ją sama,
 // a o danych decyduje RLS. Pracownik: rezerwacje i zajętość. Admin: to samo oraz alerty i raporty (z importem).
@@ -24,6 +24,13 @@ function navItems(role: Role | null): NavItem[] {
   return [];
 }
 
+// Inicjały do awatara: z imienia i nazwiska, a bez nich z adresu e-mail.
+function initials(name: string | null, email: string): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 0 ? words.slice(0, 2).map((w) => w[0]) : [email[0] ?? "?"];
+  return letters.join("").toUpperCase();
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   const items = navItems(viewer.role);
@@ -34,15 +41,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
-          <Link href="/" className="flex min-h-11 items-center gap-2.5 font-semibold tracking-tight">
-            <span className="grid size-8 place-items-center rounded-lg bg-accent text-sm font-bold text-on-accent">FG</span>
-            <span className="hidden sm:inline">Fleet Guard</span>
+          <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5 font-semibold tracking-tight">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-accent to-accent-strong text-sm font-bold text-on-accent shadow-[0_0_20px_-6px_var(--color-accent)]">
+              FG
+            </span>
+            <span className="min-w-0 leading-tight">
+              Fleet Guard
+              <SectionLabel />
+            </span>
           </Link>
           <TopNav items={items} />
-          <div className="ml-auto flex items-center gap-2">
-            <div className="hidden text-right leading-tight sm:block">
-              <p className="max-w-48 truncate text-sm">{who}</p>
-              {viewer.role && <p className="text-xs text-faint">{ROLE_LABELS[viewer.role]}</p>}
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="text-right leading-tight">
+                <p className="hidden max-w-48 truncate text-sm sm:block">{who}</p>
+                {viewer.role && <p className="text-xs text-faint">{ROLE_LABELS[viewer.role]}</p>}
+              </div>
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-muted"
+                title={who}
+                aria-hidden
+              >
+                {initials(viewer.name, viewer.email)}
+              </span>
             </div>
             <form action={signOut}>
               <button type="submit" className={buttonClass({ variant: "ghost" })} aria-label="Wyloguj">
