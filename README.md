@@ -109,7 +109,7 @@ Wzorzec: [`.env.example`](.env.example). Lokalnie `.env.local` (poza gitem), na 
 | Komenda | Co sprawdza | Wymaga |
 |---|---|---|
 | `pnpm lint`, `pnpm typecheck` | ESLint, `tsc --noEmit` (też pre-commit przez lefthook) | – |
-| `pnpm test` | jednostkowe (TZ=UTC): czas i DST, parser i eksport CSV, reguły R-01–R-09, klient i mapowanie Tessie, logowanie | – |
+| `pnpm test` | jednostkowe (TZ=UTC): czas i DST, parser i eksport CSV, reguły R-01–R-10, klient i mapowanie Tessie, logowanie | – |
 | `pnpm test:golden` | dane z tabel zadania → dokładnie 9 alertów z analizy, bez fałszywych alarmów | – |
 | `pnpm test:db` | pgTAP: RLS, triggery licznika i rezerwacji, dziennik, hook rejestracji, import, meta-testy konfiguracji | `pnpm supabase start` |
 | `pnpm test:api` | ataki przez REST z prawdziwym JWT (cudze dane, własna rola, dziennik), rejestracja (obca domena 403), silnik reguł i Tessie na bazie z seedem | `pnpm supabase start`, baza po `db reset` |
@@ -120,7 +120,7 @@ i job `db` (lokalny Supabase w Dockerze od zera: migracje + seed, `test:db`, `te
 
 ## Reguły wykrywania i test golden
 
-Reguły R-01–R-09 to czyste funkcje w `lib/rules` (jedna reguła, jeden plik) z rejestrem `lib/rules/registry.ts`.
+Reguły R-01–R-10 to czyste funkcje w `lib/rules` (jedna reguła, jeden plik) z rejestrem `lib/rules/registry.ts`.
 Serwer wczytuje fakty kluczem secret (reguły widzą dane wszystkich, a pracownik tylko swoje), a alerty zapisuje
 `public.record_alerts()`, wykonywalna wyłącznie przez klucz secret, z deduplikacją po `dedupe_key`: ponowne
 uruchomienie nie tworzy duplikatów i nie otwiera zamkniętych alertów. Reguły ruszają po imporcie, po zwrocie auta,
@@ -137,6 +137,7 @@ po synchronizacji Tessie i przyciskiem „Uruchom reguły”.
 | R-07 | Tesla: ładowanie poza ładowarką firmową bez rezerwacji | Supercharger 17.11 22:20; **bez** alertu 16.11 15:10 |
 | R-08 | karta paliwowa użyta dla innego auta albo spoza systemu | – (wdrożona według analizy) |
 | R-09 | zwrot po czasie albo wpisany przez inną osobę (D-034) | – |
+| R-10 | tankowanie, przejazd albo ładowanie poza firmą w rezerwacji, której auta nikt nie wydał (D-037) | – (każda rezerwacja z arkuszy ma wydanie) |
 
 `pnpm test:golden` liczy reguły na danych z `tests/golden/task-data.ts`; seed ma te same dane i identyfikatory,
 a `pnpm test:api` sprawdza, że fakty wczytane z bazy dają identyczne alerty. Bilans baku aplikacja liczy
@@ -316,3 +317,9 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 - **Nagłówki bezpieczeństwa i strona `/prywatnosc`** (analiza §5 nie wymienia nagłówków; §3 „Prywatność”): nagłówki przeciw osadzaniu
   w ramce i strona informacyjna dla pracowników doszły w F8 (D-036); analiza przewidywała informację o celu
   i zakresie jako krok organizacyjny przed startem aplikacji, strona jej nie zastępuje.
+- **Nowa reguła R-10 „zdarzenie w rezerwacji bez wydania”** (D-037; analiza §4 ma R-01–R-08). Rezerwacja „pokrywa”
+  zdarzenia także wtedy, gdy auta nikt nie odebrał, więc tankowanie, przejazd albo ładowanie w takiej rezerwacji nie
+  dawało R-02, R-06 ani R-07. R-10 sprawdza rezerwacje ze statusem „zarezerwowana” po końcu okresu (+30 min), bez
+  ładowania na ładowarce firmowej; jeden alert na rezerwację, osoby powiązane: osoba z rezerwacji i jej autor.
+  Zamyka lukę z przeglądu bezpieczeństwa F8 (admin jeździ w rezerwacji założonej dla innej osoby). Dane zadania nie
+  wywołują R-10 (golden: nadal 9 alertów).

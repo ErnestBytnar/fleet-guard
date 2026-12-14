@@ -88,7 +88,7 @@ Według warstw; szczegóły i testy w tabeli wyżej.
 | Komendy do Tesli, lokalizacje, mapy | token z pełną kontrolą auta; RODO (analiza §7, „Tesla: dane i dostęp”) | aplikacja tylko czyta; współrzędne odrzucane przy mapowaniu |
 | Token Tessie tylko do odczytu | dokumentacja Tessie nie opisuje takich tokenów [Z] | procedura wymiany tokenu (niżej) |
 | Dziennik zmian dla przejazdów i ładowań Tesli | to kopia danych z auta, którą można pobrać ponownie z Tessie; zapisuje ją tylko klucz secret (D-036) | nadpisanie kluczem secret nie zostawia śladu w dzienniku (ryzyka szczątkowe, „Klucz secret w aplikacji”) |
-| Reguła „zdarzenie w rezerwacji bez wydania” | poza zakresem decyzji F8 (D-036) | jazda admina w cudzej rezerwacji bez wydania może nie dać alertu (ryzyka szczątkowe) |
+| Osoby z nieodebranych rezerwacji w alercie R-04 | R-04 wskazuje zwrot przed luką i wydanie po niej; zmiana tej reguły poza zakresem D-037 | jazda autem spalinowym w cudzej rezerwacji bez wydania i bez tankowania daje R-04 bez autora tej rezerwacji (ryzyka szczątkowe) |
 
 ## Konfiguracja produkcji poza repozytorium (D-029)
 
@@ -130,11 +130,13 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
 - **„Nie we własnej sprawie” dotyczy tylko osób powiązanych (Z-07, przegląd F8, ustalenie 2).** Baza zna kierowcę
   tylko z rezerwacji. Admin może utworzyć rezerwację na inną osobę (polityka „admin books for active member”, bez
   progów) i jeździć w jej okresie bez wydania w systemie. **Wdrożone (D-036):** autor rezerwacji utworzonej dla
-  innej osoby jest osobą powiązaną z każdym alertem, który wskazuje tę rezerwację (R-01–R-09), więc nie zamknie go
-  sam. **Zostaje:** jazda w cudzej rezerwacji bez wydania, która nie daje żadnego alertu (zdarzenia pokrywa ta
-  rezerwacja, np. przejazd Tesli w jej okresie), oraz alert bez osoby powiązanej (zdarzenie bez rezerwacji; R-06
-  wskazuje osoby przed i po), który może zamknąć każdy admin. Ślad: `reservations.created_by` i dziennik.
-  Reguła „zdarzenie w rezerwacji bez wydania” nie jest wdrożona.
+  innej osoby jest osobą powiązaną z każdym alertem, który wskazuje tę rezerwację (R-01–R-10), więc nie zamknie go
+  sam; **R-10 (D-037)** tworzy alert, gdy tankowanie, przejazd Tesli albo ładowanie poza firmą wypada w rezerwacji,
+  której auta nikt nie wydał (wcześniej takie zdarzenia były „pokryte” i nie dawały żadnego alertu).
+  **Zostaje:** jazda autem spalinowym w cudzej rezerwacji bez wydania i bez tankowania: wykrywa ją R-04 (luka
+  licznika przy następnym wydaniu), ale osobami powiązanymi są tam osoby ze zwrotu przed luką i wydania po niej,
+  nie autor nieodebranej rezerwacji; oraz alert bez osoby powiązanej (zdarzenie bez rezerwacji; R-06 wskazuje osoby
+  przed i po), który może zamknąć każdy admin. Ślad: `reservations.created_by` i dziennik.
 - **Admin wobec innych adminów (Z-18, przegląd F8, ustalenie 1).** **Wdrożone (D-036):** konta startowego (konto,
   które przyjęło zaproszenie `bootstrap`) nie zmienia ani nie wyłącza żaden admin (42501), tylko właściciel bazy
   SQL-em. **Zostaje:** każdy admin może zdegradować albo wyłączyć innego admina poza kontem startowym. Ślad

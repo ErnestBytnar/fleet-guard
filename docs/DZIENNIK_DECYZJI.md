@@ -26,6 +26,26 @@
 
 ## Wpisy
 
+### D-037: R-10 „zdarzenie w rezerwacji bez wydania”
+- Data: 2026-12-14 | Faza: 8 | Status: PRZYJĘTA
+- Kontekst: po D-036 (A2) zostawała luka: admin zakłada rezerwację dla innej osoby i jeździ w jej okresie bez wydania;
+  zdarzenia z auta pokrywa ta rezerwacja, więc R-02, R-06 i R-07 milczą i nie ma żadnego alertu.
+- Rozważane opcje: A) jeden alert na zdarzenie (jak R-06, R-07); B) jeden alert na rezerwację, klucz z ostatnim
+  zdarzeniem (jak R-01); osobno: ładowanie na ładowarce firmowej jako zdarzenie albo nie.
+- Decyzja: B, bez ładowarki firmowej. Warunek: rezerwacja ze statusem `booked` (statusy ustawiają tylko funkcje bazy),
+  koniec + 30 min już minął (odbiór możliwy do końca rezerwacji), pokrycie jak w `coverage.ts`; zdarzenie pokryte też
+  rezerwacją z wydaniem nie daje alertu. Osoby powiązane: osoba z rezerwacji i autor (`reservationPeople`).
+  Kod `EVENT_IN_RESERVATION_NOT_CHECKED_OUT`, numer R-10 (zarezerwowany na statystykę spalania, pominiętą w D-018).
+- Dlaczego: wyjazd bez wydania to zwykle kilka przejazdów, ładowanie i tankowanie, więc alert na zdarzenie zalałby
+  listę; nieodebrane auto stoi w firmie, więc ładowanie firmowe jest stanem oczekiwanym. Status zamiast rekordu
+  wydania: wydania wczytujemy od początku zakresu reguł, więc rezerwacja sprzed zakresu wyglądałaby na niewydaną.
+- Koszt / ryzyko: alert także przy zapomnianym kliknięciu „Odbierz” (błąd danych, nie nadużycie; tekst alertu podaje
+  to jako pierwsze wyjaśnienie); jazda autem spalinowym bez tankowania w cudzej rezerwacji nadal trafia tylko do R-04
+  bez autora tej rezerwacji. Bez migracji (fakty silnika mają już status, autora i typ ładowarki).
+- Skąd pomysł: propozycja AI (specyfikacja z /nowa-regula), zaakceptowana z obiema decyzjami.
+- Ślad: `lib/rules/r10-event-without-checkout.ts`; testy `tests/unit/rules/r10-event-without-checkout.test.ts`
+  (12, najpierw czerwone), API `rules-engine` (R-10 na bazie, zapis przez `record_alerts`); golden: 9 alertów bez zmian.
+
 ### D-036: F8: zaproszenia w aplikacji, decyzje po przeglądzie bezpieczeństwa całej aplikacji, prywatność
 - Data: 2026-12-14 | Faza: 8 | Status: PRZYJĘTA
 - Kontekst: ostatnia faza przed oddaniem (plan §15): macierz wymagań, ekran zaproszeń z rolą dla kont rekruterów,
