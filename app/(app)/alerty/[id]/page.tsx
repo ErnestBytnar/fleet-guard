@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { BoltIcon, ChevronLeftIcon, FuelIcon } from "@/components/ui/icons";
+import { BoltIcon, ChevronLeftIcon, ChevronRightIcon, FuelIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
@@ -25,18 +25,44 @@ const liters = (v: number) => `${nf(2).format(v)} l`;
 const pln = (v: number | null) => (v === null ? "—" : `${nf(2).format(v)} zł`);
 const CHARGERS = { company: "firmowa", supercharger: "Supercharger", other: "inna" } as const;
 const OPERATIONS: Record<string, string> = { INSERT: "Utworzenie", UPDATE: "Zmiana", DELETE: "Usunięcie" };
-const shortId = (id: string) => id.slice(0, 8);
+// Skrót UUID: ostatnie 8 znaków (losowe w v4, a w danych z seeda tylko końcówka odróżnia rekordy); pełny w title.
+const shortId = (id: string) => `…${id.slice(-8)}`;
 
+// Dane źródłowe: na telefonie każdy wiersz to karta (pierwsza kolumna jako nagłówek, reszta jako pary etykieta i
+// wartość w dwóch kolumnach), bo tabela z 6–8 kolumnami ucina się na wąskim ekranie. Od md zwykła tabela. Te same dane w obu widokach.
 function Table({ caption, head, rows }: { caption: string; head: string[]; rows: React.ReactNode[][] }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{caption}</h3>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line md:hidden">
+        {rows.map((cells, i) => {
+          // Ostatnia kolumna „ID…” idzie do nagłówka karty, po prawej: krótka i rzadko czytana.
+          const idLast = head[head.length - 1]?.startsWith("ID") ?? false;
+          const middle = idLast ? cells.slice(1, -1) : cells.slice(1);
+          return (
+            <li key={i} className="flex flex-col gap-1.5 px-3.5 py-3 text-sm">
+              <p className="tabular flex items-baseline justify-between gap-3 font-medium">
+                <span>{cells[0]}</span>
+                {idLast && cells[cells.length - 1]}
+              </p>
+              <dl className="tabular grid grid-cols-2 gap-x-4 gap-y-2">
+                {middle.map((c, j) => (
+                  <div key={j} className="min-w-0">
+                    <dt className="text-xs text-faint">{head[j + 1]}</dt>
+                    <dd className="[overflow-wrap:anywhere]">{c}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
         <table className="w-full min-w-max text-left text-sm">
           <thead className="bg-raised text-xs text-muted">
             <tr>
               {head.map((h) => (
-                <th key={h} scope="col" className="px-3 py-2 font-medium whitespace-nowrap">
+                <th key={h} scope="col" className="px-2 py-2 font-medium whitespace-nowrap first:pl-3 last:pr-3">
                   {h}
                 </th>
               ))}
@@ -46,7 +72,7 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
             {rows.map((cells, i) => (
               <tr key={i}>
                 {cells.map((c, j) => (
-                  <td key={j} className="px-3 py-2 whitespace-nowrap">
+                  <td key={j} className="px-2 py-2 whitespace-nowrap first:pl-3 last:pr-3">
                     {c}
                   </td>
                 ))}
@@ -56,6 +82,47 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
         </table>
       </div>
     </div>
+  );
+}
+
+const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+
+// UUID w treści skrócony jak kolumna ID w tabelach, pełny w podpowiedzi.
+function withShortIds(text: string): React.ReactNode[] {
+  return text.split(UUID).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} title={part} className="font-mono text-xs text-faint">
+        {shortId(part)}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
+// Wyjaśnienie alertu. Tekst w bazie się nie zmienia; tu tylko wyświetlanie: końcowe „Dane: …” (lista identyfikatorów)
+// i pełne UUID przenosimy do rozwijanej części, gdzie jest cały tekst bez skrótów. Dane źródłowe zostają w zasięgu
+// jednego dotknięcia, a treść da się przeczytać na telefonie.
+function Explanation({ text }: { text: string }) {
+  const ids = new Set(text.match(new RegExp(UUID.source, "gi")) ?? []);
+  const cut = text.lastIndexOf(" Dane: ");
+  const main = cut > 0 ? text.slice(0, cut) : text;
+  return (
+    <>
+      <p className="text-sm leading-relaxed">{withShortIds(main)}</p>
+      {ids.size > 0 && (
+        <details className="group rounded-xl border border-line text-sm">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+            <span>Identyfikatory rekordów ({ids.size})</span>
+            <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" />
+          </summary>
+          <div className="border-t border-line px-3.5 py-3">
+            <p className="text-xs text-faint">Pełny tekst alertu:</p>
+            <p className="mt-1.5 font-mono text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">{text}</p>
+          </div>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -119,7 +186,7 @@ export default async function AlertPage({
             <dd>{formatDateTime(alert.end)}</dd>
           </div>
         </dl>
-        <p className="text-sm leading-relaxed">{alert.explanation}</p>
+        <Explanation text={alert.explanation} />
         <p className="text-xs text-faint">Utworzono {formatDateTime(alert.createdAt)} przez reguły automatyczne.</p>
       </section>
 
