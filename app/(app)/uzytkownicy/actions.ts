@@ -34,7 +34,7 @@ function message(code: string | undefined, conflict: string): string {
   if (code === "23505") return conflict;
   if (code === "22023") return "Sprawdź wpisane wartości.";
   if (code === "P0002") return "Nie znaleziono wpisu. Odśwież stronę.";
-  if (code === "42501") return "Tej zmiany nie można zapisać: własne konto, ostatni aktywny administrator albo brak uprawnień.";
+  if (code === "42501") return "Tej zmiany nie można zapisać: własne konto, konto startowe, ostatni aktywny administrator albo brak uprawnień.";
   return GENERIC_ERROR;
 }
 

@@ -35,9 +35,19 @@ const Invitation = z.object({
   used_at: nullableDate,
   revoked_at: nullableDate,
   bootstrap: z.boolean(),
+  used_by: z.guid().nullable(),
 });
 export type InvitationState = "open" | "expired" | "used" | "revoked";
-export type Invitation = { id: string; email: string; role: Role; createdAt: Date; expiresAt: Date; state: InvitationState; bootstrap: boolean };
+export type Invitation = {
+  id: string;
+  email: string;
+  role: Role;
+  createdAt: Date;
+  expiresAt: Date;
+  state: InvitationState;
+  bootstrap: boolean;
+  usedBy: string | null;
+};
 
 export function invitationState(i: { used_at: Date | null; revoked_at: Date | null; expires_at: Date }, now: Date): InvitationState {
   if (i.used_at) return "used";
@@ -67,7 +77,7 @@ export async function listMembers(supabase: Supabase): Promise<Member[]> {
 export async function listInvitations(supabase: Supabase, now: Date): Promise<Invitation[]> {
   const { data, error } = await supabase
     .from("invitations")
-    .select("id, email, role, created_at, expires_at, used_at, revoked_at, bootstrap")
+    .select("id, email, role, created_at, expires_at, used_at, revoked_at, bootstrap, used_by")
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) fail("zaproszenia", error);
@@ -82,7 +92,14 @@ export async function listInvitations(supabase: Supabase, now: Date): Promise<In
       expiresAt: i.expires_at,
       state: invitationState(i, now),
       bootstrap: i.bootstrap,
+      usedBy: i.used_by,
     }));
+}
+
+// Konta z wykorzystanego zaproszenia startowego: roli i stanu nie zmienia żaden admin (migracja
+// f8_protect_bootstrap_admin), więc ekran nie pokazuje przy nich formularzy.
+export function bootstrapAccountIds(invitations: Invitation[]): Set<string> {
+  return new Set(invitations.flatMap((i) => (i.bootstrap && i.usedBy ? [i.usedBy] : [])));
 }
 
 export async function listAllowedDomains(supabase: Supabase): Promise<string[]> {

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
-import { listAllowedDomains, listInvitations, listMembers, type InvitationState } from "@/lib/admin/users";
+import { bootstrapAccountIds, listAllowedDomains, listInvitations, listMembers, type InvitationState } from "@/lib/admin/users";
 import { ROLE_LABELS, getViewer } from "@/lib/auth/viewer";
 import type { Tone } from "@/lib/reservations/status";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +42,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const [members, invitations, domains] = await Promise.all([listMembers(supabase), listInvitations(supabase, now), listAllowedDomains(supabase)]);
   const open = invitations.filter((i) => i.state === "open");
   const history = invitations.filter((i) => i.state !== "open");
+  const bootstrap = bootstrapAccountIds(invitations);
 
   const success = query.zaproszono
     ? "Zaproszenie zapisane. Osoba loguje się przez Google tym adresem i dostaje rolę."
@@ -106,6 +107,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <ul className="flex flex-col gap-3">
           {members.map((m) => {
             const self = m.id === viewer.id;
+            const owner = bootstrap.has(m.id);
             return (
               <li key={m.id} className={`${cardClass} flex flex-col gap-3 p-4`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -116,10 +118,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   <div className="flex flex-wrap gap-1.5">
                     {m.role && <Badge tone={m.role === "admin" ? "accent" : "muted"}>{ROLE_LABELS[m.role]}</Badge>}
                     {!m.active && <Badge tone="danger">Wyłączone</Badge>}
+                    {owner && <Badge tone="muted">Konto startowe</Badge>}
                     {self && <Badge tone="ok">Ty</Badge>}
                   </div>
                 </div>
-                {!self && (
+                {owner && !self && <p className="text-xs text-muted">Konto właściciela floty: rolę i stan zmienia tylko właściciel bazy.</p>}
+                {!self && !owner && (
                   <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
                     <RoleForm id={m.id} role={m.role} />
                     <ActiveForm id={m.id} active={m.active} />
