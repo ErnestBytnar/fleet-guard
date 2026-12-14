@@ -42,8 +42,9 @@ export const TessieList = z.object({ results: z.array(z.unknown()).max(5000) });
 
 export const TessieState = z.object({
   vehicle_state: z.object({
-    // Jednostka nieopisana w dokumentacji; przyjmujemy mile (D-012), konwersja w map.ts.
-    odometer: z.number().min(0).max(10_000_000),
+    // Jednostka nieopisana w dokumentacji; przyjmujemy mile (D-012), konwersja w map.ts. Limit = 9 999 999 km
+    // (limit bazy w record_tessie_sync): większa wartość odrzucałaby całą paczkę przy każdej synchronizacji.
+    odometer: z.number().min(0).max(6_213_711),
     // Przykład w dokumentacji ma 13 cyfr (milisekundy).
     timestamp: z.number().int().positive(),
   }),

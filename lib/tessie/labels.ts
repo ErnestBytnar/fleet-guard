@@ -10,7 +10,8 @@ export const SYNC_ERROR_LABELS: Record<string, string> = {
   timeout: "Tessie nie odpowiedziało na czas.",
   http_error: "Tessie odrzuciło zapytanie.",
   invalid_response: "Odpowiedź Tessie ma nieoczekiwany format.",
-  unknown_vin: "Żadne auto w Fleet Guard nie ma VIN-u z konfiguracji Tessie.",
+  unknown_vin: "Żadne aktywne auto w Fleet Guard nie ma VIN-u z konfiguracji Tessie.",
+  rejected_batch: "Baza odrzuciła dane z Tessie (wartości spoza zakresu albo identyfikator innego auta).",
   unexpected: "Nieoczekiwany błąd synchronizacji.",
 };
 

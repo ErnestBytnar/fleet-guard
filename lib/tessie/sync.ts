@@ -41,8 +41,12 @@ export type SyncRun = z.infer<typeof SyncRun>;
 
 export type SyncResult = { ok: true; run: SyncRun } | { ok: false; code: string; run: SyncRun | null };
 
+class BatchRejected extends Error {}
+
 async function record(db: SupabaseClient, payload: Record<string, unknown>): Promise<SyncRun> {
   const { data, error } = await db.rpc("record_tessie_sync", { p_run: payload });
+  // 22023: baza odrzuciła paczkę (dane spoza zakresu, external_id innego auta). Pozostałe błędy przechodzą dalej.
+  if (error?.code === "22023") throw new BatchRejected();
   if (error) throw new Error(`record_tessie_sync: ${error.code ?? "?"}`);
   // numeric z bazy przychodzi jako liczba albo tekst (zależnie od precyzji).
   const row = data as Record<string, unknown>;
@@ -81,13 +85,22 @@ export async function syncTessie(deps: SyncDeps, trigger: SyncTrigger): Promise<
 
   const drives = mapDrives(drivesRaw);
   const charges = mapCharges(chargesRaw, deps.company);
-  const run = await record(deps.db, {
-    ...base,
-    error_code: null,
-    records_invalid: drives.invalid + charges.invalid,
-    drives: anchorOdometer(drives.drives, odometer),
-    charges: charges.charges,
-    reading,
-  });
+  const records_invalid = drives.invalid + charges.invalid;
+  let run: SyncRun;
+  try {
+    run = await record(deps.db, {
+      ...base,
+      error_code: null,
+      records_invalid,
+      drives: anchorOdometer(drives.drives, odometer),
+      charges: charges.charges,
+      reading,
+    });
+  } catch (error) {
+    if (!(error instanceof BatchRejected)) throw error;
+    // Odrzucona paczka zostaje w historii (inaczej admin widziałby tylko ogólny błąd przy każdej synchronizacji).
+    const failed = await record(deps.db, { ...base, error_code: "rejected_batch", records_invalid });
+    return { ok: false, code: "rejected_batch", run: failed };
+  }
   return run.status === "ok" ? { ok: true, run } : { ok: false, code: run.error_code ?? "failed", run };
 }

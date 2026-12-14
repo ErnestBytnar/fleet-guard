@@ -173,3 +173,12 @@ describe("budżet czasu synchronizacji (przegląd F7, M1)", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("rozmiar odpowiedzi (przegląd F7, L3)", () => {
+  it("odpowiedź ponad limit: invalid_response bez parsowania", async () => {
+    const big = new Response("x".repeat(2_000), { status: 200, headers: { "content-length": "2000" } });
+    expect(await codeOf(client([big], { maxBytes: 1_000 }).c.drives(VIN, FROM, TO))).toBe("invalid_response");
+    const noLength = new Response(JSON.stringify({ results: ["y".repeat(2_000)] }), { status: 200 });
+    expect(await codeOf(client([noLength], { maxBytes: 1_000 }).c.drives(VIN, FROM, TO))).toBe("invalid_response");
+  });
+});

@@ -15,7 +15,13 @@ export type TessieRunResult =
   | { ok: false; reason: "not_configured" | "sync_failed" | "failed"; code?: string };
 
 export async function runTessieSync(trigger: SyncTrigger): Promise<TessieRunResult> {
-  const config = tessieConfig();
+  let config: ReturnType<typeof tessieConfig>;
+  try {
+    config = tessieConfig();
+  } catch {
+    // Np. tryb mock bez poprawnego NEXT_PUBLIC_SITE_URL (przegląd F7, L5): brak konfiguracji, nie błąd 500.
+    config = null;
+  }
   // Klucz secret: dane Tesli dotyczą wszystkich rezerwacji (przypisanie przejazdu do rezerwacji innej osoby),
   // a zapis do tabel Tesli ma wyłącznie public.record_tessie_sync() z EXECUTE dla service_role. Sesja admina
   // nie może tego zrobić: dane z auta nie powstają ani nie znikają z ręki użytkownika (Z-07).

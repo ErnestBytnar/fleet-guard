@@ -41,6 +41,8 @@ export type TessieClientOptions = {
   // po nim, nie startuje. Funkcja na Vercelu ma limit czasu; przerwana nie zapisałaby wpisu w historii.
   deadline?: number;
   clock?: () => number;
+  // Największa odpowiedź (bajty); większa to invalid_response bez parsowania. Domyślnie 5 MB.
+  maxBytes?: number;
 };
 
 export type TessieClient = {
@@ -77,6 +79,7 @@ export function createTessieClient(options: TessieClientOptions): TessieClient {
   const maxDelayMs = options.maxDelayMs ?? 20_000;
   const baseDelayMs = options.baseDelayMs ?? 1_000;
   const clock = options.clock ?? Date.now;
+  const maxBytes = options.maxBytes ?? 5_000_000;
   const deadline = options.deadline ?? Number.POSITIVE_INFINITY;
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
 
@@ -99,8 +102,14 @@ export function createTessieClient(options: TessieClientOptions): TessieClient {
           redirect: "error",
         });
         if (response.ok) {
+          if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+            await response.body?.cancel().catch(() => undefined);
+            throw new TessieError("invalid_response");
+          }
+          const text = await response.text();
+          if (text.length > maxBytes) throw new TessieError("invalid_response");
           try {
-            return await response.json();
+            return JSON.parse(text) as unknown;
           } catch {
             throw new TessieError("invalid_response");
           }
