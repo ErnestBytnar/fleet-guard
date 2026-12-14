@@ -125,6 +125,10 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 
 ## Zmiany względem analizy
 
+- **Nowa reguła R-09 „zwrot po czasie”** (D-034; analiza §4 ma R-01–R-08): alert przy zwrocie ponad 30 min po końcu
+  rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu i przy zwrocie wpisanym przez inną osobę (admin). Do tego
+  przedział wydanie–zwrot pokrywa zdarzenia najwyżej do początku następnej rezerwacji auta, a okres rezerwacji nie
+  pokrywa zdarzeń, gdy auto jest wydane komuś innemu. Dane zadania nie wywołują R-09 (golden: nadal 9 alertów).
 - **Domeny firmowe (`allowed_domains`) zmienia tylko właściciel bazy** (SQL Editor), a nie administrator w aplikacji
   (plan zakładał, że admin zarządza obiema listami dostępu, D-026). Domena to konfiguracja wdrożenia, zmienia się
   rzadko, a każda funkcja wołana przez API to dodatkowa powierzchnia ataku. Admin widzi listę domen; zmiany trafiają

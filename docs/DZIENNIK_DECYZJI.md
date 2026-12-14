@@ -26,8 +26,25 @@
 
 ## Wpisy
 
+### D-034: R-09 „zwrot po czasie” i pokrycie przedziałem użycia do następnej rezerwacji
+- Data: 2026-12-14 | Faza: 6 | Status: PRZYJĘTA
+- Kontekst: przegląd bezpieczeństwa F5–F6 (W-1): auto niezwrócone w systemie pokrywało zdarzenia bez końca, więc
+  prywatny przejazd, ładowanie albo tankowanie przy spóźnionym zwrocie nie dawał alertu.
+- Decyzja:
+  - przedział użycia (wydanie–zwrot) pokrywa zdarzenia najwyżej do początku następnej nieanulowanej rezerwacji auta;
+  - okres rezerwacji (±30 min) nie pokrywa zdarzenia, gdy auto jest wtedy wydane w innej rezerwacji (następna
+    osoba nie mogła go odebrać, FG014): zdarzenie w nakładaniu zostaje bez przypisania (alert) [decyzja AI
+    w trakcie wdrożenia, do potwierdzenia];
+  - R-09: alert przy zwrocie ponad 30 min po końcu rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu
+    (osobny klucz) i zawsze przy zwrocie wpisanym przez inną osobę (admin); ta osoba jest powiązana (Z-07);
+    alert wymienia tankowania, przejazdy i ładowania od końca rezerwacji;
+  - klucz secret czyta `vehicle_usages.checked_in_by` (bez powodu zwrotu).
+- Dlaczego: zamyka W-1 bez przypisywania zdarzeń osobie, która auta nie miała.
+- Koszt / ryzyko: więcej alertów przy przedłużonych wyjazdach bez przesunięcia rezerwacji.
+- Ślad: migracje `f6_coverage_until_next_reservation`, `f6_rules_checked_in_by`; `lib/rules/r09-late-return.ts`.
+
 ### D-033: F5–F6: import i eksport CSV, silnik reguł, alerty (decyzje do akceptacji)
-- Data: 2026-12-14 | Faza: 5–6 | Status: PROPOZYCJA
+- Data: 2026-12-14 | Faza: 5–6 | Status: PRZYJĘTA (2026-12-14)
 - Kontekst: F5 (import i eksport CSV) i F6 (reguły R-01–R-08, alerty, golden) według planu i analizy §4; drobne
   decyzje podjęte w trakcie, do zatwierdzenia.
 - Decyzje:

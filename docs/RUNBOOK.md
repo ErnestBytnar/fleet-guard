@@ -29,13 +29,14 @@ Commit z nową migracją nie trafia na `main`, dopóki migracja nie jest na prod
 
 ## Wdrożenie F5–F6 (import CSV, reguły, alerty)
 
-Cztery nowe migracje: `20261213225643_f5_fuel_import`, `20261213230931_f6_alert_recording`,
-`20261213232819_f6_coverage_actual_usage`, `20261213234210_f6_review_import_numbers`. Dopisują obiekty, podmieniają
+Sześć nowych migracji: `20261213225643_f5_fuel_import`, `20261213230931_f6_alert_recording`,
+`20261213232819_f6_coverage_actual_usage`, `20261213234210_f6_review_import_numbers`,
+`20261213235354_f6_coverage_until_next_reservation`, `20261213235651_f6_rules_checked_in_by`. Dopisują obiekty, podmieniają
 funkcje i dodają CHECK `<> NaN` na `fuel_transactions` (tabela na produkcji jest pusta albo bez NaN); stara wersja
 aplikacji (F4) działa na nowej bazie.
 
 1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`.
-2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te cztery migracje; potem `pnpm supabase db push`.
+2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te sześć migracji; potem `pnpm supabase db push`.
 3. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`: nowe wiersze (EXECUTE na
    `record_alerts` tylko `service_role`, na `import_fuel_transactions` tylko `authenticated`, kolumny rezerwacji
    czytane kluczem secret bez `purpose`) mają `ok = true`.

@@ -90,7 +90,7 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   (mógłby nachodzić na następną). Pokrycie zdarzenia to okres ±30 min albo rzeczywisty przedział wydanie–zwrot
   z `vehicle_usages` (auto niezwrócone: bez końca), zawsze z `period_set_at` wcześniejszym niż zdarzenie; przy kilku
   kandydatach wygrywa rezerwacja z wydanym autem (`private.covering_reservation`, `lib/rules/coverage.ts`).
-  **Otwarte (przegląd F5–F6, W-1, do decyzji):** auto niezwrócone w systemie pokrywa zdarzenia bez końca, więc przejazd,
+  **Zamknięte w D-034 (przegląd F5–F6, W-1; R-09 i pokrycie do następnej rezerwacji). Opis problemu:** auto niezwrócone w systemie pokrywa zdarzenia bez końca, więc przejazd,
   ładowanie albo tankowanie w czasie spóźnionego zwrotu nie daje R-02, R-06 ani R-07, a reguły „zwrot po czasie”
   nie ma. Także `admin_check_in` za kogoś, kto zapomniał o zwrocie, przypisuje mu zdarzenia do chwili zwrotu przez
   admina. Propozycje: R-09 „zwrot po czasie” (alert przy zwrocie > 30 min po końcu okresu, zawsze przy zwrocie
