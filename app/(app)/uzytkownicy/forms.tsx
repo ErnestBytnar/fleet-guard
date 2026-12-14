@@ -90,7 +90,7 @@ export function ActiveForm({ id, active }: { id: string; active: boolean }) {
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="active" value={active ? "false" : "true"} />
-      <SubmitButton variant={active ? "danger" : "secondary"} size="md" pendingLabel="Zapis…">
+      <SubmitButton variant="secondary" size="md" pendingLabel="Zapis…">
         {active ? "Wyłącz konto" : "Włącz konto"}
       </SubmitButton>
       {state?.error && <Notice tone="error" title={state.error} />}
