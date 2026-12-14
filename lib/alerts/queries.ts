@@ -143,7 +143,27 @@ const Charge = z.object({
   charger_type: z.enum(["company", "supercharger", "other"]),
 });
 
+// Wydanie i zwrot (R-04, R-05, R-09): kto wpisał zwrot i powód zwrotu przez admina (RLS: admin i księgowość).
+const Usage = z.object({
+  id: z.guid(),
+  checked_out_at: date,
+  checked_in_at: date.nullable(),
+  admin_check_in_reason: z.string().nullable(),
+  returner: Person.nullable(),
+  reservation: z.object({ period: z.string().transform((raw) => parseTstzRange(raw)) }),
+});
+
+export type UsageSource = {
+  id: string;
+  checkedOutAt: Date;
+  checkedInAt: Date | null;
+  reservationEnd: Date;
+  returnedBy: string | null;
+  adminReason: string | null;
+};
+
 export type AlertSources = {
+  usages: UsageSource[];
   transactions: z.infer<typeof Transaction>[];
   readings: (Omit<z.infer<typeof Reading>, "recorder"> & { recordedBy: string | null })[];
   drives: z.infer<typeof Drive>[];
@@ -160,13 +180,22 @@ async function rowsByIds<T extends z.ZodType>(supabase: Supabase, table: string,
 }
 
 export async function getAlertSources(supabase: Supabase, evidence: Record<string, unknown>): Promise<AlertSources> {
-  const [transactions, readings, drives, charges] = await Promise.all([
+  const [usages, transactions, readings, drives, charges] = await Promise.all([
+    rowsByIds(supabase, "vehicle_usages", "id, checked_out_at, checked_in_at, admin_check_in_reason, returner:profiles!vehicle_usages_checked_in_by_fkey(display_name, email), reservation:reservations(period)", "checked_out_at", ids(evidence, "usage_ids"), Usage),
     rowsByIds(supabase, "fuel_transactions", "id, occurred_at, card_last4, station, liters, amount_pln, receipt_signature, reservation_id", "occurred_at", ids(evidence, "transaction_ids"), Transaction),
     rowsByIds(supabase, "odometer_readings", "id, read_at, km, source, voided_at, usage_id, recorder:profiles!odometer_readings_recorded_by_fkey(display_name, email)", "read_at", ids(evidence, "reading_ids"), Reading),
     rowsByIds(supabase, "tesla_drives", "id, external_id, started_at, ended_at, distance_km, odometer_start_km, odometer_end_km", "started_at", ids(evidence, "drive_ids"), Drive),
     rowsByIds(supabase, "tesla_charges", "id, external_id, started_at, energy_kwh, cost_pln, charger_type", "started_at", ids(evidence, "charge_ids"), Charge),
   ]);
   return {
+    usages: usages.map((u) => ({
+      id: u.id,
+      checkedOutAt: u.checked_out_at,
+      checkedInAt: u.checked_in_at,
+      reservationEnd: u.reservation.period.end,
+      returnedBy: personName(u.returner),
+      adminReason: u.admin_check_in_reason,
+    })),
     transactions,
     readings: readings.map(({ recorder, ...r }) => ({ ...r, recordedBy: personName(recorder) })),
     drives,

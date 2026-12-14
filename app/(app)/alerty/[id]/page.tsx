@@ -81,7 +81,8 @@ export default async function AlertPage({
     viewer.role === "admin" ? getAlertHistory(supabase, alert.id) : Promise.resolve([]),
   ]);
   const linked = alert.people.some((p) => p.userId === viewer.id);
-  const hasSources = sources.transactions.length + sources.readings.length + sources.drives.length + sources.charges.length > 0;
+  const hasSources =
+    sources.usages.length + sources.transactions.length + sources.readings.length + sources.drives.length + sources.charges.length > 0;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
@@ -125,6 +126,19 @@ export default async function AlertPage({
       {hasSources && (
         <section className={`${cardClass} flex flex-col gap-4 p-5`}>
           <h2 className="text-base font-semibold">Dane źródłowe</h2>
+          {sources.usages.length > 0 && (
+            <Table
+              caption="Wydanie i zwrot auta"
+              head={["Wydanie", "Koniec rezerwacji", "Zwrot w systemie", "Zwrot wpisał(a)", "Powód zwrotu przez admina"]}
+              rows={sources.usages.map((u) => [
+                formatDateTime(u.checkedOutAt),
+                formatDateTime(u.reservationEnd),
+                u.checkedInAt ? formatDateTime(u.checkedInAt) : "bez zwrotu",
+                u.returnedBy ?? "—",
+                u.adminReason ?? "—",
+              ])}
+            />
+          )}
           {sources.transactions.length > 0 && (
             <Table
               caption="Transakcje kartą paliwową"
