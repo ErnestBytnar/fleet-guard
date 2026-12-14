@@ -1,8 +1,9 @@
-// Dekoracja motywu „Licznik”: cyfry w kafelkach i podziałka kilometrów z bursztynową kreską. Celowo same zera i brak
-// wartości na podziałce: strona logowania nie pokazuje żadnych danych, także przykładowych. Animacja tylko przy
+// Dekoracja motywu „Licznik”: cyfry w kafelkach i podziałka kilometrów z bursztynową kreską. Stan licznika jest stałą
+// liczbą dla wyglądu, nie pochodzi z bazy i nie odpowiada żadnemu autu. Animacja tylko przy
 // motion-safe (prefers-reduced-motion: od razu stan końcowy). Ukryte przed czytnikami ekranu: nic nie znaczy.
 
-const DIGITS = 6;
+const READING = "128734"; // dowolny stan licznika, tylko dekoracja
+const DIGITS = READING.length;
 const TICKS = 51; // co 2% szerokości; co piąta dłuższa (podziałka 0–50–100–150–200)
 const MARKS = ["0", "50", "100", "150", "200 km"];
 
@@ -20,7 +21,7 @@ export function Odometer() {
               }`}
             >
               <span className="block motion-safe:animate-roll" style={{ animationDelay: `${last ? 0.32 : i * 0.05}s` }}>
-                0
+                {READING[i]}
               </span>
             </span>
           );
