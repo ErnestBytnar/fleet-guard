@@ -91,6 +91,34 @@ szkice alertów. Bilans baku liczy aplikacja zachłannie (bez solvera); `python3
 porównuje go z programem liniowym z `fuel_bounds.py` (te same wyniki dla danych zadania, nigdy surowszy na 5000
 losowych przypadkach).
 
+## Tesla i Tessie (F7)
+
+Synchronizacja z Tessie raz dziennie (cron Vercel, `vercel.json`, 05:00 UTC) i przyciskiem „Synchronizuj teraz”
+na ekranie **Tessie** (`/tessie`, tylko admin, link z Alertów; tam też historia synchronizacji). Po każdej udanej
+synchronizacji uruchamiają się reguły (R-05, R-06, R-07 dla Tesli).
+
+- **Klient HTTP** (`lib/tessie/client.ts`): token w nagłówku `Authorization`, `distance_format=km`, ponawianie przy
+  429 (zgodnie z `Retry-After`) i 5xx z odstępem wykładniczym; 401/403/404 bez ponawiania. Błąd to krótki kod
+  (np. `rate_limited`) w historii, bez treści odpowiedzi i tokenu.
+- **Allowlista pól** (`lib/tessie/schemas.ts`, `map.ts`): zapisujemy czas, km, licznik, kWh, koszt i typ ładowarki.
+  Współrzędne, adresy, prędkości i stan baterii odrzuca parser; współrzędne ładowania służą tylko do rozpoznania
+  ładowarki firmowej (`TESSIE_COMPANY_LOCATION`). Tabele nie mają kolumn na miejsce (test pgTAP).
+- **Licznik** (D-012): przejazdy nie mają licznika bezwzględnego; odczyt z `/state` (przyjęte mile, × 1,609344)
+  trafia do odczytów `tesla_api` i kotwiczy liczniki przejazdów wstecz (koniec = licznik auta, początek = koniec − km).
+- **Zapis**: `public.record_tessie_sync()` wyłącznie kluczem secret; upsert po `external_id` (ponowna synchronizacja
+  nie tworzy duplikatów), przypisanie przejazdu do rezerwacji, historia w `sync_runs` (czyta tylko admin).
+  Okno: ostatnie 120 dni (horyzont reguł), każde uruchomienie pokrywa poprzednie.
+- **Tryby** (`TESSIE_MODE`): `mock` to atrapa HTTP `/api/mock/tessie/...` z danymi zadania i identyfikatorami seeda
+  (lokalnie synchronizacja rozpoznaje 8 przejazdów i 2 ładowania jako znane, licznik 13 118 km); w produkcji Vercel
+  atrapa jest wyłączona (Z-11). `real` to `api.tessie.com` z `TESSIE_API_TOKEN` i `TESSIE_VIN`. Puste: wyłączone.
+- **Cron**: `GET /api/cron/tessie-sync` z `Authorization: Bearer ${CRON_SECRET}`; bez zmiennej (lub krótszej niż
+  16 znaków) każde żądanie dostaje 401.
+
+Testy: `pnpm test` (`tests/unit/tessie`: ponawianie, 429, brak współrzędnych, mile → km, kotwica),
+`pnpm test:db` (`tessie_sync.test.sql`), `pnpm test:api` (`tessie-sync.test.ts`: atrapa na bazie z seedem daje
+te same liczniki i alerty co golden), `pnpm test:e2e` (przycisk, historia, cron; wymaga `TESSIE_MODE=mock`,
+opcjonalnie `E2E_CRON_SECRET`).
+
 ## Wdrożenie (D-029)
 
 Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
@@ -108,6 +136,8 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
    Node 24.x. `NEXT_PUBLIC_*` trafiają do kodu przy budowaniu, więc ich zmiana wymaga nowego builda.
    Od F6 także `SUPABASE_SECRET_KEY` (klucz secret projektu, tylko Production, oznaczony jako Sensitive): bez niego
    aplikacja działa, ale reguły się nie uruchamiają (import i przycisk „Uruchom reguły” pokazują komunikat).
+   Od F7: `CRON_SECRET`, `TESSIE_MODE`, `TESSIE_API_TOKEN` (Sensitive), `TESSIE_VIN`, `TESSIE_COMPANY_LOCATION`
+   (procedura: [`docs/RUNBOOK.md`](docs/RUNBOOK.md), „Wdrożenie F7”).
 4. Sprawdzenie:
    ```
    pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> \
@@ -125,6 +155,11 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 - Reguły oceniają bieżący miesiąc i trzy poprzednie (Europe/Warsaw). Odczyt licznika sprzed tego zakresu nie
   ogranicza bilansu, więc wynik na brzegu zakresu jest najwyżej łagodniejszy.
 - Seed lokalny ma osoby z arkusza zadania jako fikcyjne konta bez hasła (`*@przyklad.invalid`); produkcja ich nie ma.
+- Tessie: jednostka licznika z `/state` nie jest opisana w dokumentacji; przyjęte mile (D-012) do potwierdzenia na
+  prawdziwym aucie. Waluta kosztu ładowania to ustawienie konta Tessie; przyjęte PLN. Przejazd pominięty przez Tessie
+  przesuwa zakotwiczony licznik wcześniejszych przejazdów.
+- Tessie: na produkcji atrapa jest wyłączona (Z-11), więc bez prawdziwego tokenu i VIN-u synchronizacja tam nie działa;
+  demonstracja synchronizacji odbywa się lokalnie.
 
 ## Zmiany względem analizy
 

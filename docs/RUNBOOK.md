@@ -50,6 +50,40 @@ aplikacji (F4) działa na nowej bazie.
    klucza; eksport CSV z „Raporty” otwiera się w Excelu z polskimi znakami. Dane z importu na produkcji są
    prawdziwe: plik testowy wgrywaj tylko, jeśli firma się na to zgadza (transakcji nie da się usunąć z aplikacji).
 
+## Wdrożenie F7 (Tessie, cron)
+
+Jedna nowa migracja: `20261214142457_f7_tessie_sync`. Dopisuje tabelę `sync_runs`, funkcje
+`public.record_tessie_sync` (EXECUTE tylko `service_role`) oraz `private.sync_instant` i `private.sync_number`; nie zmienia
+istniejących tabel ani funkcji, więc aplikacja F6 działa na nowej bazie.
+
+1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`; `pnpm test:e2e` przy `pnpm dev` z `TESSIE_MODE=mock`.
+2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie tę jedną migrację; potem `pnpm supabase db push`.
+3. **Dane jednorazowe** (SQL Editor), tylko gdy jest prawdziwa Tesla w Tessie: VIN auta, ten sam co `TESSIE_VIN`:
+   ```sql
+   update public.vehicles set tessie_vin = '<VIN z Tessie>' where plate = 'RZ 7777E' and kind = 'ev';
+   select plate, tessie_vin from public.vehicles where kind = 'ev';
+   ```
+4. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`: nowe wiersze F7 (EXECUTE na
+   `record_tessie_sync` tylko `service_role`, RLS na `sync_runs`) mają `ok = true`. Wiersz „Tesla z VIN” jest
+   `true` dopiero po kroku 3; bez prawdziwej Tesli zostaje `false` (oczekiwane).
+5. Vercel → Settings → Environment Variables, środowisko **tylko Production**:
+   - `CRON_SECRET`: losowy, co najmniej 16 znaków (np. `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`),
+     **Sensitive**. Vercel sam wysyła go w nagłówku crona. Bez niego endpoint crona odrzuca każde żądanie (cron nie
+     działa, ale nic nie jest otwarte);
+   - `TESSIE_MODE`: `real` (prawdziwa Tesla) albo brak zmiennej (synchronizacja wyłączona). `mock` w produkcji jest
+     zablokowane w kodzie (Z-11): przycisk pokaże komunikat o braku konfiguracji;
+   - przy `real`: `TESSIE_API_TOKEN` (**Sensitive**, otwiera auto: Z-10, procedura wymiany w SECURITY.md),
+     `TESSIE_VIN`, `TESSIE_COMPANY_LOCATION` (`szerokość,długość[,promień m]` ładowarki firmowej).
+6. `git push` na `main`. Vercel rejestruje cron z `vercel.json` przy wdrożeniu produkcyjnym (Settings → Cron Jobs:
+   `/api/cron/tessie-sync`, `0 5 * * *`).
+7. Sprawdzenie:
+   - `curl -i <adres aplikacji>/api/cron/tessie-sync` → 401 (bez sekretu);
+   - `curl -i <adres aplikacji>/api/mock/tessie/5YJ3E7EA1PF000777/drives` → 404 (atrapa wyłączona w produkcji);
+   - przy `real`: Vercel → Cron Jobs → „Run”, potem ekran **Tessie** w aplikacji: wpis „Zakończona” z liczbami
+     przejazdów; przy błędzie kod (np. „Tessie odrzuciło token”) bez szczegółów technicznych;
+   - pierwsza synchronizacja na prawdziwym aucie: porównaj licznik z historii z licznikiem na ekranie auta.
+     Różnica ×1,609 oznacza, że `/state` podaje kilometry, nie mile (D-012): zgłoś przed kolejną synchronizacją.
+
 ## Cofnięcie
 
 - **Aplikacja:** Vercel, Deployments, poprzedni deployment, „Promote to Production” (rollback). Działa od razu,
