@@ -133,9 +133,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                   <span className="text-sm text-muted">
                     <Nums>{formatRange(a.start, a.end, now)}</Nums>
                   </span>
-                  <span className="line-clamp-2 text-sm text-faint">
-                    <Nums>{a.explanation}</Nums>
-                  </span>
+                  <span className="line-clamp-2 text-sm text-faint tabular-nums">{a.explanation}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-faint">
                     {!filter.status && <Badge tone={ALERT_STATUS_TONES[a.status]}>{ALERT_STATUS_LABELS[a.status]}</Badge>}
                     {LOW_WEIGHT_RULES.has(a.ruleCode) && <Badge tone="muted">słaby sygnał</Badge>}

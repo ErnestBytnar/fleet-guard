@@ -99,7 +99,7 @@ function withShortIds(text: string): React.ReactNode[] {
         {shortId(part)}
       </span>
     ) : (
-      <Nums key={i}>{part}</Nums>
+      part
     ),
   );
 }
@@ -113,7 +113,8 @@ function Explanation({ text }: { text: string }) {
   const main = cut > 0 ? text.slice(0, cut) : text;
   return (
     <>
-      <p className="text-sm leading-relaxed">{withShortIds(main)}</p>
+      {/* Długie zdanie: zwykły krój z równymi cyframi; mono w zdaniu rozrywa „214,0” na „214 , 0”. */}
+      <p className="text-sm leading-relaxed tabular-nums">{withShortIds(main)}</p>
       {ids.size > 0 && (
         <details className="group rounded-xl border border-line text-sm">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
