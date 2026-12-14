@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const runTessieSync = vi.fn();
 vi.mock("@/lib/tessie/run", () => ({ runTessieSync: (...args: unknown[]) => runTessieSync(...args) }));
+const pingDatabase = vi.fn();
+vi.mock("@/lib/supabase/keepalive", () => ({ pingDatabase: (...args: unknown[]) => pingDatabase(...args) }));
 
 const SECRET = "a".repeat(32);
 
 beforeEach(() => {
+  pingDatabase.mockReset();
+  pingDatabase.mockResolvedValue(true);
   runTessieSync.mockReset();
   runTessieSync.mockResolvedValue({ ok: true, run: { drives_new: 0, charges_new: 0, odometer_status: "unchanged" }, alertsNew: 0 });
 });
@@ -55,6 +59,37 @@ describe("cron: Bearer CRON_SECRET", () => {
   });
 });
 
+describe("cron: podtrzymanie projektu Supabase (lekkie zapytanie do bazy)", () => {
+  it("Tessie wyłączone: zapytanie do bazy i 200, synchronizacja pominięta", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    runTessieSync.mockResolvedValue({ ok: false, reason: "not_configured" });
+    const res = await cron(`Bearer ${SECRET}`);
+    expect(pingDatabase).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, database: true, tessie: "disabled" });
+  });
+
+  it("Tessie włączone: zapytanie do bazy też jest", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    await cron(`Bearer ${SECRET}`);
+    expect(pingDatabase).toHaveBeenCalledTimes(1);
+    expect(runTessieSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("baza nie odpowiada: 503", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    pingDatabase.mockResolvedValue(false);
+    runTessieSync.mockResolvedValue({ ok: false, reason: "not_configured" });
+    expect((await cron(`Bearer ${SECRET}`)).status).toBe(503);
+  });
+
+  it("bez sekretu: ani zapytania do bazy, ani synchronizacji", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    expect((await cron()).status).toBe(401);
+    expect(pingDatabase).not.toHaveBeenCalled();
+  });
+});
+
 describe("konfiguracja Tessie", () => {
   async function config() {
     const { tessieConfig } = await import("@/lib/tessie/config");
@@ -67,12 +102,14 @@ describe("konfiguracja Tessie", () => {
     vi.stubEnv("TESSIE_VIN", "");
     vi.stubEnv("VERCEL_ENV", "");
     vi.stubEnv("TESSIE_COMPANY_LOCATION", "");
+    vi.stubEnv("TESSIE_ODOMETER_UNIT", "");
   });
 
   it("mock: atrapa tej aplikacji, prawdziwy token NIE jest wysyłany", async () => {
     vi.stubEnv("TESSIE_MODE", "mock");
     const c = await config();
-    expect(c).toMatchObject({ mode: "mock", baseUrl: "http://127.0.0.1:3000/api/mock/tessie", token: "mock", vin: "5YJ3E7EA1PF000777" });
+    // Atrapa podaje licznik w milach (jak zakłada D-012), więc domyślnie mi.
+    expect(c).toMatchObject({ mode: "mock", baseUrl: "http://127.0.0.1:3000/api/mock/tessie", token: "mock", vin: "5YJ3E7EA1PF000777", odometerUnit: "mi" });
     expect(JSON.stringify(c)).not.toContain("prawdziwy-token-tessie");
   });
 
@@ -82,11 +119,16 @@ describe("konfiguracja Tessie", () => {
     expect(await config()).toBeNull();
   });
 
-  it("real: api.tessie.com z tokenem i VIN-em; bez nich wyłączone", async () => {
+  it("real: api.tessie.com z tokenem, VIN-em i jednostką licznika; bez nich wyłączone", async () => {
     vi.stubEnv("TESSIE_MODE", "real");
     expect(await config()).toBeNull();
     vi.stubEnv("TESSIE_VIN", "5YJ3E7EA1PF000123");
-    expect(await config()).toMatchObject({ mode: "real", baseUrl: "https://api.tessie.com", token: "prawdziwy-token-tessie", company: null });
+    // Bez TESSIE_ODOMETER_UNIT: wyłączone (jednostka /state niepotwierdzona, przegląd F7, M3).
+    expect(await config()).toBeNull();
+    vi.stubEnv("TESSIE_ODOMETER_UNIT", "mile");
+    expect(await config()).toBeNull();
+    vi.stubEnv("TESSIE_ODOMETER_UNIT", "km");
+    expect(await config()).toMatchObject({ mode: "real", baseUrl: "https://api.tessie.com", token: "prawdziwy-token-tessie", company: null, odometerUnit: "km" });
     vi.stubEnv("TESSIE_API_TOKEN", "");
     expect(await config()).toBeNull();
   });

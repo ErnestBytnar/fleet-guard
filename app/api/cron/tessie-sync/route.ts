@@ -1,10 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { pingDatabase } from "@/lib/supabase/keepalive";
 import { runTessieSync } from "@/lib/tessie/run";
 
-// Dzienna synchronizacja z Tessie (D-004; vercel.json → crons). Vercel wysyła nagłówek
-// `Authorization: Bearer ${CRON_SECRET}`. Bez zmiennej CRON_SECRET (albo z za krótką) endpoint odrzuca każde
-// żądanie (.claude/rules/app.md). Porównanie skrótów w stałym czasie. Odpowiedź bez szczegółów błędu.
+// Codzienny cron (D-004; vercel.json → crons). Vercel wysyła nagłówek `Authorization: Bearer ${CRON_SECRET}`.
+// Bez zmiennej CRON_SECRET (albo z za krótką) endpoint odrzuca każde żądanie (.claude/rules/app.md). Porównanie
+// skrótów w stałym czasie. Zawsze: lekkie zapytanie do bazy (podtrzymanie projektu Supabase). Potem synchronizacja
+// z Tessie, jeśli jest skonfigurowana (na produkcji bez Tesli TESSIE_MODE jest puste: tylko zapytanie do bazy).
+// Odpowiedź bez szczegółów błędu.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -26,13 +29,19 @@ export async function GET(request: Request): Promise<Response> {
   if (!authorized(request.headers.get("authorization"))) {
     return Response.json({ ok: false }, { status: 401 });
   }
+  const database = await pingDatabase();
   const result = await runTessieSync({ trigger: "cron" });
+  if (!database) {
+    return Response.json({ ok: false, database: false }, { status: 503 });
+  }
   if (!result.ok) {
-    return Response.json({ ok: false, reason: result.reason, code: result.code ?? null }, { status: result.reason === "not_configured" ? 503 : 502 });
+    if (result.reason === "not_configured") return Response.json({ ok: true, database: true, tessie: "disabled" });
+    return Response.json({ ok: false, database: true, reason: result.reason, code: result.code ?? null }, { status: 502 });
   }
   const { run } = result;
   return Response.json({
     ok: true,
+    database: true,
     drives_new: run.drives_new,
     charges_new: run.charges_new,
     odometer_status: run.odometer_status,
