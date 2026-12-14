@@ -117,8 +117,11 @@ function cleanup() {
   const users = `(select id from auth.users where email like '%@demo-%.test')`;
   // Import i alerty z kroku F5/F6: transakcje kartą 9xxx z importów kont demo i alerty na nie wskazujące.
   const txs = `(select id::text from public.fuel_transactions where import_id in (select id from public.fuel_imports where imported_by in ${users}))`;
+  // R-09 z kroku 13b: alerty wskazujące użycia aut z rezerwacji kont demo.
+  const usages = `(select u.id::text from public.vehicle_usages u join public.reservations r on r.id = u.reservation_id where r.user_id in ${users})`;
   const e2eAlerts = `(select id from public.alerts where closed_by in ${users} or exists (
-                       select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs}))`;
+                       select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs})
+                       or exists (select 1 from jsonb_array_elements_text(coalesce(evidence -> 'usage_ids', '[]')) u where u in ${usages}))`;
   sql(`delete from public.alert_people where alert_id in ${e2eAlerts} or user_id in ${users}`);
   sql(`delete from public.alerts where id in ${e2eAlerts}`);
   sql(`delete from public.fuel_transactions where id::text in ${txs}`);
@@ -287,6 +290,45 @@ try {
   const rerun = await submit(admin, "/alerty", al.html, "Uruchom reguły", {});
   check(rerun.status === 303 && rerun.location?.endsWith("/alerty?nowe=0"), "ponowne uruchomienie reguł: 0 nowych", rerun);
 
+  // 13b. R-09 (D-034): Fabia wydana Janowi 3 dni temu na 2 h, bez zwrotu. Admin wpisuje zwrot za Jana na ekranie
+  // „Auta wydane”; zwrot uruchamia reguły w tle (after), alert R-09 wskazuje admina jako powiązanego.
+  const fabia = vehicles.find((v) => v.name === "Skoda Fabia");
+  const lateRes = crypto.randomUUID();
+  const lateUsage = crypto.randomUUID();
+  const fabiaKm = Math.ceil(Number(sql(`select coalesce(max(km), 0) as km from public.odometer_readings
+                                         where vehicle_id = '${fabia.id}' and voided_at is null`)[0].km)) + 10;
+  sql(`insert into public.reservations (id, vehicle_id, user_id, period, purpose, status, created_at) values
+         ('${lateRes}', '${fabia.id}', '${jan.id}', tstzrange(now() - interval '3 days', now() - interval '3 days' + interval '2 hours', '[)'),
+          'Klient e2e', 'in_use', now() - interval '4 days')`);
+  sql(`insert into public.vehicle_usages (id, reservation_id, checked_out_at, checked_out_by) values
+         ('${lateUsage}', '${lateRes}', now() - interval '3 days', '${jan.id}')`);
+  sql(`insert into public.odometer_readings (vehicle_id, usage_id, read_at, km, source, recorded_by) values
+         ('${fabia.id}', '${lateUsage}', now() - interval '3 days', ${fabiaKm}, 'manual', '${jan.id}')`);
+  const zw = await get(admin, "/zwroty");
+  const zwt = text(zw.html);
+  check(zw.status === 200 && zwt.includes("Auta wydane") && zwt.includes("Skoda Fabia") && zwt.includes("Po czasie"), "admin: ekran aut wydanych, Fabia po czasie", zw);
+  const reason = `Auto na parkingu od piątku, kluczyki w recepcji (e2e ${run}).`;
+  const shortReason = await submit(admin, "/zwroty", zw.html, `value="${lateRes}"`, { km: String(fabiaKm + 120), reason: "krótko" });
+  check(shortReason.status === 200 && text(shortReason.html).includes("co najmniej 10 znaków"), "zwrot przez admina: za krótki powód odrzucony", shortReason);
+  const adminBack = await submit(admin, "/zwroty", zw.html, `value="${lateRes}"`, { km: String(fabiaKm + 120), reason });
+  check(adminBack.status === 303 && adminBack.location?.endsWith("/zwroty?zwrocono=1"), `zwrot przez admina zapisany (${adminBack.ms} ms)`, adminBack);
+  check(sql(`select checked_in_by from public.vehicle_usages where id = '${lateUsage}'`)[0]?.checked_in_by === admin.id, "zwrot: autor zwrotu = admin");
+  let r09 = [];
+  for (let i = 0; i < 40 && r09.length === 0; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    r09 = sql(`select id from public.alerts where rule_code = 'R-09' and evidence -> 'usage_ids' ? '${lateUsage}'`);
+  }
+  check(r09.length === 1, "zwrot przez admina uruchomił reguły: jeden alert R-09");
+  const r09page = await get(admin, `/alerty/${r09[0]?.id}`);
+  const r09t = text(r09page.html);
+  check(
+    r09page.status === 200 && r09t.includes("Zwrot auta po czasie albo wpisany przez inną osobę") && r09t.includes("Wydanie i zwrot auta") &&
+      r09t.includes(reason) && r09t.includes("Ten alert dotyczy Ciebie."),
+    "R-09: szczegóły z wydaniem i zwrotem, powodem; admin powiązany nie zamknie sam",
+    r09page,
+  );
+  check((await get(jan, "/zwroty")).status === 307, "pracownik: /zwroty przekierowuje");
+
   // 14. Księgowość: alerty bez zamykania, raporty i eksport odporny na formuły
   const accA = await get(acc, `/alerty/${alertId}`);
   const accAt = text(accA.html);
@@ -301,6 +343,7 @@ try {
   check(body.includes(`"'=HYPERLINK(""http://zly.example"";""Shell"")"`) && body.includes(";30,00;180,00;"), "eksport: formuła zneutralizowana, liczby z przecinkiem");
   const accImp = await get(acc, "/import");
   check(accImp.status === 307, "księgowość: brak ekranu importu");
+  check((await get(acc, "/zwroty")).status === 307, "księgowość: brak ekranu zwrotów");
 
   // 15. Pracownik: bez alertów, raportów i eksportu
   check((await get(jan, "/alerty")).status === 307 && (await get(jan, "/raporty")).status === 307, "pracownik: /alerty i /raporty przekierowują");
