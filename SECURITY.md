@@ -1,7 +1,14 @@
 # SECURITY.md: Fleet Guard
 
-> Szkic z fazy analizy (F1), uzupełniony po F3 (role, dziennik, RLS, testy), F4 (wydanie, zwrot, licznik, progi) i F5–F6 (import i eksport CSV, reguły, alerty). Pełne sekcje „co zabezpieczyłem”
-> i „co świadomie pominąłem” powstaną w F8. Skrócona wersja (12 zagrożeń o priorytecie K i W) jest w `docs/analiza.md` §5.
+Wersja końcowa (F8). Model zagrożeń powstał w analizie (skrócona wersja: 12 zagrożeń K i W w `docs/analiza.md` §5)
+i był uzupełniany po przeglądzie bezpieczeństwa każdej fazy (F3–F8). Zasada: **granicą bezpieczeństwa jest Postgres**
+(RLS, constrainty, triggery, uprawnienia, funkcje z kontrolą roli); aplikacja Next.js to wygoda i walidacja wejścia.
+
+Spis: [Model zagrożeń](#model-zagrożeń) · [Co zabezpieczyłem](#co-zabezpieczyłem) ·
+[Co świadomie pominąłem i dlaczego](#co-świadomie-pominąłem-i-dlaczego) ·
+[Konfiguracja produkcji](#konfiguracja-produkcji-poza-repozytorium-d-029) ·
+[Ryzyka szczątkowe](#ryzyka-szczątkowe-i-świadome-ograniczenia-f3-d-030-f4-d-032-f5f6-f7-d-035-f8) ·
+[Wymiana tokenu Tessie](#procedura-wymiany-tokenu-tessie)
 
 ## Model zagrożeń
 
@@ -11,7 +18,7 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 
 | ID | Aktor | Zagrożenie | Pr. | Zabezpieczenie | Test |
 |---|---|---|---|---|---|
-| Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`, zaproszenie, zmiana e-maila) | K | role tylko w `user_roles`, bez uprawnień zapisu dla ról API (także `service_role`); zmiana wyłącznie przez `public.admin_set_role()` (aktywny admin, nie własna rola, zawsze zostaje aktywny admin, D-017); zaproszenia tylko przez `admin_invite()`; rola i członkostwo nadawane raz przy utworzeniu konta, związane z `user_id`, nie z e-mailem (W2), i tylko gdy konto spełnia warunki hooka; roli nie czytamy z `user_metadata` (meta-test polityk). Ryzyko szczątkowe: klucz secret przejmie konto przez Auth Admin API (niżej) | pgTAP `roles_invitations`; API `permissions.test.ts`: UPDATE, upsert, RPC, `user_metadata`, zaproszenie, PATCH profilu, zmiana e-maila |
+| Z-01 | pracownik | nadaje sobie rolę (UPDATE/INSERT w `user_roles`, RPC, `user_metadata`, zaproszenie, zmiana e-maila) | K | role tylko w `user_roles`, bez uprawnień zapisu dla ról API (także `service_role`); zmiana wyłącznie przez `public.admin_set_role()` (aktywny admin, nie własna rola, zawsze zostaje aktywny admin, D-017); zaproszenia tylko przez `admin_invite()` (ekran `/uzytkownicy` tylko woła te funkcje); rola i członkostwo nadawane raz przy utworzeniu konta, związane z `user_id`, nie z e-mailem (W2), i tylko gdy konto spełnia warunki hooka; roli nie czytamy z `user_metadata` (meta-test polityk). Ryzyko szczątkowe: klucz secret przejmie konto przez Auth Admin API (niżej) | pgTAP `roles_invitations`; API `permissions.test.ts`: UPDATE, upsert, RPC, `user_metadata`, zaproszenie, PATCH profilu, zmiana e-maila |
 | Z-02 | zewnętrzny | logowanie kontem spoza firmy | K | tylko Google z `email_verified = true` (D-028); hook `before_user_created` domyślnie odrzuca; `allowed_domains` lub `invitations`; bez `hd` w adresie logowania (D-027 A). Ryzyko szczątkowe: zwykłe konto Google założone na adres firmowy (np. były pracownik, wspólna skrzynka) ma `email_verified = true` i przechodzi ścieżkę domenową; warunek na claim `hd` (Workspace) dodamy po poznaniu domeny, do tego czasu łagodzi je `is_active` (F3) | pgTAP hooka: domena, zaproszenie, obca, brak e-maila, `email_verified` (false, brak, zły typ, złe miejsce); API `pnpm test:api` (obca 403, dozwolona 200); produkcja `pnpm check:prod-auth` + logowanie kontem bez zaproszenia (D-029) |
 | Z-03 | pracownik | odczyt cudzych liczników i paliwa | W | RLS: rezerwacje, użycia, liczniki, paliwo, przejazdy i ładowania tylko własne (przez rezerwację); zajętość przez funkcję `vehicle_availability()` (`SECURITY DEFINER`, zwraca tylko auto i okres, najwyżej 62 dni) | pgTAP `fleet_rls`; API: filtr po cudzym `id` i `user_id`, liczniki, paliwo, zajętość bez osoby |
 | Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | odczyty tylko przez `check_out()`/`check_in()` (rola bez INSERT na tabeli); trigger z blokadą auta: odczyt nie niższy niż wcześniejsze i nie wyższy niż późniejsze, przyrost najwyżej 1000 km na rozpoczętą dobę [Z], bez odczytów z przyszłości; odczyt niezmienny (także dla właściciela bazy), błędny unieważnia admin z powodem, nie własny (`void_odometer_reading()`); Tesla: łańcuch tylko z API, wpis ręczny to deklaracja do porównania (R-05); R-04 (luka między użyciami). Komunikat o cofnięciu nie podaje cudzego stanu licznika (Z-03); odczyt wyższy niż późniejszy ma osobny kod (FG025, D-032) | pgTAP `reservations_usage`; API `reservations.test.ts` (cofnięcie, 999 999, bezpośredni zapis, unieważnienie); unit R-04 |
@@ -20,17 +27,63 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 | Z-07 | admin | zamyka alert bez uzasadnienia albo we własnej sprawie | W | zamknięcie tylko przez `close_alert()`: komentarz 10–2000 znaków (`CHECK`); **admin nie zamyka alertu, w którym jest osobą powiązaną** (zasada dwóch par oczu, w firmie co najmniej 2 adminów); alertów nie da się usunąć; księgowość widzi zamknięte alerty z komentarzem. Ryzyko szczątkowe: drugie konto admina (niżej) | pgTAP `fleet_rls`; API |
 | Z-08 | pracownik, księgowość | wgląd w alerty o innych (stygmatyzacja) | W | alerty widzi tylko admin i księgowość; **pracownik nie widzi alertów, także o sobie**: alert to hipoteza, a dostęp do własnych danych daje wniosek z RODO | API |
 | Z-09 | admin, klucz secret | edycja lub usunięcie dziennika zmian | K | wpisy dopisuje tylko trigger; role API (także `service_role`) bez INSERT/UPDATE/DELETE/TRUNCATE, odczyt tylko admin; triggery blokują UPDATE/DELETE/TRUNCATE także właścicielowi bazy; TRUNCATE tabel audytowanych zablokowany (omijałby dziennik); łańcuch hashy z głową w `private.audit_chain_head`, `verify_audit_chain()`. Nie chroni przed właścicielem bazy (niżej) | pgTAP `audit_log` (także `safeupdate` jak w PostgREST); API: admin i klucz secret |
-| Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej). Klucz secret = pełne przejęcie kont przez Auth Admin API, mimo braku zapisu do ról w bazie (niżej) | test: brak nazw sekretów w kodzie dla przeglądarki |
+| Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej). Klucz secret = pełne przejęcie kont przez Auth Admin API, mimo braku zapisu do ról w bazie (niżej) | unit `security/secrets-server-only` (sekret tylko w module `server-only` albo route handlerze, bez `NEXT_PUBLIC_`, mutacja wywraca test); skan historii gitleaks czysty (F8) |
 | Z-11 | zewnętrzny, konfiguracja | cron bez sekretu; atrapa Tessie w produkcji | W | `Bearer CRON_SECRET`, odrzucenie przy braku zmiennej; atrapa wyłączona przy `VERCEL_ENV=production` (konfiguracja i endpoint), na produkcji `TESSIE_MODE` puste | unit (`tests/unit/tessie/cron-and-config.test.ts`, `mock-api.test.ts`), e2e |
 | Z-12 | pracownik, operator kart | formuła w polu tekstowym (cel rezerwacji, imię z Google, stacja z pliku operatora) trafia do eksportu CSV | Ś | eksport wyłącznie przez `lib/csv/export`: apostrof przed tekstem zaczynającym się od `= + - @`, tabulatora, CR, LF (także po spacjach i w pełnej szerokości), nagłówki też; liczby i daty formatujemy sami, bez apostrofu; eksport tylko dla admina i księgowości, sesją (RLS) | unit `csv/export`, `reports/exports`; e2e (formuła w stacji z importu → eksport) |
 | Z-13 | admin | manipulacja importem (pominięcie, podmiana, duplikaty) | Ś | import tylko przez `import_fuel_transactions()` (aktywny admin), tylko dopisuje (bez UPDATE/DELETE dla ról API, TRUNCATE zablokowany); wiersze walidowane ponownie w bazie; klucz naturalny (auto, karta, chwila, litry, kwota) blokuje duplikaty także między plikami; historia importów ze skrótem SHA-256, autorem i błędami z numerami linii (`fuel_imports`, `fuel_import_errors`), transakcje w dzienniku zmian; wiersze podejrzane importowane i oceniane regułami (R-01, R-02, R-08) | pgTAP `fuel_import`; unit parser i `fuel/import-file`; e2e (ten sam plik 2×) |
-| Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne | unit |
-| Z-15 | system | dane osobowe do zewnętrznego modelu AI | Ś | podsumowanie alertu bez danych osobowych albo bez zewnętrznego modelu (§7) | unit |
-| Z-16 | pracownik | XSS przez pola tekstowe | Ś | React escapuje tekst, bez `dangerouslySetInnerHTML`, CSP | unit |
-| Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w każdej polityce i w `has_role()` (ważny JWT nic nie daje); `admin_set_active()` (nie własne konto, zawsze zostaje aktywny admin); auto, którego wyłączona osoba nie zwróciła, zwraca admin przez `admin_check_in()` z powodem i licznikiem (nie własną rezerwację; D-032); zaproszenia wygasają i można je unieważnić | pgTAP `roles_invitations`, `fleet_rls`; API |
+| Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne; współrzędne ładowania tylko do rozpoznania ładowarki firmowej, nie są zapisywane | unit `tessie/map`, `tessie/sync`; pgTAP `tessie_sync` (brak kolumn na miejsce) |
+| Z-15 | system | dane osobowe do zewnętrznego modelu AI | Ś | **nie dotyczy:** podsumowania alertu przez AI świadomie nie zbudowaliśmy (D-018, analiza §7); aplikacja nie łączy się z żadnym modelem | – |
+| Z-16 | pracownik, operator kart | XSS przez pola tekstowe (cel, imię z Google, stacja i podpis z pliku) | Ś | React escapuje tekst; w kodzie nie ma `dangerouslySetInnerHTML`; ciasteczka sesji `HttpOnly`; dane z bazy walidowane schematem. **CSP i nagłówki przeciw osadzaniu w ramce nie są ustawione** (niżej, „Co świadomie pominąłem”) | brak osobnego testu XSS (escapowanie Reacta); `session-cookies` (atrybuty ciasteczek) |
+| Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w każdej polityce i w `has_role()` (ważny JWT nic nie daje); `admin_set_active()` (ekran `/uzytkownicy`; nie własne konto, zawsze zostaje aktywny admin); auto, którego wyłączona osoba nie zwróciła, zwraca admin przez `admin_check_in()` z powodem i licznikiem (nie własną rezerwację; D-032); zaproszenia wygasają i można je unieważnić | pgTAP `roles_invitations`, `fleet_rls`; API; e2e (wyłączone konto: „Brak dostępu” przy ważnej sesji) |
 | Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
 | Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | domyślne uprawnienia Supabase w `public` cofnięte (dostęp tylko jawnym GRANT); meta-testy pgTAP w CI (job `db`): RLS i polityki, zero uprawnień `anon`/PUBLIC (także kolumnowych), funkcje tylko z listy dozwolonych, `search_path = ''`, polityki z `is_active_member()` bez metadanych, Realtime i Storage | pgTAP `meta_security` (mutacja: tabela bez RLS, widok, funkcja wywracają 8 z 14) |
-| Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05 | — |
+| Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05; import do 1 MB; odpowiedź Tessie z limitem rozmiaru. Własnego limitu zapytań do API nie ma (niżej) | pgTAP (FG004) |
+
+## Co zabezpieczyłem
+
+Według warstw; szczegóły i testy w tabeli wyżej.
+
+- **Dostęp:** tylko Google z potwierdzonym adresem; hook `before_user_created` domyślnie odrzuca; domena
+  z `allowed_domains` albo zaproszenie z rolą (jedno otwarte na adres, wygasa, unieważnialne); członkostwo
+  i rola wiązane z `user_id` raz, przy utworzeniu konta; `is_active` w każdej polityce (Z-01, Z-02, Z-17).
+- **Role:** tylko `user_roles`, bez zapisu dla ról API (także `service_role`); zmiana wyłącznie
+  `admin_set_role()`: aktywny admin, nie własna rola, zawsze zostaje aktywny admin; nigdy z `user_metadata`.
+  Ataki: UPDATE, upsert, RPC, metadane, PATCH profilu, zmiana e-maila, zaproszenie, w testach API (Z-01, Z-18).
+- **Dane:** RLS na każdej tabeli `public` (meta-test); pracownik widzi rezerwacje, użycia, liczniki, paliwo,
+  przejazdy i ładowania tylko swoje, zajętość przez funkcję zwracającą auto i okres; alerty tylko admin
+  i księgowość; domyślne uprawnienia Supabase w `public` cofnięte; funkcje w `public` tylko z listy meta-testu,
+  pomocnicze w `private` (Z-03, Z-08, Z-19).
+- **Niezmienniki:** zakaz nakładania rezerwacji (`EXCLUDE`), progi długości i liczby rezerwacji, brak rezerwacji
+  wstecz, statusy tylko przez funkcje, licznik monotoniczny z limitem doby i bez odczytów z przyszłości, odczyt
+  niezmienny (unieważnia admin z powodem), Tesla: licznik tylko z API (Z-04, Z-05, Z-06).
+- **Dziennik:** tylko trigger dopisuje; brak zapisu dla ról API; UPDATE/DELETE/TRUNCATE blokowane triggerami także
+  dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
+  profile, zaproszenia, domeny, auta, karty, importy, transakcje i alerty (Z-09).
+- **Alerty:** zamknięcie tylko z komentarzem 10–2000 znaków, nie we własnej sprawie, bez usuwania; zapis alertów
+  tylko kluczem secret przez `record_alerts()` (Z-07).
+- **Wejście i wyjście:** import walidowany w aplikacji i ponownie w bazie, duplikaty blokuje klucz naturalny;
+  eksport CSV z neutralizacją formuł; każde wejście Server Action i route handlera przez zod; komunikaty bez
+  szczegółów technicznych i bez cudzych danych (Z-12, Z-13).
+- **Sekrety i Tessie:** klucz secret, token Tessie i `CRON_SECRET` tylko w modułach `server-only`; token tylko
+  w nagłówku; cron odrzuca żądania bez sekretu; atrapa wyłączona na produkcji; allowlista pól bez lokalizacji
+  (Z-10, Z-11, Z-14).
+- **Logowanie:** PKCE, powrót tylko na `NEXT_PUBLIC_SITE_URL` (bez otwartego przekierowania), ciasteczka
+  `HttpOnly`, `Secure`, `SameSite=Lax`, najwyżej 14 dni; `getClaims()` zamiast `getSession()`.
+- **Proces:** testy pgTAP, API i e2e prób obejścia; meta-testy konfiguracji w CI przy każdym pushu; przegląd
+  `security-reviewer` po każdej fazie; najpierw czerwony test przy zmianie uprawnień albo reguły.
+
+## Co świadomie pominąłem i dlaczego
+
+| Pominięte | Dlaczego | Skutek i łagodzenie |
+|---|---|---|
+| Kotwica łańcucha dziennika poza bazą | wymaga miejsca, którego właściciel bazy nie zmieni (np. osobne konto, WORM); w MVP jedna osoba ma dostęp właściciela | właściciel bazy może przepisać dziennik z przeliczeniem hashy; `verify_audit_chain()` wykrywa zmianę bez przeliczenia (niżej) |
+| Nagłówki bezpieczeństwa: CSP, `frame-ancestors`/`X-Frame-Options`, `Referrer-Policy` | nie zostały wdrożone w MVP; CSP z nonce wymaga zmian w renderowaniu (do decyzji) | XSS łagodzi escapowanie Reacta i brak `dangerouslySetInnerHTML`; clickjacking formularzy możliwy w teorii (akcje i tak wymagają sesji i mają walidację) |
+| Własny limit zapytań do API (rate limiting) | Supabase Auth ma swoje limity; limit na użytkownika dla zapytań REST wymaga dodatkowej warstwy (proxy albo funkcja pośrednia), poza zakresem MVP | zalew zapytań ogranicza plan Supabase; rezerwacje ogranicza Z-05 |
+| Warunek na claim `hd` (Workspace) w hooku | firma nie podała jeszcze domeny | zwykłe konto Google na adres firmowy przejdzie ścieżkę domenową (Z-02); łagodzi `is_active` |
+| Zarządzanie domenami w aplikacji | domena to konfiguracja wdrożenia; każda funkcja w API to powierzchnia ataku (D-030) | zmienia ją właściciel bazy SQL-em; zmiany w dzienniku |
+| Podsumowanie alertu przez AI, statystyki spalania „na osobę” | dane osobowe do zewnętrznego modelu; profilowanie pracowników (D-018, analiza §7) | wyjaśnienie alertu to tekst z danymi źródłowymi; alert dotyczy auta i okresu |
+| Komendy do Tesli, lokalizacje, mapy | token z pełną kontrolą auta; RODO (analiza §7, „Tesla: dane i dostęp”) | aplikacja tylko czyta; współrzędne odrzucane przy mapowaniu |
+| Token Tessie tylko do odczytu | dokumentacja Tessie nie opisuje takich tokenów [Z] | procedura wymiany tokenu (niżej) |
 
 ## Konfiguracja produkcji poza repozytorium (D-029)
 
@@ -55,7 +108,7 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
 | Vercel Deployment Protection | podglądy za logowaniem Vercela (Standard Protection), potwierdzone 2026-12-13 | podgląd z niedokończonym kodem dostępny publicznie | panel Vercela |
 | Ciasteczka `sb-*` | `HttpOnly`, `Secure`, `SameSite=Lax`, `Max-Age` najwyżej 14 dni (W4) | kradzież sesji przez XSS (Z-16) | `tests/unit/auth/session-cookies.test.ts`; na produkcji: nagłówki weryfikatora PKCE (curl), ciasteczka sesji w przeglądarce |
 
-## Ryzyka szczątkowe i świadome ograniczenia (F3, D-030; F4, D-032; F5–F6; F7, D-035)
+## Ryzyka szczątkowe i świadome ograniczenia (F3, D-030; F4, D-032; F5–F6; F7, D-035; F8)
 
 - **Właściciel bazy a dziennik (Z-09).** Rola `postgres` (SQL Editor, hasło bazy) może wyłączyć triggery
   (`session_replication_role = replica`, `ALTER TABLE ... DISABLE TRIGGER`). Łańcuch hashy wykrywa wtedy niezręczną
