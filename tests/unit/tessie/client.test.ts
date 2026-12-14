@@ -148,3 +148,28 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter("wkrótce", now)).toBeNull();
   });
 });
+
+describe("budżet czasu synchronizacji (przegląd F7, M1)", () => {
+  it("nie zaczyna ponowienia, które skończyłoby się po terminie: od razu błąd", async () => {
+    let now = 0;
+    const { c, calls, sleeps } = client([status(503), status(503), ok({ results: [] })], {
+      clock: () => now,
+      deadline: 5_000,
+      timeoutMs: 3_000,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+    });
+    // 1. próba w t=0; ponowienie po 1 s zaczęłoby się w t=1 s i mogło trwać do t=4 s (mieści się);
+    // drugie ponowienie po 2 s (t=3 s) mogłoby trwać do 6 s > 5 s, więc go nie ma.
+    expect(await codeOf(c.drives(VIN, FROM, TO))).toBe("server_error");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("termin już minął: bez zapytania, timeout", async () => {
+    const { c, calls } = client([ok({ results: [] })], { clock: () => 10_000, deadline: 5_000 });
+    expect(await codeOf(c.state(VIN))).toBe("timeout");
+    expect(calls).toHaveLength(0);
+  });
+});

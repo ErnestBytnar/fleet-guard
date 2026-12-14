@@ -8,6 +8,8 @@ import { syncTessie, type SyncRun, type SyncTrigger } from "./sync";
 // Synchronizacja wołana przez cron (app/api/cron/tessie-sync) i przycisk admina (/tessie), a po niej reguły
 // (alerty Tesli: R-05, R-06, R-07). Ponowne uruchomienie jest bezpieczne: upsert po external_id i dedupe_key alertów.
 
+const SYNC_BUDGET_MS = 40_000;
+
 export type TessieRunResult =
   | { ok: true; run: SyncRun; alertsNew: number | null }
   | { ok: false; reason: "not_configured" | "sync_failed" | "failed"; code?: string };
@@ -21,7 +23,8 @@ export async function runTessieSync(trigger: SyncTrigger): Promise<TessieRunResu
   if (!config || !db) return { ok: false, reason: "not_configured" };
 
   try {
-    const client = createTessieClient({ baseUrl: config.baseUrl, token: config.token });
+    // Budżet 40 s na pobranie z Tessie (cron i akcja mają maxDuration 60 s): zostaje czas na zapis i reguły.
+    const client = createTessieClient({ baseUrl: config.baseUrl, token: config.token, deadline: Date.now() + SYNC_BUDGET_MS });
     const result = await syncTessie({ client, db, vin: config.vin, company: config.company }, trigger);
     if (!result.ok) {
       console.warn("Tessie: synchronizacja nieudana", { code: result.code, mode: config.mode });

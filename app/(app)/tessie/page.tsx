@@ -13,6 +13,8 @@ import { formatDateTime } from "@/lib/time";
 import { SyncNowForm } from "./forms";
 
 export const metadata: Metadata = { title: "Tessie · Fleet Guard" };
+// „Synchronizuj teraz” działa w tym segmencie: ten sam limit co cron (budżet pobrania 40 s, lib/tessie/run.ts).
+export const maxDuration = 60;
 
 const Query = z.object({
   zsynchronizowano: z.literal("1").optional().catch(undefined),

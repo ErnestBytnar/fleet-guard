@@ -37,6 +37,10 @@ export type TessieClientOptions = {
   // (funkcja na Vercelu ma ograniczony czas, a cron i tak wróci jutro).
   maxDelayMs?: number;
   baseDelayMs?: number;
+  // Termin całej synchronizacji (ms od epoki, wg `clock`): zapytanie ani ponowienie, które mogłoby skończyć się
+  // po nim, nie startuje. Funkcja na Vercelu ma limit czasu; przerwana nie zapisałaby wpisu w historii.
+  deadline?: number;
+  clock?: () => number;
 };
 
 export type TessieClient = {
@@ -72,6 +76,8 @@ export function createTessieClient(options: TessieClientOptions): TessieClient {
   const timeoutMs = options.timeoutMs ?? 10_000;
   const maxDelayMs = options.maxDelayMs ?? 20_000;
   const baseDelayMs = options.baseDelayMs ?? 1_000;
+  const clock = options.clock ?? Date.now;
+  const deadline = options.deadline ?? Number.POSITIVE_INFINITY;
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
 
   async function getJson(vin: string, resource: string, params: Record<string, string>): Promise<unknown> {
@@ -82,11 +88,13 @@ export function createTessieClient(options: TessieClientOptions): TessieClient {
     let lastError: TessieErrorCode = "network";
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       let retryAfterMs: number | null = null;
+      const remaining = deadline - clock();
+      if (remaining < 1_000) throw new TessieError(attempt === 1 ? "timeout" : lastError);
       try {
         const response = await doFetch(url, {
           method: "GET",
           headers: { Authorization: `Bearer ${options.token}`, Accept: "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
           cache: "no-store",
           redirect: "error",
         });
@@ -113,7 +121,7 @@ export function createTessieClient(options: TessieClientOptions): TessieClient {
       if (attempt === maxAttempts) break;
       const backoff = baseDelayMs * 2 ** (attempt - 1) + Math.floor(random() * 250);
       const delay = retryAfterMs ?? backoff;
-      if (delay > maxDelayMs) break;
+      if (delay > maxDelayMs || clock() + delay + timeoutMs > deadline) break;
       await sleep(delay);
     }
     throw new TessieError(lastError);
