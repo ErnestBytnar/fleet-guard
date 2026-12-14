@@ -21,7 +21,7 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 | Z-08 | pracownik, księgowość | wgląd w alerty o innych (stygmatyzacja) | W | alerty widzi tylko admin i księgowość; **pracownik nie widzi alertów, także o sobie**: alert to hipoteza, a dostęp do własnych danych daje wniosek z RODO | API |
 | Z-09 | admin, klucz secret | edycja lub usunięcie dziennika zmian | K | wpisy dopisuje tylko trigger; role API (także `service_role`) bez INSERT/UPDATE/DELETE/TRUNCATE, odczyt tylko admin; triggery blokują UPDATE/DELETE/TRUNCATE także właścicielowi bazy; TRUNCATE tabel audytowanych zablokowany (omijałby dziennik); łańcuch hashy z głową w `private.audit_chain_head`, `verify_audit_chain()`. Nie chroni przed właścicielem bazy (niżej) | pgTAP `audit_log` (także `safeupdate` jak w PostgREST); API: admin i klucz secret |
 | Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej). Klucz secret = pełne przejęcie kont przez Auth Admin API, mimo braku zapisu do ról w bazie (niżej) | test: brak nazw sekretów w kodzie dla przeglądarki |
-| Z-11 | zewnętrzny, konfiguracja | cron bez sekretu; atrapa Tessie w produkcji | W | `Bearer CRON_SECRET`, odrzucenie przy braku zmiennej; `TESSIE_MODE=mock` zablokowany w produkcji | unit |
+| Z-11 | zewnętrzny, konfiguracja | cron bez sekretu; atrapa Tessie w produkcji | W | `Bearer CRON_SECRET`, odrzucenie przy braku zmiennej; atrapa wyłączona przy `VERCEL_ENV=production` (konfiguracja i endpoint), na produkcji `TESSIE_MODE` puste | unit (`tests/unit/tessie/cron-and-config.test.ts`, `mock-api.test.ts`), e2e |
 | Z-12 | pracownik, operator kart | formuła w polu tekstowym (cel rezerwacji, imię z Google, stacja z pliku operatora) trafia do eksportu CSV | Ś | eksport wyłącznie przez `lib/csv/export`: apostrof przed tekstem zaczynającym się od `= + - @`, tabulatora, CR, LF (także po spacjach i w pełnej szerokości), nagłówki też; liczby i daty formatujemy sami, bez apostrofu; eksport tylko dla admina i księgowości, sesją (RLS) | unit `csv/export`, `reports/exports`; e2e (formuła w stacji z importu → eksport) |
 | Z-13 | admin | manipulacja importem (pominięcie, podmiana, duplikaty) | Ś | import tylko przez `import_fuel_transactions()` (aktywny admin), tylko dopisuje (bez UPDATE/DELETE dla ról API, TRUNCATE zablokowany); wiersze walidowane ponownie w bazie; klucz naturalny (auto, karta, chwila, litry, kwota) blokuje duplikaty także między plikami; historia importów ze skrótem SHA-256, autorem i błędami z numerami linii (`fuel_imports`, `fuel_import_errors`), transakcje w dzienniku zmian; wiersze podejrzane importowane i oceniane regułami (R-01, R-02, R-08) | pgTAP `fuel_import`; unit parser i `fuel/import-file`; e2e (ten sam plik 2×) |
 | Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne | unit |
@@ -55,14 +55,16 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
 | Vercel Deployment Protection | podglądy za logowaniem Vercela (Standard Protection), potwierdzone 2026-12-13 | podgląd z niedokończonym kodem dostępny publicznie | panel Vercela |
 | Ciasteczka `sb-*` | `HttpOnly`, `Secure`, `SameSite=Lax`, `Max-Age` najwyżej 14 dni (W4) | kradzież sesji przez XSS (Z-16) | `tests/unit/auth/session-cookies.test.ts`; na produkcji: nagłówki weryfikatora PKCE (curl), ciasteczka sesji w przeglądarce |
 
-## Ryzyka szczątkowe i świadome ograniczenia (F3, D-030; F4, D-032; F5–F6)
+## Ryzyka szczątkowe i świadome ograniczenia (F3, D-030; F4, D-032; F5–F6; F7, D-035)
 
 - **Właściciel bazy a dziennik (Z-09).** Rola `postgres` (SQL Editor, hasło bazy) może wyłączyć triggery
   (`session_replication_role = replica`, `ALTER TABLE ... DISABLE TRIGGER`). Łańcuch hashy wykrywa wtedy niezręczną
   zmianę: podmianę, usunięcie lub obcięcie wpisu bez przeliczenia hashy. Hash to `sha256` bez klucza, a funkcja
   liczenia jest w bazie, więc właściciel może przepisać wpis, przeliczyć łańcuch do końca i ustawić głowę.
-  Wykryje to dopiero kotwica poza bazą (np. codzienny zapis `last_id`/`last_hash` przez cron, planowany razem
-  z cronem w F7). Do tego czasu: dostęp właściciela tylko dla jednej osoby, hasło bazy poza repo.
+  Wykryje to dopiero kotwica poza bazą (np. codzienny zapis `last_id`/`last_hash` przez cron do miejsca, którego
+  właściciel bazy nie zmieni). **Świadomie niewdrożona w F7** (D-035): cron codziennie tylko podtrzymuje projekt
+  i synchronizuje Tessie. Do tego czasu: dostęp właściciela tylko dla jednej osoby, hasło bazy poza repo,
+  `verify_audit_chain()` wykrywa zmiany bez przeliczenia łańcucha.
 - **Dwie pary oczu przy alertach (Z-07).** Admin powiązany z alertem może nadać rolę admin drugiemu kontu
   (`admin_set_role`, `admin_invite` na prywatny adres) i nim zamknąć alert. Wszystko zostaje w dzienniku
   (zmiana roli, zaproszenie, zamknięcie z autorem), ale baza tego nie blokuje. Kontrola: przegląd dziennika
@@ -114,6 +116,16 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   dopisana później i tak jej nie pokryje (`period_set_at`), ale rezerwacja wydana albo zwrócona po imporcie nie
   zmienia przypisania zapisanego w `fuel_transactions.reservation_id` (wpływa tylko na to, kto widzi transakcję
   jako swoją). Reguły liczą pokrycie od nowa przy każdym uruchomieniu.
+- **Dwie synchronizacje Tessie naraz (F7, przegląd L2).** Cron i „Synchronizuj teraz” uruchomione w tej samej chwili
+  pobierają dane z Tessie przed blokadą; blokada (`pg_advisory_xact_lock`) szereguje tylko zapis. Uruchomienie, które
+  pobrało dane wcześniej, a zapisuje później, nadpisuje nowsze wartości przejazdów starszymi (dystans, kotwica licznika,
+  przypisanie do rezerwacji). Skutek przemija przy następnej synchronizacji (upsert całego okna). Do rozważenia:
+  znacznik czasu pobrania w paczce i warunek `synced_at` przy upsercie. Ryzyko niskie: cron raz dziennie, przycisk ma
+  tylko admin.
+- **Jednostka licznika Tessie (F7, przegląd M3).** Dokumentacja nie podaje jednostki `/state`; w trybie `real`
+  `TESSIE_ODOMETER_UNIT` jest obowiązkowa (bez niej synchronizacja wyłączona). Zła wartość daje odczyt ×1,6, który
+  zablokuje kolejne poprawne odczyty (FG021) do czasu unieważnienia go przez admina. Procedura sprawdzenia przy
+  pierwszej synchronizacji: `docs/RUNBOOK.md`, „Wdrożenie F7”.
 - **Zawyżony licznik przy wydaniu (D2).** Wpis zawyżony w granicach limitu doby blokuje następną osobę (FG021);
   komunikat odsyła do admina, który unieważnia błędny odczyt, a luka trafia do R-04. Mniejszy próg liczony od
   ostatniego zwrotu [Z] do rozważenia po pierwszych tygodniach użycia.

@@ -103,16 +103,29 @@ synchronizacji uruchamiają się reguły (R-05, R-06, R-07 dla Tesli).
 - **Allowlista pól** (`lib/tessie/schemas.ts`, `map.ts`): zapisujemy czas, km, licznik, kWh, koszt i typ ładowarki.
   Współrzędne, adresy, prędkości i stan baterii odrzuca parser; współrzędne ładowania służą tylko do rozpoznania
   ładowarki firmowej (`TESSIE_COMPANY_LOCATION`). Tabele nie mają kolumn na miejsce (test pgTAP).
-- **Licznik** (D-012): przejazdy nie mają licznika bezwzględnego; odczyt z `/state` (przyjęte mile, × 1,609344)
-  trafia do odczytów `tesla_api` i kotwiczy liczniki przejazdów wstecz (koniec = licznik auta, początek = koniec − km).
+- **Licznik** (D-012): przejazdy nie mają licznika bezwzględnego; odczyt z `/state` w jednostce z
+  `TESSIE_ODOMETER_UNIT` (`mi` × 1,609344 albo `km`; w trybie `real` obowiązkowa, atrapa: mile) trafia do odczytów
+  `tesla_api` i kotwiczy liczniki przejazdów wstecz (koniec = licznik auta, początek = koniec − km).
 - **Zapis**: `public.record_tessie_sync()` wyłącznie kluczem secret; upsert po `external_id` (ponowna synchronizacja
   nie tworzy duplikatów), przypisanie przejazdu do rezerwacji, historia w `sync_runs` (czyta tylko admin).
   Okno: ostatnie 120 dni (horyzont reguł), każde uruchomienie pokrywa poprzednie.
 - **Tryby** (`TESSIE_MODE`): `mock` to atrapa HTTP `/api/mock/tessie/...` z danymi zadania i identyfikatorami seeda
   (lokalnie synchronizacja rozpoznaje 8 przejazdów i 2 ładowania jako znane, licznik 13 118 km); w produkcji Vercel
-  atrapa jest wyłączona (Z-11). `real` to `api.tessie.com` z `TESSIE_API_TOKEN` i `TESSIE_VIN`. Puste: wyłączone.
+  atrapa jest wyłączona (Z-11). `real` to `api.tessie.com` z `TESSIE_API_TOKEN`, `TESSIE_VIN` i
+  `TESSIE_ODOMETER_UNIT`. Puste: wyłączone.
 - **Cron**: `GET /api/cron/tessie-sync` z `Authorization: Bearer ${CRON_SECRET}`; bez zmiennej (lub krótszej niż
-  16 znaków) każde żądanie dostaje 401.
+  16 znaków) każde żądanie dostaje 401. Zawsze robi lekkie zapytanie do bazy (podtrzymanie darmowego projektu
+  Supabase), także gdy synchronizacja jest wyłączona; wtedy odpowiada `tessie: "disabled"`.
+- **Produkcja i demo** (D-035): firma nie ma Tesli w Tessie, więc na produkcji `TESSIE_MODE` jest puste (synchronizacja
+  wyłączona, cron tylko podtrzymuje bazę), a atrapa jest tam zablokowana. Synchronizację pokazujemy lokalnie:
+  `pnpm supabase db reset`, `pnpm dev` z `TESSIE_MODE=mock` i `SUPABASE_SECRET_KEY` (lokalny klucz z
+  `pnpm supabase status`), potem Alerty → „Tesla: synchronizacja z Tessie” → „Synchronizuj teraz”. Dane seeda są już
+  zapisane, więc wynik to 8 znanych przejazdów, 2 znane ładowania i licznik 13 118 km. Żeby zobaczyć nowe rekordy
+  i alerty Tesli powstające z synchronizacji: zaraz po `db reset`, przed pierwszym uruchomieniem reguł, usuń przejazdy
+  i ładowania z lokalnej bazy (`delete from public.tesla_drives; delete from public.tesla_charges;` w Studio).
+  Synchronizacja zapisze wtedy 8 nowych przejazdów i 2 ładowania, a reguły utworzą 9 alertów z testu golden, w tym
+  alerty Tesli R-05, R-06 ×2 i R-07.
+
 
 Testy: `pnpm test` (`tests/unit/tessie`: ponawianie, 429, brak współrzędnych, mile → km, kotwica),
 `pnpm test:db` (`tessie_sync.test.sql`), `pnpm test:api` (`tessie-sync.test.ts`: atrapa na bazie z seedem daje
@@ -155,11 +168,11 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 - Reguły oceniają bieżący miesiąc i trzy poprzednie (Europe/Warsaw). Odczyt licznika sprzed tego zakresu nie
   ogranicza bilansu, więc wynik na brzegu zakresu jest najwyżej łagodniejszy.
 - Seed lokalny ma osoby z arkusza zadania jako fikcyjne konta bez hasła (`*@przyklad.invalid`); produkcja ich nie ma.
-- Tessie: jednostka licznika z `/state` nie jest opisana w dokumentacji; przyjęte mile (D-012) do potwierdzenia na
-  prawdziwym aucie. Waluta kosztu ładowania to ustawienie konta Tessie; przyjęte PLN. Przejazd pominięty przez Tessie
+- Tessie: jednostka licznika z `/state` nie jest opisana w dokumentacji; ustawia ją `TESSIE_ODOMETER_UNIT`
+  (do potwierdzenia na prawdziwym aucie, D-012). Waluta kosztu ładowania to ustawienie konta Tessie; przyjęte PLN. Przejazd pominięty przez Tessie
   przesuwa zakotwiczony licznik wcześniejszych przejazdów.
-- Tessie: na produkcji atrapa jest wyłączona (Z-11), więc bez prawdziwego tokenu i VIN-u synchronizacja tam nie działa;
-  demonstracja synchronizacji odbywa się lokalnie.
+- Tessie: na produkcji `TESSIE_MODE` jest puste, a atrapa zablokowana (Z-11), więc synchronizacja działa tam dopiero
+  z prawdziwym tokenem, VIN-em i jednostką licznika; demo synchronizacji odbywa się lokalnie (wyżej).
 
 ## Zmiany względem analizy
 

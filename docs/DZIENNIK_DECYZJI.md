@@ -26,6 +26,29 @@
 
 ## Wpisy
 
+### D-035: Synchronizacja z Tessie (F7): okno, identyfikatory, licznik, produkcja bez Tesli
+- Data: 2026-12-14 | Faza: 7 | Status: PRZYJĘTA
+- Kontekst: wymagania Tessie (klient HTTP, atrapa, cron, upsert, bez współrzędnych, licznik z `/state`); Tessie zwraca
+  `id` jako liczbę, nie ma flagi ładowarki firmowej i nie podaje jednostki licznika w `/state`; firma nie ma Tesli
+  w Tessie; darmowy Supabase usypia po 7 dniach bez aktywności.
+- Decyzja:
+  - okno synchronizacji 120 dni (horyzont reguł), upsert po `external_id` = `tessie-drive-<id>` / `tessie-charge-<id>`;
+    seed i atrapa mają te same identyfikatory; zapis tylko przez `record_tessie_sync()` kluczem secret, historia
+    `sync_runs` dla admina;
+  - ładowarka firmowa z promienia od firmy (`TESSIE_COMPANY_LOCATION`), współrzędne nie są zapisywane; koszt w PLN [Z];
+  - jednostka licznika z `TESSIE_ODOMETER_UNIT`, w trybie `real` obowiązkowa (przegląd F7, M3), atrapa: mile;
+  - produkcja: `TESSIE_MODE` puste, atrapa zablokowana (Z-11), demo synchronizacji lokalnie; cron codziennie robi lekkie
+    zapytanie do bazy (podtrzymanie projektu), także przy wyłączonej synchronizacji;
+  - L2 (dwie synchronizacje naraz) i kotwica dziennika poza bazą: świadome ograniczenia w SECURITY.md.
+- Dlaczego: idempotentny zapis i szerokie okno nie gubią danych przy pominiętym cronie; brak wartości domyślnej
+  jednostki zapobiega odczytowi ×1,6, który zablokowałby łańcuch licznika; atrapa na produkcji wprowadziłaby fikcyjne
+  dane i alerty do prawdziwej bazy.
+- Koszt / ryzyko: produkcja nie pokazuje danych Tesli do czasu prawdziwego tokenu; kotwica przejazdów przesuwa się,
+  gdy Tessie pominie przejazd; kotwica dziennika poza bazą nadal niewdrożona.
+- Skąd pomysł: propozycja AI zmieniona (jednostka z konfiguracji, produkcja bez atrapy, podtrzymanie bazy przez cron).
+- Ślad: migracje `f7_tessie_sync`, `f7_review_fixes`; `lib/tessie`; testy `tests/unit/tessie`, `tessie_sync.test.sql`,
+  `tests/api/tessie-sync.test.ts`, e2e krok 13c; README „Tesla i Tessie (F7)”; RUNBOOK „Wdrożenie F7”.
+
 ### D-034: R-09 „zwrot po czasie” i pokrycie przedziałem użycia do następnej rezerwacji
 - Data: 2026-12-14 | Faza: 6 | Status: PRZYJĘTA
 - Kontekst: przegląd bezpieczeństwa F5–F6 (W-1): auto niezwrócone w systemie pokrywało zdarzenia bez końca, więc
@@ -556,7 +579,7 @@
 - Ślad: `scripts/analysis/fuel_bounds.py`, test golden.
 
 ### D-012: Integracja z Tessie: jednostki, licznik, atrapa
-- Data: 2026-12-11 | Faza: 7 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 7 | Status: PRZYJĘTA 2026-12-14 (realizacja w D-035; jednostka licznika z `TESSIE_ODOMETER_UNIT` zamiast stałego założenia „mile”)
 - Kontekst: dokumentacja Tessie: `/drives` nie zwraca licznika bezwzględnego, domyślna jednostka to mile; `/state` zwraca `vehicle_state.odometer` bez parametru jednostki.
 - Decyzja:
   - `distance_format=km`;
@@ -623,7 +646,7 @@
 - Ślad: Faza 0.
 
 ### D-004: Synchronizacja z Tessie: dzienny cron + ręczny przycisk
-- Data: 2026-12-11 | Faza: 2 | Status: DO DECYZJI (czekam na odpowiedź rekruterów)
+- Data: 2026-12-11 | Faza: 2 | Status: PRZYJĘTA 2026-12-14 (wariant B, realizacja w D-035)
 - Kontekst: Vercel Hobby pozwala na cron najwyżej raz dziennie.
 - Rozważane opcje: A) dzienny cron; B) cron + przycisk „Synchronizuj teraz” dla admina;
   C) B + zaplanowany workflow GitHub Actions wołający endpoint częściej.

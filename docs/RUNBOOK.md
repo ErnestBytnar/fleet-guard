@@ -71,19 +71,24 @@ działa na nowej bazie.
    - `CRON_SECRET`: losowy, co najmniej 16 znaków (np. `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`),
      **Sensitive**. Vercel sam wysyła go w nagłówku crona. Bez niego endpoint crona odrzuca każde żądanie (cron nie
      działa, ale nic nie jest otwarte);
-   - `TESSIE_MODE`: `real` (prawdziwa Tesla) albo brak zmiennej (synchronizacja wyłączona). `mock` w produkcji jest
-     zablokowane w kodzie (Z-11): przycisk pokaże komunikat o braku konfiguracji;
-   - przy `real`: `TESSIE_API_TOKEN` (**Sensitive**, otwiera auto: Z-10, procedura wymiany w SECURITY.md),
-     `TESSIE_VIN`, `TESSIE_COMPANY_LOCATION` (`szerokość,długość[,promień m]` ładowarki firmowej).
+   - `TESSIE_MODE`: **puste (nie ustawiaj zmiennej)**, D-035: firma nie ma Tesli w Tessie, synchronizacja jest
+     wyłączona, a cron robi tylko lekkie zapytanie do bazy (podtrzymanie projektu). `mock` w produkcji jest
+     zablokowane w kodzie (Z-11). Demo synchronizacji: lokalnie (README, „Tesla i Tessie”);
+   - dopiero gdy będzie prawdziwa Tesla: `TESSIE_MODE=real`, `TESSIE_API_TOKEN` (**Sensitive**, otwiera auto: Z-10,
+     procedura wymiany w SECURITY.md), `TESSIE_VIN`, `TESSIE_ODOMETER_UNIT` (`mi` albo `km`, sprawdzone na aucie;
+     bez niej synchronizacja jest wyłączona), `TESSIE_COMPANY_LOCATION` (`szerokość,długość[,promień m]`).
 6. `git push` na `main`. Vercel rejestruje cron z `vercel.json` przy wdrożeniu produkcyjnym (Settings → Cron Jobs:
    `/api/cron/tessie-sync`, `0 5 * * *`).
 7. Sprawdzenie:
    - `curl -i <adres aplikacji>/api/cron/tessie-sync` → 401 (bez sekretu);
+   - Vercel → Cron Jobs → „Run” (albo `curl -H "Authorization: Bearer <CRON_SECRET>" …/api/cron/tessie-sync`) →
+     200 z `"database":true,"tessie":"disabled"`; 503 oznacza, że baza nie odpowiedziała (sprawdź `SUPABASE_SECRET_KEY`);
    - `curl -i <adres aplikacji>/api/mock/tessie/5YJ3E7EA1PF000777/drives` → 404 (atrapa wyłączona w produkcji);
    - przy `real`: Vercel → Cron Jobs → „Run”, potem ekran **Tessie** w aplikacji: wpis „Zakończona” z liczbami
      przejazdów; przy błędzie kod (np. „Tessie odrzuciło token”) bez szczegółów technicznych;
-   - pierwsza synchronizacja na prawdziwym aucie: porównaj licznik z historii z licznikiem na ekranie auta.
-     Różnica ×1,609 oznacza, że `/state` podaje kilometry, nie mile (D-012): zgłoś przed kolejną synchronizacją.
+   - pierwsza synchronizacja na prawdziwym aucie: przed ustawieniem `TESSIE_ODOMETER_UNIT` porównaj surowy
+     `vehicle_state.odometer` z `/state` (panel Tessie) z licznikiem na ekranie auta; po synchronizacji licznik
+     w historii ma się zgadzać z autem. Zła jednostka: unieważnij odczyt `tesla_api` (admin) i popraw zmienną.
 
 ## Cofnięcie
 
