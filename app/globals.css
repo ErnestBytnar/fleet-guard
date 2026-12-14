@@ -73,8 +73,10 @@
     font-feature-settings: "cv11", "ss01";
   }
 
-  /* Liczby w tabelach, godzinach i licznikach o stałej szerokości: kolumny się nie przesuwają. */
+  /* Liczby (godziny, daty, kwoty, liczniki): krój mono z równymi cyframi, kolumny się nie przesuwają. Tekst mieszany
+     owija components/ui/nums.tsx (mono tylko ciągi cyfr). Zero w Geist Mono jest przekreślone: odróżnia 0 od O. */
   .tabular {
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 

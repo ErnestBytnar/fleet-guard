@@ -13,6 +13,7 @@ import type { Tone } from "@/lib/reservations/status";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { ActiveForm, InviteForm, RevokeInvitationForm, RoleForm } from "./forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Użytkownicy · Fleet Guard" };
 
@@ -93,7 +94,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       <section className="flex flex-col gap-3" aria-labelledby="open-heading">
         <h2 id="open-heading" className="text-lg font-semibold">
-          Ważne zaproszenia <span className="text-sm font-normal text-muted">({open.length})</span>
+          Ważne zaproszenia <span className="text-sm font-normal text-muted">(<span className="tabular">{open.length}</span>)</span>
         </h2>
         {open.length === 0 ? (
           <div className={`${cardClass} p-6 text-center text-sm text-muted`}>Brak ważnych zaproszeń.</div>
@@ -104,7 +105,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <div className="min-w-0">
                   <p className="truncate font-medium">{i.email}</p>
                   <p className="text-sm text-muted">
-                    {ROLE_LABELS[i.role]} · ważne do <span className="tabular">{formatDateTime(i.expiresAt)}</span>
+                    {ROLE_LABELS[i.role]} · ważne do <Nums>{formatDateTime(i.expiresAt)}</Nums>
                   </p>
                 </div>
                 <RevokeInvitationForm id={i.id} />
@@ -116,7 +117,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       <section className="flex flex-col gap-3" aria-labelledby="members-heading">
         <h2 id="members-heading" className="text-lg font-semibold">
-          Konta <span className="text-sm font-normal text-muted">({members.length})</span>
+          Konta <span className="text-sm font-normal text-muted">(<span className="tabular">{members.length}</span>)</span>
         </h2>
         <ul className="flex flex-col gap-3">
           {members.map((m) => {
@@ -193,7 +194,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     {i.bootstrap && <span className="text-muted"> · startowe</span>}
                   </span>
                   <span className="flex items-center gap-2 text-xs text-faint">
-                    <span className="tabular">{formatDateTime(i.createdAt)}</span>
+                    <Nums>{formatDateTime(i.createdAt)}</Nums>
                     <Badge tone={tone}>{label}</Badge>
                   </span>
                 </li>

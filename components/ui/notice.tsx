@@ -1,3 +1,5 @@
+import { Nums } from "./nums";
+
 type Tone = "info" | "success" | "warning" | "error";
 
 const tones: Record<Tone, string> = {
@@ -15,7 +17,11 @@ export function Notice({ tone = "info", title, children }: { tone?: Tone; title?
     <div role={tone === "error" ? "alert" : "status"} className={`flex gap-3 rounded-xl border p-3.5 text-sm ${tones[tone]}`}>
       <span className={`mt-1.5 size-2 shrink-0 rounded-full ${dots[tone]}`} aria-hidden />
       <div className="flex flex-col gap-0.5">
-        {title && <p className="font-medium">{title}</p>}
+        {title && (
+          <p className="font-medium">
+            <Nums>{title}</Nums>
+          </p>
+        )}
         {children && <div className="text-muted">{children}</div>}
       </div>
     </div>

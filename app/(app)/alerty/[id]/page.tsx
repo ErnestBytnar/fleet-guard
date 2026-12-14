@@ -13,6 +13,7 @@ import { RULE_TITLES } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { CloseAlertForm } from "../forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Alert · Fleet Guard" };
 
@@ -28,6 +29,9 @@ const OPERATIONS: Record<string, string> = { INSERT: "Utworzenie", UPDATE: "Zmia
 // Skrót UUID: ostatnie 8 znaków (losowe w v4, a w danych z seeda tylko końcówka odróżnia rekordy); pełny w title.
 const shortId = (id: string) => `…${id.slice(-8)}`;
 
+// Komórka danych: tekst z liczbami przez Nums (liczby mono, słowa zwykłym krojem); gotowe elementy bez zmian.
+const cell = (c: React.ReactNode) => (typeof c === "string" ? <Nums>{c}</Nums> : c);
+
 // Dane źródłowe: na telefonie każdy wiersz to karta (pierwsza kolumna jako nagłówek, reszta jako pary etykieta i
 // wartość w dwóch kolumnach), bo tabela z 6–8 kolumnami ucina się na wąskim ekranie. Od md zwykła tabela. Te same dane w obu widokach.
 function Table({ caption, head, rows }: { caption: string; head: string[]; rows: React.ReactNode[][] }) {
@@ -41,15 +45,15 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
           const middle = idLast ? cells.slice(1, -1) : cells.slice(1);
           return (
             <li key={i} className="flex flex-col gap-1.5 px-3.5 py-3 text-sm">
-              <p className="tabular flex items-baseline justify-between gap-3 font-medium">
-                <span>{cells[0]}</span>
+              <p className="flex items-baseline justify-between gap-3 font-medium">
+                <span>{cell(cells[0])}</span>
                 {idLast && cells[cells.length - 1]}
               </p>
-              <dl className="tabular grid grid-cols-2 gap-x-4 gap-y-2">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                 {middle.map((c, j) => (
                   <div key={j} className="min-w-0">
                     <dt className="text-xs text-faint">{head[j + 1]}</dt>
-                    <dd className="[overflow-wrap:anywhere]">{c}</dd>
+                    <dd className="[overflow-wrap:anywhere]">{cell(c)}</dd>
                   </div>
                 ))}
               </dl>
@@ -58,7 +62,7 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
         })}
       </ul>
       <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
-        <table className="w-full min-w-max text-left text-sm">
+        <table className="w-full min-w-max text-left text-[13px]">
           <thead className="bg-raised text-xs text-muted">
             <tr>
               {head.map((h) => (
@@ -68,12 +72,12 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
               ))}
             </tr>
           </thead>
-          <tbody className="tabular divide-y divide-line">
+          <tbody className="divide-y divide-line">
             {rows.map((cells, i) => (
               <tr key={i}>
                 {cells.map((c, j) => (
                   <td key={j} className="px-2 py-2 whitespace-nowrap first:pl-3 last:pr-3">
-                    {c}
+                    {cell(c)}
                   </td>
                 ))}
               </tr>
@@ -95,7 +99,7 @@ function withShortIds(text: string): React.ReactNode[] {
         {shortId(part)}
       </span>
     ) : (
-      part
+      <Nums key={i}>{part}</Nums>
     ),
   );
 }
@@ -176,18 +180,22 @@ export default async function AlertPage({
             </p>
           </div>
         </div>
-        <dl className="tabular grid grid-cols-2 gap-3 text-sm">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-xs text-muted">Okres od</dt>
-            <dd>{formatDateTime(alert.start)}</dd>
+            <dd>
+            <Nums>{formatDateTime(alert.start)}</Nums>
+          </dd>
           </div>
           <div>
             <dt className="text-xs text-muted">do</dt>
-            <dd>{formatDateTime(alert.end)}</dd>
+            <dd>
+            <Nums>{formatDateTime(alert.end)}</Nums>
+          </dd>
           </div>
         </dl>
         <Explanation text={alert.explanation} />
-        <p className="text-xs text-faint">Utworzono {formatDateTime(alert.createdAt)} przez reguły automatyczne.</p>
+        <p className="text-xs text-faint">Utworzono <Nums>{formatDateTime(alert.createdAt)}</Nums> przez reguły automatyczne.</p>
       </section>
 
       {hasSources && (
@@ -212,7 +220,7 @@ export default async function AlertPage({
               head={["Kiedy", "Karta", "Stacja", "Litry", "Kwota", "Podpis", "Rezerwacja", "ID"]}
               rows={sources.transactions.map((t) => [
                 formatDateTime(t.occurred_at),
-                `…${t.card_last4}`,
+                <span key="card" className="tabular">…{t.card_last4}</span>,
                 t.station,
                 liters(t.liters),
                 pln(t.amount_pln),
@@ -291,7 +299,7 @@ export default async function AlertPage({
         <section className={`${cardClass} flex flex-col gap-2 p-5`}>
           <h2 className="text-base font-semibold">Zamknięcie</h2>
           <p className="text-sm text-muted">
-            {alert.closedAt ? formatDateTime(alert.closedAt) : ""}
+            {alert.closedAt && <Nums>{formatDateTime(alert.closedAt)}</Nums>}
             {alert.closedBy ? ` · ${alert.closedBy}` : ""}
           </p>
           <p className="text-sm leading-relaxed whitespace-pre-line">{alert.closeComment}</p>
@@ -316,8 +324,8 @@ export default async function AlertPage({
           <h2 className="text-sm font-medium text-muted">Historia (dziennik zmian)</h2>
           <ul className="flex flex-col gap-1 text-xs text-muted">
             {history.map((h, i) => (
-              <li key={i} className="tabular">
-                {formatDateTime(h.at)} · {OPERATIONS[h.operation] ?? h.operation} · {h.actor ?? (h.actorRole === "service_role" ? "reguły automatyczne" : h.actorRole)}
+              <li key={i}>
+                <Nums>{formatDateTime(h.at)}</Nums> · {OPERATIONS[h.operation] ?? h.operation} · {h.actor ?? (h.actorRole === "service_role" ? "reguły automatyczne" : h.actorRole)}
               </li>
             ))}
           </ul>

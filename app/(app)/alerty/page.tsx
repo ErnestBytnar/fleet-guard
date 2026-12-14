@@ -14,6 +14,7 @@ import { RULE_TITLES } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatRange } from "@/lib/time";
 import { RunRulesForm } from "./forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Alerty · Fleet Guard" };
 
@@ -129,14 +130,23 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                     <span className="font-mono text-xs text-faint">{a.ruleCode}</span> · {a.vehicle.name}{" "}
                     <span className="font-mono text-xs text-faint">{a.vehicle.plate}</span>
                   </span>
-                  <span className="tabular text-sm text-muted">{formatRange(a.start, a.end, now)}</span>
-                  <span className="line-clamp-2 text-sm text-faint">{a.explanation}</span>
+                  <span className="text-sm text-muted">
+                    <Nums>{formatRange(a.start, a.end, now)}</Nums>
+                  </span>
+                  <span className="line-clamp-2 text-sm text-faint">
+                    <Nums>{a.explanation}</Nums>
+                  </span>
                   <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-faint">
                     {!filter.status && <Badge tone={ALERT_STATUS_TONES[a.status]}>{ALERT_STATUS_LABELS[a.status]}</Badge>}
                     {LOW_WEIGHT_RULES.has(a.ruleCode) && <Badge tone="muted">słaby sygnał</Badge>}
                     <span>
-                      Utworzono {formatDateTime(a.createdAt)}
-                      {a.closedAt ? ` · zamknięto ${formatDateTime(a.closedAt)}` : ""}
+                      Utworzono <Nums>{formatDateTime(a.createdAt)}</Nums>
+                      {a.closedAt && (
+                        <>
+                          {" "}
+                          · zamknięto <Nums>{formatDateTime(a.closedAt)}</Nums>
+                        </>
+                      )}
                     </span>
                   </span>
                 </span>

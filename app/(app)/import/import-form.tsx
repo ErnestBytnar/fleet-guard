@@ -7,6 +7,7 @@ import { cardClass, inputClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateTime } from "@/lib/time";
 import { importFuel, type ImportState } from "./actions";
+import { Nums } from "@/components/ui/nums";
 
 const n = (value: number) => new Intl.NumberFormat("pl-PL").format(value);
 
@@ -81,7 +82,9 @@ function Report({ state }: { state: Extract<NonNullable<ImportState>, { report: 
                 {report.errors.map((e) => (
                   <tr key={e.line}>
                     <td className="tabular px-3 py-2 align-top">{e.line}</td>
-                    <td className="px-3 py-2">{e.message}</td>
+                    <td className="px-3 py-2">
+                      <Nums>{e.message}</Nums>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -13,6 +13,7 @@ import { LATE_RETURN_TOLERANCE_MS } from "@/lib/rules/r09-late-return";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatRange } from "@/lib/time";
 import { AdminCheckInForm } from "./forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Auta wydane · Fleet Guard" };
 
@@ -57,12 +58,14 @@ export default async function CheckedOutPage({ searchParams }: { searchParams: P
                     {r.vehicle.kind === "ev" ? <BoltIcon className="size-4 text-muted" /> : <FuelIcon className="size-4 text-muted" />}
                     <div>
                       <p className="font-medium">
-                        {r.vehicle.name} <span className="text-sm text-muted">{r.vehicle.plate}</span>
+                        {r.vehicle.name} <span className="font-mono text-xs text-faint">{r.vehicle.plate}</span>
                       </p>
                       <p className="text-sm text-muted">
-                        {r.person ?? "—"} · {formatRange(r.start, r.end, now)}
+                        {r.person ?? "—"} · <Nums>{formatRange(r.start, r.end, now)}</Nums>
                       </p>
-                      {r.checkedOutAt && <p className="text-xs text-faint">Wydane {formatDateTime(r.checkedOutAt)}</p>}
+                      {r.checkedOutAt && <p className="text-xs text-faint">
+                          Wydane <Nums>{formatDateTime(r.checkedOutAt)}</Nums>
+                        </p>}
                     </div>
                   </div>
                   {late && <Badge tone="warn">Po czasie</Badge>}

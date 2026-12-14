@@ -8,6 +8,7 @@ import { listImports } from "@/lib/fuel/queries";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { ImportForm } from "./import-form";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Import transakcji · Fleet Guard" };
 
@@ -42,9 +43,14 @@ export default async function ImportPage() {
             {imports.map((i) => (
               <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium">{i.fileName}</span>
-                <span className="tabular text-xs text-muted">{formatDateTime(i.importedAt)}</span>
-                <span className="tabular w-full text-xs text-muted">
-                  {i.inserted} nowych · {i.duplicate} już było · {i.rejected > 0 ? <span className="text-danger">{i.rejected} odrzuconych</span> : "0 odrzuconych"}
+                <span className="text-xs text-muted">
+                  <Nums>{formatDateTime(i.importedAt)}</Nums>
+                </span>
+                <span className="w-full text-xs text-muted">
+                  <span className="tabular">{i.inserted}</span> nowych · <span className="tabular">{i.duplicate}</span> już było ·{" "}
+                  <span className={i.rejected > 0 ? "text-danger" : undefined}>
+                    <span className="tabular">{i.rejected}</span> odrzuconych
+                  </span>
                   {i.importedBy ? ` · ${i.importedBy}` : ""}
                 </span>
               </li>

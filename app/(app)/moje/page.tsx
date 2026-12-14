@@ -10,6 +10,7 @@ import { listMyReservations, type MyReservation } from "@/lib/reservations/queri
 import { PHASE_LABELS, PHASE_TONES, reservationPhase, type Phase } from "@/lib/reservations/status";
 import { createClient } from "@/lib/supabase/server";
 import { formatRange } from "@/lib/time";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Moje rezerwacje · Fleet Guard" };
 
@@ -94,7 +95,9 @@ function ReservationRow({ reservation: r, now, compact = false }: { reservation:
             <span className="truncate font-medium">{r.vehicle.name}</span>
             {!compact && <span className="font-mono text-xs text-faint">{r.vehicle.plate}</span>}
           </span>
-          <span className="tabular block text-sm text-muted">{formatRange(r.period.start, r.period.end, now)}</span>
+          <span className="block text-sm text-muted">
+            <Nums>{formatRange(r.period.start, r.period.end, now)}</Nums>
+          </span>
           {!compact && <span className="block truncate text-sm text-faint">{r.purpose}</span>}
         </span>
         {cta ? (

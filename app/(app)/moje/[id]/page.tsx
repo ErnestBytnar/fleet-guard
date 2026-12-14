@@ -12,6 +12,7 @@ import { CHECKOUT_EARLY_MS, PHASE_LABELS, PHASE_TONES, phaseActions, reservation
 import { createClient } from "@/lib/supabase/server";
 import { formatMoment, formatRange, formatTime } from "@/lib/time";
 import { CancelForm, OdometerForm } from "./action-forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Rezerwacja · Fleet Guard" };
 
@@ -84,24 +85,26 @@ export default async function ReservationPage({
 
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
           <dt className="text-muted">Termin</dt>
-          <dd className="tabular">{formatRange(period.start, period.end, now)}</dd>
+          <dd>
+            <Nums>{formatRange(period.start, period.end, now)}</Nums>
+          </dd>
           <dt className="text-muted">Cel</dt>
           <dd className="break-words">{reservation.purpose}</dd>
           {usage && (
             <>
               <dt className="text-muted">Odebrane</dt>
-              <dd className="tabular">
-                {formatMoment(usage.checked_out_at, now)}
-                {outKm && <span className="text-muted"> · {km(outKm.km)}</span>}
+              <dd>
+                <Nums>{formatMoment(usage.checked_out_at, now)}</Nums>
+                {outKm && <span className="text-muted"> · <span className="tabular">{km(outKm.km)}</span></span>}
               </dd>
             </>
           )}
           {usage?.checked_in_at && (
             <>
               <dt className="text-muted">Zwrócone</dt>
-              <dd className="tabular">
-                {formatMoment(usage.checked_in_at, now)}
-                {inKm && <span className="text-muted"> · {km(inKm.km)}</span>}
+              <dd>
+                <Nums>{formatMoment(usage.checked_in_at, now)}</Nums>
+                {inKm && <span className="text-muted"> · <span className="tabular">{km(inKm.km)}</span></span>}
               </dd>
             </>
           )}

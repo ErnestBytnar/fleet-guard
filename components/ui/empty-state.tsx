@@ -1,4 +1,5 @@
 import { cardClass } from "./styles";
+import { Nums } from "./nums";
 
 const tones = {
   neutral: "bg-raised text-faint ring-line",
@@ -24,7 +25,9 @@ export function EmptyState({
     <div className={`${cardClass} flex flex-col items-center gap-3 px-6 py-10 text-center`}>
       <span className={`grid size-12 place-items-center rounded-2xl ring-1 ${tones[tone]}`}>{icon}</span>
       <div className="flex flex-col gap-1">
-        <p className="font-medium">{title}</p>
+        <p className="font-medium">
+          <Nums>{title}</Nums>
+        </p>
         {children && <p className="max-w-sm text-sm text-pretty text-muted">{children}</p>}
       </div>
       {action && <div className="mt-1">{action}</div>}

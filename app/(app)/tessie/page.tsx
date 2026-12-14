@@ -12,6 +12,7 @@ import { ODOMETER_STATUS_LABELS, syncErrorLabel, TRIGGER_LABELS } from "@/lib/te
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { SyncNowForm } from "./forms";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Tessie · Fleet Guard" };
 // „Synchronizuj teraz” działa w tym segmencie: ten sam limit co cron (budżet pobrania 40 s, lib/tessie/run.ts).
@@ -95,7 +96,7 @@ export default async function TessiePage({ searchParams }: { searchParams: Promi
             <li key={r.id} className={`${cardClass} flex flex-col gap-2 p-4`}>
               <div className="flex items-center justify-between gap-3">
                 <p className="font-medium">
-                  {formatDateTime(new Date(r.run_at))} <span className="text-sm text-muted">· {TRIGGER_LABELS[r.trigger] ?? r.trigger}</span>
+                  <Nums>{formatDateTime(new Date(r.run_at))}</Nums> <span className="text-sm text-muted">· {TRIGGER_LABELS[r.trigger] ?? r.trigger}</span>
                 </p>
                 {r.status === "ok" ? <Badge tone="ok">Zakończona</Badge> : <Badge tone="danger">Nieudana</Badge>}
               </div>
@@ -103,22 +104,30 @@ export default async function TessiePage({ searchParams }: { searchParams: Promi
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
                   <div>
                     <dt className="text-xs text-faint">Przejazdy</dt>
-                    <dd>nowe {r.drives_new} · znane {r.drives_existing}</dd>
+                    <dd>
+                      nowe <span className="tabular">{r.drives_new}</span> · znane <span className="tabular">{r.drives_existing}</span>
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-faint">Ładowania</dt>
-                    <dd>nowe {r.charges_new} · znane {r.charges_existing}</dd>
+                    <dd>
+                      nowe <span className="tabular">{r.charges_new}</span> · znane <span className="tabular">{r.charges_existing}</span>
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-faint">Licznik</dt>
                     <dd>
-                      {r.odometer_km !== null ? `${km.format(r.odometer_km)} km, ` : ""}
+                      {r.odometer_km !== null && (
+                        <>
+                          <span className="tabular">{km.format(r.odometer_km)}</span> km,{" "}
+                        </>
+                      )}
                       {ODOMETER_STATUS_LABELS[r.odometer_status] ?? r.odometer_status}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-faint">Odrzucone rekordy</dt>
-                    <dd>{r.records_invalid}</dd>
+                    <dd className="tabular">{r.records_invalid}</dd>
                   </div>
                 </dl>
               ) : (

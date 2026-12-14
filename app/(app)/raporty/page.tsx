@@ -10,6 +10,7 @@ import { listImports, listTransactions } from "@/lib/fuel/queries";
 import { EXPORT_KINDS } from "@/lib/reports/exports";
 import { createClient } from "@/lib/supabase/server";
 import { addMonths, formatDateTime, isLocalMonth, monthBounds, warsawMonth } from "@/lib/time";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Raporty · Fleet Guard" };
 
@@ -65,7 +66,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     active ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
                   }`}
                 >
-                  {monthLabel(m)}
+                  <Nums>{monthLabel(m)}</Nums>
                 </Link>
               </li>
             );
@@ -99,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">Eksport CSV: {monthLabel(month)}</h2>
+        <h2 className="text-sm font-medium text-muted">Eksport CSV: <Nums>{monthLabel(month)}</Nums></h2>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {EXPORT_KINDS.map((kind) => (
             <a key={kind} href={`/raporty/eksport?rodzaj=${kind}&miesiac=${month}`} className={buttonClass({ variant: "secondary" })} download>
@@ -112,12 +113,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {transactions.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted">Transakcje kartami: {monthLabel(month)}</h2>
+          <h2 className="text-sm font-medium text-muted">Transakcje kartami: <Nums>{monthLabel(month)}</Nums></h2>
           <ul className={`${cardClass} divide-y divide-line md:hidden`}>
             {transactions.map((t) => (
               <li key={t.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
                 <span className="flex justify-between gap-3">
-                  <span className="tabular font-medium">{formatDateTime(t.occurredAt)}</span>
+                  <span className="font-medium">
+                  <Nums>{formatDateTime(t.occurredAt)}</Nums>
+                </span>
                   <span className="tabular">{nf(2).format(t.amountPln)} zł</span>
                 </span>
                 <span className="text-muted">
@@ -138,17 +141,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   ))}
                 </tr>
               </thead>
-              <tbody className="tabular divide-y divide-line">
+              <tbody className="divide-y divide-line">
                 {transactions.map((t) => (
                   <tr key={t.id}>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(t.occurredAt)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <Nums>{formatDateTime(t.occurredAt)}</Nums>
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {t.vehicle.name} <span className="font-mono text-xs text-faint">{t.vehicle.plate}</span>
                     </td>
-                    <td className="px-3 py-2">…{t.cardLast4}</td>
+                    <td className="tabular px-3 py-2">…{t.cardLast4}</td>
                     <td className="px-3 py-2">{t.station}</td>
-                    <td className="px-3 py-2 text-right">{nf(2).format(t.liters)}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">{nf(2).format(t.amountPln)} zł</td>
+                    <td className="tabular px-3 py-2 text-right">{nf(2).format(t.liters)}</td>
+                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">{nf(2).format(t.amountPln)} zł</td>
                     <td className="px-3 py-2 whitespace-nowrap">{t.reservationId ? (t.person ?? "tak") : <span className="text-warn">brak</span>}</td>
                   </tr>
                 ))}
@@ -163,8 +168,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <h2 className="text-sm font-medium text-muted">Ostatnie importy</h2>
           <ul className="flex flex-col gap-1 text-xs text-muted">
             {imports.map((i) => (
-              <li key={i.id} className="tabular">
-                {formatDateTime(i.importedAt)} · {i.fileName} · {i.inserted} nowych, {i.duplicate} już było, {i.rejected} odrzuconych
+              <li key={i.id}>
+                <Nums>{formatDateTime(i.importedAt)}</Nums> · {i.fileName} · <span className="tabular">{i.inserted}</span> nowych,{" "}
+                <span className="tabular">{i.duplicate}</span> już było, <span className="tabular">{i.rejected}</span> odrzuconych
               </li>
             ))}
           </ul>

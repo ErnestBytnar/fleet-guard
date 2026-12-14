@@ -10,6 +10,7 @@ import { buildPeriod, DURATIONS, type DurationKey } from "@/lib/reservations/inp
 import type { Vehicle } from "@/lib/reservations/queries";
 import { formatRange, warsawWallTime, type LocalDate, type LocalTime } from "@/lib/time";
 import { createReservation } from "./actions";
+import { Nums } from "@/components/ui/nums";
 
 export type VehicleOption = Vehicle & { status: { tone: "ok" | "warn" | "busy"; label: string } };
 type BusyIso = { vehicleId: string; start: string; end: string };
@@ -110,15 +111,17 @@ export function ReservationForm({
                 <span className="font-medium leading-tight">{v.name}</span>
                 <span className="flex items-center gap-1.5 text-xs text-muted">
                   <span className={`size-1.5 rounded-full ${STATUS_DOT[v.status.tone]}`} aria-hidden />
-                  <span className="tabular">{v.status.label}</span>
+                  <span>
+                    <Nums>{v.status.label}</Nums>
+                  </span>
                 </span>
               </label>
             );
           })}
         </div>
         {selected && upcoming.length > 0 && (
-          <p className="tabular text-xs text-muted">
-            {selected.name} zajęta: {upcoming.map((b) => formatRange(b.start, b.end, now)).join(" · ")}
+          <p className="text-xs text-muted">
+            {selected.name} zajęta: <Nums>{upcoming.map((b) => formatRange(b.start, b.end, now)).join(" · ")}</Nums>
           </p>
         )}
       </fieldset>
@@ -147,11 +150,11 @@ export function ReservationForm({
           <div className="grid grid-cols-[1.4fr_1fr] gap-3">
             <label className="flex flex-col gap-1.5 text-xs text-muted">
               Data
-              <input type="date" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className={inputClass} required />
+              <input type="date" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className={`${inputClass} tabular`} required />
             </label>
             <label className="flex flex-col gap-1.5 text-xs text-muted">
               Godzina
-              <input type="time" name="startTime" value={startTime} step={900} onChange={(e) => setStartTime(e.target.value)} className={inputClass} required />
+              <input type="time" name="startTime" value={startTime} step={900} onChange={(e) => setStartTime(e.target.value)} className={`${inputClass} tabular`} required />
             </label>
           </div>
         )}
@@ -162,7 +165,7 @@ export function ReservationForm({
         <div className="flex flex-wrap gap-2">
           {(Object.keys(DURATIONS) as DurationKey[]).map((key) => (
             <Chip key={key} name="duration" value={key} checked={duration === key} onChange={() => setDuration(key)}>
-              {DURATIONS[key]} h
+              <span className="tabular">{DURATIONS[key]}</span> h
             </Chip>
           ))}
           <Chip name="duration" value="custom" checked={duration === "custom"} onChange={chooseCustomEnd}>
@@ -173,11 +176,11 @@ export function ReservationForm({
           <div className="grid grid-cols-[1.4fr_1fr] gap-3">
             <label className="flex flex-col gap-1.5 text-xs text-muted">
               Data końca
-              <input type="date" name="endDate" value={endDate} min={today} onChange={(e) => setEndDate(e.target.value)} className={inputClass} required />
+              <input type="date" name="endDate" value={endDate} min={today} onChange={(e) => setEndDate(e.target.value)} className={`${inputClass} tabular`} required />
             </label>
             <label className="flex flex-col gap-1.5 text-xs text-muted">
               Godzina
-              <input type="time" name="endTime" value={endTime} step={900} onChange={(e) => setEndTime(e.target.value)} className={inputClass} required />
+              <input type="time" name="endTime" value={endTime} step={900} onChange={(e) => setEndTime(e.target.value)} className={`${inputClass} tabular`} required />
             </label>
           </div>
         )}
@@ -218,17 +221,19 @@ export function ReservationForm({
           <Notice tone="warning" title={period.message} />
         ) : clash.length > 0 ? (
           <Notice tone="warning" title="Auto jest zajęte w tym czasie">
-            <span className="tabular">{clash.map((b) => formatRange(b.start, b.end, now)).join(" · ")}</span>
+            <Nums>{clash.map((b) => formatRange(b.start, b.end, now)).join(" · ")}</Nums>
           </Notice>
         ) : null}
         {state?.error && (
           <Notice tone="error" title={state.error}>
-            {state.conflicts && state.conflicts.length > 0 && <span className="tabular">Zajęte: {state.conflicts.join(" · ")}</span>}
+            {state.conflicts && state.conflicts.length > 0 && <span>
+                Zajęte: <Nums>{state.conflicts.join(" · ")}</Nums>
+              </span>}
           </Notice>
         )}
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="truncate font-medium">{selected ? selected.name : "Wybierz auto"}</span>
-          <span className="tabular shrink-0 text-muted">{period.ok ? formatRange(period.start, period.end, now) : "—"}</span>
+          <span className="shrink-0 text-muted">{period.ok ? <Nums>{formatRange(period.start, period.end, now)}</Nums> : "—"}</span>
         </div>
         <SubmitButton pendingLabel="Zapisywanie…">Zarezerwuj</SubmitButton>
       </div>
@@ -256,7 +261,7 @@ function Chip({
       }`}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
-      <span className="tabular">{children}</span>
+      <span>{children}</span>
     </label>
   );
 }

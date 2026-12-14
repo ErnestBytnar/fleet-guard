@@ -9,6 +9,7 @@ import { getBusyPeriods, listMyReservations, listVehicles, recentPurposes } from
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayBounds, formatMoment, formatRange, formatTime, nextQuarterHour, warsawDate } from "@/lib/time";
 import { ReservationForm, type VehicleOption } from "./reservation-form";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Rezerwacja · Fleet Guard" };
 
@@ -84,8 +85,8 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
             <span className="block font-medium">
               {current.status === "in_use" ? `Masz auto: ${current.vehicle.name}` : `Do odebrania: ${current.vehicle.name}`}
             </span>
-            <span className="tabular block text-sm text-muted">
-              {formatRange(current.period.start, current.period.end, now)} ·{" "}
+            <span className="block text-sm text-muted">
+              <Nums>{formatRange(current.period.start, current.period.end, now)}</Nums> ·{" "}
               {current.status === "in_use" ? "zwróć z licznikiem" : "odbierz z licznikiem"}
             </span>
           </span>

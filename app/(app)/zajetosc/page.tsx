@@ -8,6 +8,7 @@ import { dayBlocks, dayPosition, sameRange } from "@/lib/reservations/availabili
 import { getBusyPeriods, listMyPeriodsInWindow, listVehicles } from "@/lib/reservations/queries";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayBounds, formatDayLabel, formatRange, formatTime, localToInstant, warsawDate } from "@/lib/time";
+import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Zajętość aut · Fleet Guard" };
 
@@ -63,11 +64,11 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                 <Link
                   href={d === today ? "/zajetosc" : `/zajetosc?dzien=${d}`}
                   aria-current={active ? "date" : undefined}
-                  className={`tabular flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                  className={`flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
                     active ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
                   }`}
                 >
-                  {formatDayLabel(d, today)}
+                  <Nums>{formatDayLabel(d, today)}</Nums>
                 </Link>
               </li>
             );
@@ -77,7 +78,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
 
       {hours !== 24 && (
         <p className="text-sm text-warn">
-          Tej nocy zmiana czasu: doba trwa {hours} h ({hours > 24 ? "godzina 02:00–03:00 występuje dwa razy" : "godzina 02:00–03:00 nie istnieje"}).
+          <Nums>
+            {`Tej nocy zmiana czasu: doba trwa ${hours} h (${hours > 24 ? "godzina 02:00–03:00 występuje dwa razy" : "godzina 02:00–03:00 nie istnieje"}).`}
+          </Nums>
         </p>
       )}
 
@@ -151,7 +154,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                   ))}
                   {nowPos !== null && <span className="absolute inset-y-0 w-0.5 bg-warn" style={{ left: `${nowPos}%` }} />}
                 </div>
-                <p className="tabular text-xs text-muted">
+                <p className="text-xs text-muted">
                   {blocks.length === 0 ? (
                     <span className="text-ok">Wolne cały dzień</span>
                   ) : (
@@ -159,7 +162,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                       <span key={b.start.toISOString()}>
                         {i > 0 && " · "}
                         <span className={own(b) ? "text-accent" : undefined}>
-                          {label(b)}
+                          <Nums>{label(b)}</Nums>
                           {own(b) && " (Twoja)"}
                         </span>
                       </span>
