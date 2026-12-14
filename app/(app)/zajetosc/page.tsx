@@ -63,7 +63,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                 <Link
                   href={d === today ? "/zajetosc" : `/zajetosc?dzien=${d}`}
                   aria-current={active ? "date" : undefined}
-                  className={`tabular flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                  className={`tabular flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
                     active ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
                   }`}
                 >
@@ -113,7 +113,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                 {driver && (
                   <Link
                     href={`/rezerwuj?auto=${v.id}${day === today ? "" : `&data=${day}`}`}
-                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft sm:hidden"
+                    className="-my-2 flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-accent hover:bg-accent-soft sm:hidden"
                   >
                     Rezerwuj
                   </Link>

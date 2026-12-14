@@ -61,7 +61,7 @@ export default async function ReservationPage({
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
-      <Link href="/moje" className="-ml-1 flex w-fit items-center gap-1 text-sm text-muted hover:text-fg">
+      <Link href="/moje" className="-my-3 -ml-1 flex min-h-11 w-fit items-center gap-1 pr-2 text-sm text-muted hover:text-fg">
         <ChevronLeftIcon className="size-4" /> Moje rezerwacje
       </Link>
 

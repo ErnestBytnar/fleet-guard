@@ -46,15 +46,15 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           <p className="mt-1 text-sm text-muted">Rozbieżności w danych auta i okresu. Alert nie wskazuje winnego: to punkt do sprawdzenia.</p>
         </div>
         {viewer.role === "admin" && (
-          <div className="flex flex-col gap-2 sm:w-56">
+          <div className="flex flex-col gap-1 sm:w-56">
             <RunRulesForm />
-            <Link href="/zwroty" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+            <Link href="/zwroty" className="flex min-h-11 items-center justify-center text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
               Auta wydane (zwrot przez admina)
             </Link>
-            <Link href="/tessie" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+            <Link href="/tessie" className="flex min-h-11 items-center justify-center text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
               Tesla: synchronizacja z Tessie
             </Link>
-            <Link href="/uzytkownicy" className="text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+            <Link href="/uzytkownicy" className="flex min-h-11 items-center justify-center text-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
               Użytkownicy i zaproszenia
             </Link>
           </div>
@@ -74,7 +74,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                 <Link
                   href={f.key === "otwarte" ? "/alerty" : `/alerty?stan=${f.key}`}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium transition-colors ${
+                  className={`flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition-colors ${
                     active ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
                   }`}
                 >
