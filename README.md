@@ -2,155 +2,209 @@
 
 Rezerwacja 4 aut służbowych (3 spalinowe + Tesla Model 3) i wykrywanie nadużyć. Zadanie rekrutacyjne.
 
-- Produkcja: https://fleet-guard-iota-ecru.vercel.app (logowanie Google; dostęp przez domenę firmy albo zaproszenie)
-- Analiza i wymagania: [`docs/analiza.md`](docs/analiza.md) · decyzje: [`docs/DZIENNIK_DECYZJI.md`](docs/DZIENNIK_DECYZJI.md)
-  · bezpieczeństwo: [`SECURITY.md`](SECURITY.md)
+- **Produkcja:** https://fleet-guard-iota-ecru.vercel.app (logowanie Google; dostęp przez domenę firmy albo zaproszenie)
+- **Analiza (część 1):** [`docs/analiza.md`](docs/analiza.md) · [`docs/analiza.pdf`](docs/analiza.pdf) (5 stron, `pnpm analysis:pdf`)
+- **Bezpieczeństwo:** [`SECURITY.md`](SECURITY.md) · **decyzje:** [`docs/DZIENNIK_DECYZJI.md`](docs/DZIENNIK_DECYZJI.md)
+  · **procedury:** [`docs/RUNBOOK.md`](docs/RUNBOOK.md)
 
-> Szkic z Fazy 2. Pełny README (uruchomienie na macOS, najważniejsze decyzje, praca z AI) powstaje w F8.
+Stos: Next.js 16 (App Router, TypeScript, Server Components i Server Actions), Supabase (Auth z Google, Postgres
+z RLS), Vercel (Hobby, cron raz dziennie), Tailwind CSS 4, Vitest, pgTAP, GitHub Actions.
 
-## Uruchomienie lokalne (WSL2 / Linux)
+**Zasada nadrzędna:** granicą bezpieczeństwa jest Postgres (RLS, constrainty, triggery, uprawnienia, funkcje
+`SECURITY DEFINER` z kontrolą roli). Server Actions to wygoda i walidacja wejścia, nie zabezpieczenie. Każdy atak
+z wymagania 10 (cudze dane, własna rola, edycja dziennika) jest testowany bezpośrednio przez API Supabase.
 
-Wymagania: Node 24 (`nvm use`), pnpm przez corepack, Docker.
+## Spis treści
+
+1. [Role i ekrany](#role-i-ekrany)
+2. [Uruchomienie lokalne](#uruchomienie-lokalne)
+3. [Zmienne środowiskowe](#zmienne-środowiskowe)
+4. [Testy i CI](#testy-i-ci)
+5. [Reguły wykrywania i test golden](#reguły-wykrywania-i-test-golden)
+6. [Tesla i Tessie](#tesla-i-tessie)
+7. [Najważniejsze decyzje techniczne](#najważniejsze-decyzje-techniczne)
+8. [Wdrożenie](#wdrożenie)
+9. [Dostęp: zaproszenia z rolą (konta rekruterów)](#dostęp-zaproszenia-z-rolą-konta-rekruterów)
+10. [Znane ograniczenia](#znane-ograniczenia)
+11. [Praca z AI](#praca-z-ai)
+12. [Zmiany względem analizy](#zmiany-względem-analizy)
+
+## Role i ekrany
+
+Mobile-first, ciemny motyw; na telefonie nawigacja w pasku u dołu (w zasięgu kciuka). Dane pobiera wyłącznie serwer
+sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do funkcji bazy. Czas tylko przez
+`lib/time` (Europe/Warsaw na wejściu i wyjściu, `timestamptz` w bazie).
+
+| Ekran | Kto | Co |
+|---|---|---|
+| `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel → „Zarezerwuj”. Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
+| `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
+| `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
+| `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
+| `/raporty` | admin, księgowość | miesiąc, podsumowanie, transakcje z osobą z rezerwacji albo „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów |
+| `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
+| `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
+| `/tessie` | admin | „Synchronizuj teraz” i historia synchronizacji |
+| `/uzytkownicy` | admin | zaproszenia z rolą (dodanie, unieważnienie, historia), zmiana roli i wyłączenie konta innej osoby, lista domen (tylko odczyt) |
+
+Księgowość ma tylko odczyt (alerty, raporty z eksportem, zajętość), bez przycisków zapisu; baza i tak odrzuca jej zapisy.
+Pracownik nie widzi alertów, także o sobie (alert to hipoteza, SECURITY.md Z-08).
+
+Seed lokalny: 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe [Z]), rezerwacje, odczyty, transakcje,
+przejazdy i ładowania z tabel zadania; osoby z arkusza jako fikcyjne konta bez hasła (`*@przyklad.invalid`).
+Produkcja nie ma seeda; auta dodaje `supabase/prod-vehicles.sql` (raz, ręcznie w SQL Editor).
+
+## Uruchomienie lokalne
+
+Działa tak samo na Linuksie, WSL2 (repo w systemie plików WSL) i macOS. Wymagania: Node 24 (`.nvmrc`, `nvm use`),
+pnpm przez corepack (`corepack enable`; wersja z `packageManager`), Docker (Docker Desktop albo OrbStack na macOS).
 
 ```
 pnpm install
-cp .env.example .env.local        # uzupełnij wartości z `pnpm supabase status`
-pnpm supabase start
-pnpm dev                          # http://127.0.0.1:3000 (nie localhost: inny host dla cookies)
+pnpm supabase start                  # lokalny stos w Dockerze: migracje + seed
+pnpm supabase status                 # adres API i klucze lokalne
+cp .env.example .env.local           # uzupełnij: URL, klucz publishable, klucz secret z `status`
+pnpm dev                             # http://127.0.0.1:3000 (nie localhost: inny host dla cookies, PKCE się nie uda)
 ```
 
-Sprawdzenia: `pnpm lint`, `pnpm typecheck`, `pnpm test` (jednostkowe), `pnpm test:golden` (dane z zadania →
-alerty z analizy), `pnpm test:db` (pgTAP, w tym meta-testy konfiguracji), `pnpm test:api` (rejestracja, ataki na
-uprawnienia i silnik reguł na bazie z seedem, wymaga `pnpm supabase start` i bazy po `pnpm supabase db reset`),
-`pnpm test:e2e` (ekrany z sesją lokalnego użytkownika, wymaga też `pnpm dev`; reguły po imporcie potrzebują
-`SUPABASE_SECRET_KEY` lokalnego stosu z `pnpm supabase status`). CI (GitHub Actions) uruchamia wszystko poza e2e
-przy każdym pushu; job `db` stawia lokalny Supabase w Dockerze.
+- **Baza od zera:** `pnpm supabase db reset` (wszystkie migracje + `supabase/seed.sql`).
+- **Logowanie lokalne przez Google:** klient OAuth „fleet-guard-local” z przekierowaniem
+  `http://127.0.0.1:54321/auth/v1/callback`; jego `client_id` i sekret w `supabase/.env` (poza gitem) jako
+  `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` i `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`. Zmiana tego pliku albo
+  `supabase/config.jsonc` działa po `pnpm supabase stop` + `pnpm supabase start`.
+- **Pierwszy administrator** (lokalnie i na nowej bazie): zaproszenie startowe dopisane przez właściciela bazy
+  (Studio / SQL Editor), potem logowanie tym adresem przez Google. Kolejne osoby zaprasza już admin w aplikacji
+  (`/uzytkownicy`).
+  ```
+  insert into public.invitations (email, role, bootstrap, expires_at)
+  values ('ja@example.com', 'admin', true, now() + interval '7 days');
+  ```
+- **Bez konta Google:** testy API i e2e zakładają konta e-mail w domenie testowej (lokalnie seed włącza rejestrację
+  e-mailem, `private.auth_settings.allow_email_signup`; produkcja tylko Google).
 
-Pierwszy administrator (lokalnie i na nowej bazie): zaproszenie startowe dopisane przez właściciela bazy (SQL Editor
-albo `pnpm supabase db query`), potem logowanie tym adresem. Kolejne osoby zaprasza już admin w aplikacji
-(`admin_invite`), a role zmienia `admin_set_role`.
+## Zmienne środowiskowe
 
-```
-insert into public.invitations (email, role, bootstrap, expires_at)
-values ('ja@example.com', 'admin', true, now() + interval '7 days');
-```
+Wzorzec: [`.env.example`](.env.example). Lokalnie `.env.local` (poza gitem), na produkcji zmienne projektu Vercel.
 
-## Ekrany (F4)
+| Zmienna | Gdzie | Wymagana | Opis |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | przeglądarka i serwer | tak | adres projektu Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | przeglądarka i serwer | tak | klucz publishable (dawny „anon”); RLS decyduje o danych |
+| `NEXT_PUBLIC_SITE_URL` | serwer | tak (Production) | dokładny adres aplikacji, cel powrotu po logowaniu; brak = 500 (bezpieczna porażka, D-027) |
+| `SUPABASE_SECRET_KEY` | tylko serwer (`server-only`), Sensitive | dla reguł i Tessie | klucz secret („service_role” z treści zadania, D-011); bez niego aplikacja działa, ale reguły i synchronizacja się nie uruchamiają |
+| `CRON_SECRET` | tylko serwer, Sensitive | dla crona | min. 16 znaków; Vercel wysyła go w `Authorization: Bearer`; brak = każde żądanie 401 |
+| `TESSIE_MODE` | tylko serwer | nie | `mock` (atrapa, nie działa na produkcji Vercel), `real`, puste = wyłączone |
+| `TESSIE_API_TOKEN` | tylko serwer, Sensitive | przy `real` | token Tessie (otwiera auto: procedura wymiany w SECURITY.md) |
+| `TESSIE_VIN` | tylko serwer | przy `real` | VIN, taki sam jak `vehicles.tessie_vin` |
+| `TESSIE_ODOMETER_UNIT` | tylko serwer | przy `real` | `mi` albo `km` (jednostka licznika z `/state`, D-012) |
+| `TESSIE_COMPANY_LOCATION` | tylko serwer | nie | `szer,dł[,promień m]` ładowarki firmowej; współrzędne ładowań służą tylko do tej klasyfikacji |
+| `ENABLE_EXPERIMENTAL_COREPACK` | Vercel | tak | `1`, żeby Vercel użył wersji pnpm z `packageManager` |
 
-Mobile-first, ciemny motyw. Dane pobiera wyłącznie serwer (Server Components) sesją użytkownika, zapisy idą przez
-Server Actions z walidacją zod, a granicą jest baza (RLS, triggery, funkcje `check_out`, `check_in`,
-`cancel_reservation`). Czas tylko przez `lib/time` (Europe/Warsaw).
+`NEXT_PUBLIC_*` trafiają do kodu przy budowaniu: zmiana wymaga nowego builda. Żaden sekret nie ma prefiksu
+`NEXT_PUBLIC_`; klient z kluczem secret istnieje tylko w `lib/supabase/admin.ts`.
 
-- `/rezerwuj` (start dla pracownika i admina): auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel →
-  „Zarezerwuj”. Domyślnie „Teraz” i 2 h, więc najkrótsza ścieżka to 3 dotknięcia (auto, podpowiedź celu, zapis).
-  Kolizja: komunikat z zajętymi okresami auta (bez osób).
-- `/moje`: własne rezerwacje; szczegóły z odbiorem i zwrotem (licznik obowiązkowy dla aut spalinowych, w Tesli
-  opcjonalny do porównania), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem.
-- `/zajetosc`: oś doby dla każdego auta na dziś i 13 kolejnych dni (dni 23 h i 25 h przy zmianie czasu rysowane
-  w rzeczywistym czasie), własne rezerwacje oznaczone „Twoja”. Księgowość widzi tylko ten ekran, bez przycisków zapisu.
+## Testy i CI
 
-Lokalnie seed dodaje 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe). Na produkcji auta z zadania
-dodaje `supabase/prod-vehicles.sql`, uruchamiany raz ręcznie w panelu Supabase (SQL Editor) po wdrożeniu migracji;
-dwa pozostałe auta spalinowe mają te same wymyślone dane co seed [Z], do poprawienia po poznaniu danych firmy.
+| Komenda | Co sprawdza | Wymaga |
+|---|---|---|
+| `pnpm lint`, `pnpm typecheck` | ESLint, `tsc --noEmit` (też pre-commit przez lefthook) | – |
+| `pnpm test` | jednostkowe (TZ=UTC): czas i DST, parser i eksport CSV, reguły R-01–R-09, klient i mapowanie Tessie, logowanie | – |
+| `pnpm test:golden` | dane z tabel zadania → dokładnie 9 alertów z analizy, bez fałszywych alarmów | – |
+| `pnpm test:db` | pgTAP: RLS, triggery licznika i rezerwacji, dziennik, hook rejestracji, import, meta-testy konfiguracji | `pnpm supabase start` |
+| `pnpm test:api` | ataki przez REST z prawdziwym JWT (cudze dane, własna rola, dziennik), rejestracja (obca domena 403), silnik reguł i Tessie na bazie z seedem | `pnpm supabase start`, baza po `db reset` |
+| `pnpm test:e2e` | ekrany z sesją lokalnych kont, formularze jak bez JS (rezerwacja, odbiór, zwrot, kolizja, DST, import, alerty, eksport, zwrot przez admina, Tessie, zaproszenia i role) | to co wyżej + `pnpm dev` z `TESSIE_MODE=mock`; opcjonalnie `E2E_CRON_SECRET` |
 
-Auto, którego kierowca nie zwrócił (np. konto wyłączone), zwraca admin funkcją `admin_check_in` z powodem
-i licznikiem (D-032); ekran administracji w F8.
+CI (GitHub Actions, `.github/workflows/ci.yml`) przy każdym pushu: job `check` (lint, typecheck, unit, golden)
+i job `db` (lokalny Supabase w Dockerze od zera: migracje + seed, `test:db`, `test:api`). E2E uruchamiamy lokalnie.
 
-## Ekrany (F5, F6)
+## Reguły wykrywania i test golden
 
-- `/import` (admin, link z „Raporty”): plik CSV od operatora kart (UTF-8, średnik, do 1 MB). Wiersze błędne formalnie
-  wracają z numerem linii i nie są zapisywane; wiersze podejrzane (52 l, karta spoza systemu, tankowanie poza
-  rezerwacją) są zapisywane i ocenia je silnik reguł. Ten sam plik drugi raz albo ta sama transakcja w innym pliku nie
-  tworzy duplikatu (klucz: auto, karta, chwila, litry, kwota); raport ostrzega, że plik był już wgrany. Transakcja
-  trafia do rezerwacji, która ją pokrywa (D-032).
-- `/raporty` (admin, księgowość): miesiąc (Europe/Warsaw), podsumowanie, transakcje z osobą z rezerwacji albo
-  „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów. Pliki przez `lib/csv/export`: BOM, średnik,
-  przecinek dziesiętny, tekst zaczynający się od `= + - @`, tabulatora albo CR/LF dostaje apostrof (bez wykonania
-  formuły w Excelu).
-- `/alerty` (admin, księgowość; start dla księgowości): otwarte, zamknięte, wszystkie. Admin uruchamia reguły
-  przyciskiem; reguły ruszają też po imporcie i po zwrocie auta. Szczegóły alertu: wyjaśnienie z liczbami, dane
-  źródłowe (wydanie i zwrot, transakcje, odczyty, przejazdy, ładowania), osoby powiązane z zastrzeżeniem „powiązanie nie oznacza
-  sprawstwa”, zamknięcie z komentarzem 10–2000 znaków (osoba powiązana nie zamyka), historia z dziennika zmian.
-- `/zwroty` (admin, link z „Alerty”): auta wydane, oznaczenie „Po czasie” i zwrot za osobę, która nie wpisała go
-  sama (licznik, powód 10–500 znaków). Taki zwrot uruchamia reguły i zawsze daje alert R-09, w którym admin jest
-  osobą powiązaną (zamknąć go musi inny admin).
+Reguły R-01–R-09 to czyste funkcje w `lib/rules` (jedna reguła, jeden plik) z rejestrem `lib/rules/registry.ts`.
+Serwer wczytuje fakty kluczem secret (reguły widzą dane wszystkich, a pracownik tylko swoje), a alerty zapisuje
+`public.record_alerts()`, wykonywalna wyłącznie przez klucz secret, z deduplikacją po `dedupe_key`: ponowne
+uruchomienie nie tworzy duplikatów i nie otwiera zamkniętych alertów. Reguły ruszają po imporcie, po zwrocie auta,
+po synchronizacji Tessie i przyciskiem „Uruchom reguły”.
 
-## Reguły wykrywania i test golden (F6)
+| Reguła | Co | Dane zadania |
+|---|---|---|
+| R-01 | bilans baku: paliwo, które nie mogło trafić do baku (licznik jako zakres z rejestru) | Octavia 03–13.11 ≥ 61,9 l (ok. 377 zł); okno 12–13.11 ≥ 19,8 l |
+| R-02 | tankowanie bez rezerwacji (±30 min) | 07.11 10:15, 13.11 21:10; **bez** alertu 10.11 07:50 |
+| R-03 | spalanie w okresie ponad normę (słaby sygnał) | 13,6 l/100 km |
+| R-04 | luka w liczniku między użyciami | 330 km (06.11 18:00 – 09.11 08:00) |
+| R-05 | Tesla: wpis ręczny ≠ licznik z API | 19.11: 12 760 vs 13 088; **bez** alertu dla różnicy 1 km 17.11 |
+| R-06 | Tesla: przejazd bez rezerwacji | 17.11 20:30, 18.11 07:20 |
+| R-07 | Tesla: ładowanie poza ładowarką firmową bez rezerwacji | Supercharger 17.11 22:20; **bez** alertu 16.11 15:10 |
+| R-08 | karta paliwowa użyta dla innego auta albo spoza systemu | – (wdrożona według analizy) |
+| R-09 | zwrot po czasie albo wpisany przez inną osobę (D-034) | – |
 
-Reguły R-01–R-08 (analiza §4) to czyste funkcje w `lib/rules` (jedna reguła, jeden plik) z rejestrem
-`lib/rules/registry.ts`. Serwer wczytuje fakty kluczem secret (reguły widzą dane wszystkich, a pracownik tylko
-swoje), a alerty zapisuje `public.record_alerts()`, wykonywalna wyłącznie przez klucz secret, z deduplikacją po
-`dedupe_key`: ponowne uruchomienie nie tworzy duplikatów i nie otwiera zamkniętych alertów.
+`pnpm test:golden` liczy reguły na danych z `tests/golden/task-data.ts`; seed ma te same dane i identyfikatory,
+a `pnpm test:api` sprawdza, że fakty wczytane z bazy dają identyczne alerty. Bilans baku aplikacja liczy
+zachłannie (bez solvera); `python3 scripts/analysis/check_tank_greedy.py` porównuje go z programem liniowym
+z `scripts/analysis/fuel_bounds.py` (te same wyniki dla danych zadania, nigdy surowszy na 5000 losowych przypadkach).
 
-`pnpm test:golden` liczy reguły na danych z tabel zadania (`tests/golden/task-data.ts`) i oczekuje dokładnie 9
-alertów z analizy: R-01 (Octavia 03–13.11 ≥ 61,9 l, ok. 377 zł; okno 12–13.11 ≥ 19,8 l), R-02 ×2 (07.11 10:15,
-13.11 21:10), R-03 (13,6 l/100 km), R-04 (330 km), R-05 (19.11: 12 760 vs 13 088), R-06 ×2 (17.11 20:30, 18.11 07:20),
-R-07 (Supercharger 17.11 22:20); bez alertu dla 10.11 07:50, ładowania firmowego 16.11 i różnicy 1 km 17.11. Seed
-lokalnej bazy ma te same dane i identyfikatory: `pnpm test:api` sprawdza, że fakty wczytane z bazy dają identyczne
-szkice alertów. Bilans baku liczy aplikacja zachłannie (bez solvera); `python3 scripts/analysis/check_tank_greedy.py`
-porównuje go z programem liniowym z `fuel_bounds.py` (te same wyniki dla danych zadania, nigdy surowszy na 5000
-losowych przypadkach).
+## Tesla i Tessie
 
-## Tesla i Tessie (F7)
-
-Synchronizacja z Tessie raz dziennie (cron Vercel, `vercel.json`, 05:00 UTC) i przyciskiem „Synchronizuj teraz”
-na ekranie **Tessie** (`/tessie`, tylko admin, link z Alertów; tam też historia synchronizacji). Po każdej udanej
-synchronizacji uruchamiają się reguły (R-05, R-06, R-07 dla Tesli).
+Synchronizacja raz dziennie (cron Vercel, `vercel.json`, 05:00 UTC) i przyciskiem na `/tessie` (admin).
 
 - **Klient HTTP** (`lib/tessie/client.ts`): token w nagłówku `Authorization`, `distance_format=km`, ponawianie przy
-  429 (zgodnie z `Retry-After`) i 5xx z odstępem wykładniczym; 401/403/404 bez ponawiania. Błąd to krótki kod
-  (np. `rate_limited`) w historii, bez treści odpowiedzi i tokenu.
-- **Allowlista pól** (`lib/tessie/schemas.ts`, `map.ts`): zapisujemy czas, km, licznik, kWh, koszt i typ ładowarki.
-  Współrzędne, adresy, prędkości i stan baterii odrzuca parser; współrzędne ładowania służą tylko do rozpoznania
-  ładowarki firmowej (`TESSIE_COMPANY_LOCATION`). Tabele nie mają kolumn na miejsce (test pgTAP).
-- **Licznik** (D-012): przejazdy nie mają licznika bezwzględnego; odczyt z `/state` w jednostce z
-  `TESSIE_ODOMETER_UNIT` (`mi` × 1,609344 albo `km`; w trybie `real` obowiązkowa, atrapa: mile) trafia do odczytów
-  `tesla_api` i kotwiczy liczniki przejazdów wstecz (koniec = licznik auta, początek = koniec − km).
-- **Zapis**: `public.record_tessie_sync()` wyłącznie kluczem secret; upsert po `external_id` (ponowna synchronizacja
-  nie tworzy duplikatów), przypisanie przejazdu do rezerwacji, historia w `sync_runs` (czyta tylko admin).
-  Okno: ostatnie 120 dni (horyzont reguł), każde uruchomienie pokrywa poprzednie.
-- **Tryby** (`TESSIE_MODE`): `mock` to atrapa HTTP `/api/mock/tessie/...` z danymi zadania i identyfikatorami seeda
-  (lokalnie synchronizacja rozpoznaje 8 przejazdów i 2 ładowania jako znane, licznik 13 118 km); w produkcji Vercel
-  atrapa jest wyłączona (Z-11). `real` to `api.tessie.com` z `TESSIE_API_TOKEN`, `TESSIE_VIN` i
-  `TESSIE_ODOMETER_UNIT`. Puste: wyłączone.
-- **Cron**: `GET /api/cron/tessie-sync` z `Authorization: Bearer ${CRON_SECRET}`; bez zmiennej (lub krótszej niż
-  16 znaków) każde żądanie dostaje 401. Zawsze robi lekkie zapytanie do bazy (podtrzymanie darmowego projektu
-  Supabase), także gdy synchronizacja jest wyłączona; wtedy odpowiada `tessie: "disabled"`.
-- **Produkcja i demo** (D-035): firma nie ma Tesli w Tessie, więc na produkcji `TESSIE_MODE` jest puste (synchronizacja
-  wyłączona, cron tylko podtrzymuje bazę), a atrapa jest tam zablokowana. Synchronizację pokazujemy lokalnie:
-  `pnpm supabase db reset`, `pnpm dev` z `TESSIE_MODE=mock` i `SUPABASE_SECRET_KEY` (lokalny klucz z
-  `pnpm supabase status`), potem Alerty → „Tesla: synchronizacja z Tessie” → „Synchronizuj teraz”. Dane seeda są już
-  zapisane, więc wynik to 8 znanych przejazdów, 2 znane ładowania i licznik 13 118 km. Żeby zobaczyć nowe rekordy
-  i alerty Tesli powstające z synchronizacji: zaraz po `db reset`, przed pierwszym uruchomieniem reguł, usuń przejazdy
-  i ładowania z lokalnej bazy (`delete from public.tesla_drives; delete from public.tesla_charges;` w Studio).
-  Synchronizacja zapisze wtedy 8 nowych przejazdów i 2 ładowania, a reguły utworzą 9 alertów z testu golden, w tym
-  alerty Tesli R-05, R-06 ×2 i R-07.
+  429 (`Retry-After`) i 5xx z odstępem wykładniczym; 401/403/404 bez ponawiania; limit rozmiaru odpowiedzi. Błąd to
+  krótki kod (np. `rate_limited`) w historii, bez treści odpowiedzi i tokenu.
+- **Allowlista pól** (`lib/tessie/schemas.ts`, `map.ts`): czas, km, licznik, kWh, koszt, typ ładowarki. Współrzędne,
+  adresy, prędkości i stan baterii odrzuca parser; tabele nie mają kolumn na miejsce (test pgTAP).
+- **Licznik z API** (D-012): przejazdy nie mają licznika bezwzględnego; odczyt z `/state` (jednostka z
+  `TESSIE_ODOMETER_UNIT`) zapisany jako odczyt `tesla_api` kotwiczy liczniki przejazdów wstecz. Wpis ręczny
+  w Tesli to tylko deklaracja do porównania (R-05).
+- **Zapis bez duplikatów:** `public.record_tessie_sync()` wyłącznie kluczem secret; upsert po `external_id`,
+  przypisanie przejazdu do rezerwacji, historia w `sync_runs`. Okno 120 dni: pominięty cron nie gubi danych.
+- **Atrapa** (`TESSIE_MODE=mock`): HTTP `/api/mock/tessie/...` z danymi zadania i identyfikatorami seeda, ten sam
+  klient co dla prawdziwego API. Na produkcji Vercel zablokowana (Z-11).
+- **Cron:** `GET /api/cron/tessie-sync` z `Bearer ${CRON_SECRET}`; zawsze lekkie zapytanie do bazy (podtrzymanie
+  darmowego Supabase), także gdy synchronizacja jest wyłączona (`tessie: "disabled"`).
+- **Produkcja i demo** (D-035): firma nie ma Tesli w Tessie, więc na produkcji `TESSIE_MODE` jest puste. Demo
+  lokalnie: `pnpm supabase db reset`, `pnpm dev` z `TESSIE_MODE=mock` i lokalnym `SUPABASE_SECRET_KEY`, potem
+  Alerty → „Tesla: synchronizacja z Tessie” → „Synchronizuj teraz” (8 znanych przejazdów, 2 ładowania, licznik
+  13 118 km). Żeby zobaczyć nowe rekordy i alerty Tesli: zaraz po `db reset` usuń przejazdy i ładowania
+  (`delete from public.tesla_drives; delete from public.tesla_charges;` w Studio); synchronizacja zapisze je
+  ponownie, a reguły utworzą 9 alertów z testu golden.
 
+## Najważniejsze decyzje techniczne
 
-Testy: `pnpm test` (`tests/unit/tessie`: ponawianie, 429, brak współrzędnych, mile → km, kotwica),
-`pnpm test:db` (`tessie_sync.test.sql`), `pnpm test:api` (`tessie-sync.test.ts`: atrapa na bazie z seedem daje
-te same liczniki i alerty co golden), `pnpm test:e2e` (przycisk, historia, cron; wymaga `TESSIE_MODE=mock`,
-opcjonalnie `E2E_CRON_SECRET`).
+Pełne uzasadnienia i odrzucone opcje: [`docs/DZIENNIK_DECYZJI.md`](docs/DZIENNIK_DECYZJI.md).
 
-## Wdrożenie (D-029)
+- **Niezmienniki w bazie, detekcja w TS** (D-007). Kolizje (`tstzrange` + `EXCLUDE`), licznik (trigger z blokadą
+  auta: nie niżej niż wcześniejsze, nie wyżej niż późniejsze, ≤ 1000 km na dobę), statusy wydania i zwrotu,
+  dziennik i role pilnuje Postgres. Reguły wykrywania to czyste funkcje TS z testami i rejestrem.
+- **Dostęp: hook `before_user_created` z domyślną odmową** (D-026, D-028): tylko Google z `email_verified`, domena
+  z `allowed_domains` albo zaproszenie z rolą (D-010). Rola i członkostwo powstają raz, przy utworzeniu konta,
+  związane z `user_id`, nie z e-mailem. `is_active` w każdej polityce: wyłączenie konta działa mimo ważnego JWT.
+- **Role tylko w `user_roles`**, bez polityk zapisu dla ról API (także `service_role`); zmienia je wyłącznie
+  `admin_set_role()` (aktywny admin, nie własna rola, zawsze zostaje aktywny admin). Nigdy z `user_metadata`.
+- **Funkcje API w `public`, reszta w `private`** (D-017), domyślne uprawnienia Supabase cofnięte; meta-testy pgTAP
+  pilnują RLS na każdej tabeli, listy funkcji wołalnych przez `/rpc`, `search_path = ''`, braku uprawnień `anon`.
+- **Dziennik tylko do dopisywania z łańcuchem hashy** (D-030): wpisy dopisuje trigger, UPDATE/DELETE/TRUNCATE
+  zablokowane także dla właściciela bazy (triggery), `verify_audit_chain()`.
+- **Pokrycie zdarzenia rezerwacją** (D-032, D-034): okres ±30 min albo rzeczywisty przedział wydanie–zwrot (do
+  następnej rezerwacji), zawsze z `period_set_at` wcześniejszym niż zdarzenie: rezerwacja dopisana po fakcie niczego
+  nie „przykrywa”.
+- **Import odrzuca błędne formalnie, nigdy podejrzane** (D-033): klucz naturalny transakcji (auto, karta, chwila,
+  litry, kwota) blokuje duplikaty także między plikami; podejrzane wiersze trafiają do reguł.
+- **Klucze publishable i secret** (D-011): secret tylko na serwerze, w jednym module, z minimalnymi uprawnieniami
+  w bazie (SELECT na kolumny dla reguł, EXECUTE na `record_alerts()` i `record_tessie_sync()`).
+- **Bez AI w alertach** (D-018): auto + godziny to dane osobowe (pseudonimowe); wyjaśnienie alertu jest tekstem
+  z danymi źródłowymi.
+- **Chodzący szkielet na produkcji od F2** (D-006) i kolejność wdrożenia: najpierw migracje, potem kod (RUNBOOK).
 
-Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`, `vercel.json`).
-Wypchnięcie na `main` wdraża aplikację; migracje bazy wysyłamy osobno i **wcześniej**: najpierw `db push` na
-produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
+## Wdrożenie
 
-1. Migracje: przed F3 sprawdzenie danych `pnpm supabase db query --remote --read-only -f scripts/prod-db-preflight-f3.sql`
-   (wszystkie `ok` = true), potem `pnpm supabase db push --remote --dry-run` i bez `--dry-run`. Nigdy `--include-seed`:
-   seed włącza rejestrację e-mailem. Reguła `deny` w `.claude/settings.json` łapie tylko podstawowe formy polecenia,
-   więc to ograniczenie wygody dla Claude Code, nie zabezpieczenie.
-2. Auth w panelu Supabase według tabeli „Konfiguracja produkcji poza repozytorium” w [`SECURITY.md`](SECURITY.md).
-   Nie przez `supabase config push`: `config.jsonc` zawiera ustawienia lokalne.
-3. Vercel, zmienne środowiskowe: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-   `NEXT_PUBLIC_SITE_URL` (tylko Production, dokładnie adres aplikacji), `ENABLE_EXPERIMENTAL_COREPACK=1`;
-   Node 24.x. `NEXT_PUBLIC_*` trafiają do kodu przy budowaniu, więc ich zmiana wymaga nowego builda.
-   Od F6 także `SUPABASE_SECRET_KEY` (klucz secret projektu, tylko Production, oznaczony jako Sensitive): bez niego
-   aplikacja działa, ale reguły się nie uruchamiają (import i przycisk „Uruchom reguły” pokazują komunikat).
-   Od F7: `CRON_SECRET`, `TESSIE_MODE`, `TESSIE_API_TOKEN` (Sensitive), `TESSIE_VIN`, `TESSIE_COMPANY_LOCATION`
-   (procedura: [`docs/RUNBOOK.md`](docs/RUNBOOK.md), „Wdrożenie F7”).
+Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1`). Wypchnięcie na `main` wdraża
+aplikację; migracje wysyłamy osobno i **wcześniej**: najpierw `db push`, potem `git push` (procedura, cofnięcie
+i wdrożenia poszczególnych faz: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
+
+1. Migracje: `pnpm supabase db push --dry-run`, potem bez `--dry-run`. Nigdy `--include-seed` (seed włącza
+   rejestrację e-mailem).
+2. Auth w panelu Supabase według tabeli „Konfiguracja produkcji poza repozytorium” w [`SECURITY.md`](SECURITY.md);
+   nie przez `supabase config push` (`config.jsonc` ma ustawienia lokalne).
+3. Zmienne Vercel według tabeli wyżej (Production; sekrety jako Sensitive), Node 24.x.
 4. Sprawdzenie:
    ```
    pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> \
@@ -159,20 +213,61 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
    ```
    oraz logowanie kontem zaproszonym (dostęp) i kontem bez zaproszenia (odmowa).
 
+## Dostęp: zaproszenia z rolą (konta rekruterów)
+
+Firma nie ma jeszcze domeny Google Workspace w `allowed_domains`, więc dostęp daje zaproszenie (D-010):
+
+1. Administrator loguje się i otwiera **Alerty → Użytkownicy i zaproszenia** (`/uzytkownicy`).
+2. **Zaproś osobę:** adres konta Google, rola (Pracownik / Księgowość / Administrator), ważność 1–30 dni → „Zaproś”.
+3. Osoba loguje się przez Google tym adresem (konto z potwierdzonym e-mailem) i od razu ma rolę. Zaproszenie
+   przechodzi do historii jako „Wykorzystane”.
+4. Zmiana roli albo wyłączenie konta: na tym samym ekranie, przy koncie (nie własnym). Wyłączenie odbiera dostęp
+   od razu, także przy ważnej sesji. Wszystko trafia do dziennika zmian.
+
+Warunek po stronie Google: aplikacja OAuth jest w trybie Testing, więc adres musi być też na liście testerów
+klienta `fleet-guard-prod` (Google Cloud Console → OAuth consent screen → Test users).
+
+Bez ekranu (np. gdy nie ma jeszcze żadnego admina): zaproszenie startowe SQL-em, jak w „Uruchomienie lokalne”
+(tylko rola admin; inne role zaprasza admin funkcją `admin_invite`, którą woła ekran).
+
 ## Znane ograniczenia
 
-- Logowanie działa tylko pod adresem produkcyjnym. Podglądy Vercela odpowiadają 500, bo nie mają `NEXT_PUBLIC_SITE_URL`
-  (bezpieczna porażka, D-027).
+- Logowanie działa tylko pod adresem produkcyjnym; podglądy Vercela odpowiadają 500, bo nie mają
+  `NEXT_PUBLIC_SITE_URL` (bezpieczna porażka, D-027). Podglądy są za logowaniem Vercela.
 - Aplikacja Google jest w trybie Testing: zalogują się tylko konta z listy testerów.
-- Darmowy Supabase usypia projekt po 7 dniach bez aktywności; Vercel Hobby uruchamia cron najwyżej raz dziennie.
-- Reguły oceniają bieżący miesiąc i trzy poprzednie (Europe/Warsaw). Odczyt licznika sprzed tego zakresu nie
-  ogranicza bilansu, więc wynik na brzegu zakresu jest najwyżej łagodniejszy.
-- Seed lokalny ma osoby z arkusza zadania jako fikcyjne konta bez hasła (`*@przyklad.invalid`); produkcja ich nie ma.
-- Tessie: jednostka licznika z `/state` nie jest opisana w dokumentacji; ustawia ją `TESSIE_ODOMETER_UNIT`
-  (do potwierdzenia na prawdziwym aucie, D-012). Waluta kosztu ładowania to ustawienie konta Tessie; przyjęte PLN. Przejazd pominięty przez Tessie
-  przesuwa zakotwiczony licznik wcześniejszych przejazdów.
-- Tessie: na produkcji `TESSIE_MODE` jest puste, a atrapa zablokowana (Z-11), więc synchronizacja działa tam dopiero
-  z prawdziwym tokenem, VIN-em i jednostką licznika; demo synchronizacji odbywa się lokalnie (wyżej).
+- Darmowy Supabase usypia projekt po 7 dniach bez aktywności (cron codziennie wykonuje lekkie zapytanie); Vercel
+  Hobby uruchamia cron najwyżej raz dziennie.
+- Reguły oceniają bieżący miesiąc i trzy poprzednie (Europe/Warsaw); wynik na brzegu zakresu jest najwyżej
+  łagodniejszy. R-01 i R-03 liczone w miesiącach kalendarzowych; alert nie aktualizuje się po zmianie odczytów bez
+  nowej transakcji.
+- Tessie: jednostka licznika z `/state` nie jest opisana w dokumentacji (`TESSIE_ODOMETER_UNIT`, do potwierdzenia na
+  prawdziwym aucie); waluta kosztu ładowania przyjęta jako PLN; przejazd pominięty przez Tessie przesuwa zakotwiczony
+  licznik wcześniejszych przejazdów. Na produkcji synchronizacja wyłączona (brak Tesli w Tessie), demo lokalnie.
+- Dwie synchronizacje Tessie w tej samej chwili mogą nadpisać nowsze wartości starszymi do następnej synchronizacji;
+  kotwica łańcucha dziennika poza bazą niewdrożona (SECURITY.md, ryzyka szczątkowe).
+- Nagłówki bezpieczeństwa (CSP, ochrona przed osadzaniem w ramce) nie są ustawione (SECURITY.md, Z-16).
+- Seed lokalny ma osoby z arkusza jako fikcyjne konta bez hasła; produkcja ich nie ma. Dwa auta spalinowe poza
+  Octavią mają wymyślone dane [Z], do poprawienia po poznaniu danych firmy.
+
+## Praca z AI
+
+Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i zaleca). Podział ról:
+
+- **AI liczy i proponuje, ja weryfikuję i decyduję** (D-002, D-003). Każda liczba analizy pochodzi ze skryptu
+  (`scripts/analysis/fuel_bounds.py`), który da się uruchomić ponownie; założenia są oznaczone [Z] i ZAŁ-n.
+  Propozycje zmian podejścia agent zgłasza przed implementacją; w dzienniku decyzji każdy wpis ma pole „Skąd pomysł”
+  (mój / propozycja AI przyjęta / zmieniona i jak).
+- **Konfiguracja w repozytorium** (D-014, D-016): krótki `CLAUDE.md` (komendy, decyzje niewidoczne w kodzie,
+  pułapki, sposób pracy), reguły ścieżkowe w `.claude/rules/` (SQL i kod TS), reguły odmowy w
+  `.claude/settings.json` (odczyt `.env*`, reset i zapis do produkcyjnej bazy, `config push`), skille
+  `/nowa-regula` i `/incydent` na zadanie na żywo.
+- **Kontrola jakości niezależna od AI:** testy przed poprawką przy zmianach uprawnień i reguł (najpierw czerwony
+  test), golden z danymi zadania, meta-testy konfiguracji bazy, CI przy każdym pushu, pre-commit (lint, typecheck).
+- **Przegląd bezpieczeństwa:** agent `security-reviewer` (tylko odczyt) po każdej fazie; jego ustalenia i moje
+  decyzje są w dzienniku (np. D-030, D-032, D-034, D-035) i w SECURITY.md (ryzyka szczątkowe).
+- **Produkcja tylko ręcznie:** `db push`, `git push` i zmiany w panelach robię ja. Reguły odmowy łapią podstawowe
+  formy poleceń zapisu do produkcji, więc to ograniczenie wygody agenta, nie zabezpieczenie; resztę pilnuje
+  procedura (RUNBOOK) i pytanie przed każdym zapisem.
 
 ## Zmiany względem analizy
 
@@ -183,12 +278,12 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 - **Domeny firmowe (`allowed_domains`) zmienia tylko właściciel bazy** (SQL Editor), a nie administrator w aplikacji
   (plan zakładał, że admin zarządza obiema listami dostępu, D-026). Domena to konfiguracja wdrożenia, zmienia się
   rzadko, a każda funkcja wołana przez API to dodatkowa powierzchnia ataku. Admin widzi listę domen; zmiany trafiają
-  do dziennika. Zaproszenia admin zarządza w aplikacji (`admin_invite`, `admin_revoke_invitation`). (D-030)
+  do dziennika. Zaproszeniami admin zarządza w aplikacji (`/uzytkownicy`). (D-030)
 - **Rezerwacja pokrywa zdarzenie według `period_set_at`, nie `created_at`** (analiza §4: „rezerwacja utworzona po
   zdarzeniu go nie pokrywa”). Okres rezerwacji można zmienić, więc reguły porównują zdarzenie z chwilą ostatniego
-  ustawienia okresu; wynik przeglądu bezpieczeństwa F3 (W1, D-030). Od F4 skrócenie okresu (wcześniejszy zwrot) nie zmienia
-  `period_set_at`: skrócona rezerwacja niczego nowego nie pokrywa, a inaczej tankowanie w trakcie jazdy wypadłoby
-  z pokrycia po wcześniejszym zwrocie (D-031).
+  ustawienia okresu; wynik przeglądu bezpieczeństwa F3 (W1, D-030). Od F4 skrócenie okresu (wcześniejszy zwrot) nie
+  zmienia `period_set_at`: skrócona rezerwacja niczego nowego nie pokrywa, a inaczej tankowanie w trakcie jazdy
+  wypadłoby z pokrycia po wcześniejszym zwrocie (D-031).
 - **Wcześniejszy zwrot skraca okres w funkcji `check_in()`, a nie w osobnym triggerze** (analiza §6). Status
   `returned` ustawia i tak tylko ta funkcja, więc jedno miejsce wystarcza. Zwrot przed początkiem okresu (odbiór do
   15 min wcześniej) skraca rezerwację do minuty; spóźniony zwrot nie wydłuża okresu (mógłby nachodzić na następną
@@ -203,4 +298,7 @@ produkcję, potem `git push` (procedura i cofnięcie: [`docs/RUNBOOK.md`](docs/R
 - **R-01 i R-03 liczone w miesiącach kalendarzowych (Europe/Warsaw)** (analiza §4: „jeden alert na auto i okres”,
   bez definicji okresu). Miesiąc to okres rozliczenia księgowości; bak przechodzi przez granicę miesiąca, więc wynik
   jest najwyżej łagodniejszy. Nowa transakcja w miesiącu, dla którego alert już jest, tworzy nowy alert z pełniejszym
-  bilansem; poprzedni zostaje do zamknięcia z komentarzem (D-033, propozycja).
+  bilansem; poprzedni zostaje do zamknięcia z komentarzem (D-033).
+- **Tessie na produkcji wyłączone** (analiza §7: integracja z atrapą i cronem). Firma nie ma Tesli w Tessie, a atrapa
+  na produkcji wprowadziłaby fikcyjne dane do prawdziwej bazy; synchronizację pokazujemy lokalnie, kod działa
+  z prawdziwym API po podaniu tokenu, VIN-u i jednostki licznika (D-035).
