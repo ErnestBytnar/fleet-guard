@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(35);
 
 create function pg_temp.new_user(p_id uuid, p_email text) returns void language sql as $$
   insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data, aud, role, created_at, updated_at)
@@ -67,6 +67,8 @@ select pg_temp.new_user('c0000000-0000-0000-0000-000000000001', 'ksiegowa@firma.
 insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km, tessie_vin) values
   ('b0000000-0000-0000-0000-000000000001', 'RZ 1234A', 'Skoda Octavia', 'ice', 50, 6.5, null),
   ('b0000000-0000-0000-0000-000000000002', 'RZ 7777E', 'Tesla Model 3', 'ev', null, null, '5YJ3E7EA1PF000777');
+insert into public.vehicles (id, plate, name, kind, tessie_vin, is_active) values
+  ('b0000000-0000-0000-0000-000000000003', 'RZ 8888E', 'Tesla wycofana', 'ev', '5YJ3E7EA1PF000888', false);
 insert into public.reservations (id, vehicle_id, user_id, period, purpose, status, created_at) values
   ('d3000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001',
    '[2026-11-16 07:30+01, 2026-11-16 17:00+01)', 'Klient w Krakowie', 'returned', '2026-11-10 12:00+01');
@@ -128,6 +130,8 @@ select is((select r ->> 'odometer_status' from results where n = 3), 'rejected',
 -- Nieznany VIN i błąd pobrania: wpis w historii.
 insert into results values (4, public.record_tessie_sync(pg_temp.run(p_vin => '5YJ3E7EA1PF000999')));
 select is((select r ->> 'error_code' from results where n = 4), 'unknown_vin', 'nieznany VIN: nieudane uruchomienie');
+insert into results values (6, public.record_tessie_sync(pg_temp.run(p_vin => '5YJ3E7EA1PF000888')));
+select is((select r ->> 'error_code' from results where n = 6), 'unknown_vin', 'auto nieaktywne: nieudane uruchomienie (przegląd F7, L4)');
 insert into results values (5, public.record_tessie_sync(pg_temp.run(p_error => 'rate_limited')));
 select is((select r ->> 'status' from results where n = 5), 'failed', 'błąd pobrania: nieudane uruchomienie');
 
@@ -169,12 +173,12 @@ select is((select reservation_id from public.tesla_drives where external_id = 't
   'przejazd bez rezerwacji bez przypisania');
 select is((select array_agg(km order by read_at) from public.odometer_readings where source = 'tesla_api'),
   array[13118.0]::numeric[], 'jeden odczyt z API (zaokrąglony do 0,1 km)');
-select is((select count(*)::int from public.sync_runs), 5, 'pięć wpisów w historii');
+select is((select count(*)::int from public.sync_runs), 6, 'sześć wpisów w historii');
 
 -- Historia: tylko admin.
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
-select is((select count(*)::int from public.sync_runs), 5, 'admin widzi historię synchronizacji');
+select is((select count(*)::int from public.sync_runs), 6, 'admin widzi historię synchronizacji');
 select pg_temp.as_user('e0000000-0000-0000-0000-000000000001');
 select is((select count(*)::int from public.sync_runs), 0, 'pracownik nie widzi historii');
 select pg_temp.as_user('c0000000-0000-0000-0000-000000000001');

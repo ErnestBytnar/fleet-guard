@@ -52,12 +52,13 @@ aplikacji (F4) działa na nowej bazie.
 
 ## Wdrożenie F7 (Tessie, cron)
 
-Jedna nowa migracja: `20261214142457_f7_tessie_sync`. Dopisuje tabelę `sync_runs`, funkcje
-`public.record_tessie_sync` (EXECUTE tylko `service_role`) oraz `private.sync_instant` i `private.sync_number`; nie zmienia
-istniejących tabel ani funkcji, więc aplikacja F6 działa na nowej bazie.
+Dwie nowe migracje: `20261214142457_f7_tessie_sync` (tabela `sync_runs`, funkcje `public.record_tessie_sync` z EXECUTE
+tylko dla `service_role` oraz `private.sync_instant` i `private.sync_number`) i `20261214144508_f7_review_fixes`
+(ta sama funkcja zapisuje tylko dla aktywnego auta). Nie zmieniają istniejących tabel ani funkcji F1–F6, więc aplikacja F6
+działa na nowej bazie.
 
 1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`; `pnpm test:e2e` przy `pnpm dev` z `TESSIE_MODE=mock`.
-2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie tę jedną migrację; potem `pnpm supabase db push`.
+2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push`.
 3. **Dane jednorazowe** (SQL Editor), tylko gdy jest prawdziwa Tesla w Tessie: VIN auta, ten sam co `TESSIE_VIN`:
    ```sql
    update public.vehicles set tessie_vin = '<VIN z Tessie>' where plate = 'RZ 7777E' and kind = 'ev';
