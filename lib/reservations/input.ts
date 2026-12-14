@@ -90,7 +90,7 @@ export function buildPeriod(input: ReservationInput, now: Date): PeriodResult {
 // Stan licznika z pola formularza: „45 170”, „45170”, „12 590,5”. Pusty = brak wpisu.
 export const OdometerInput = z
   .string()
-  .transform((raw) => raw.replace(/[\s ]/g, "").replace(",", "."))
+  .transform((raw) => raw.replace(/[\s\u00a0]/g, "").replace(",", "."))
   // Jeden schemat zamiast unii: zod 4 przy nieudanej unii zwraca ogólne „Invalid input” zamiast tego komunikatu.
   .pipe(
     z

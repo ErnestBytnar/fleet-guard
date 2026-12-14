@@ -19,7 +19,7 @@ const SEPARATOR = ";";
 const EOL = "\r\n";
 const BOM = "﻿";
 
-const FORMULA_START = /^[\s ]*[=+\-@＝＋－＠]|^[\t\r\n]/;
+const FORMULA_START = /^[\s\u00a0]*[=+\-@＝＋－＠]|^[\t\r\n]/;
 
 export function neutralize(text: string): string {
   return FORMULA_START.test(text) ? `'${text}` : text;
