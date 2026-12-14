@@ -36,7 +36,7 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 | Z-16 | pracownik, operator kart | XSS przez pola tekstowe (cel, imię z Google, stacja i podpis z pliku) | Ś | React escapuje tekst; w kodzie nie ma `dangerouslySetInnerHTML`; ciasteczka sesji `HttpOnly`; dane z bazy walidowane schematem. **CSP i nagłówki przeciw osadzaniu w ramce nie są ustawione** (niżej, „Co świadomie pominąłem”) | brak osobnego testu XSS (escapowanie Reacta); `session-cookies` (atrybuty ciasteczek) |
 | Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w każdej polityce i w `has_role()` (ważny JWT nic nie daje); `admin_set_active()` (ekran `/uzytkownicy`; nie własne konto, zawsze zostaje aktywny admin); auto, którego wyłączona osoba nie zwróciła, zwraca admin przez `admin_check_in()` z powodem i licznikiem (nie własną rezerwację; D-032); zaproszenia wygasają i można je unieważnić | pgTAP `roles_invitations`, `fleet_rls`; API; e2e (wyłączone konto: „Brak dostępu” przy ważnej sesji) |
 | Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
-| Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | domyślne uprawnienia Supabase w `public` cofnięte (dostęp tylko jawnym GRANT); meta-testy pgTAP w CI (job `db`): RLS i polityki, zero uprawnień `anon`/PUBLIC (także kolumnowych), funkcje tylko z listy dozwolonych, `search_path = ''`, polityki z `is_active_member()` bez metadanych, Realtime i Storage | pgTAP `meta_security` (mutacja: tabela bez RLS, widok, funkcja wywracają 8 z 14) |
+| Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | domyślne uprawnienia Supabase w `public` cofnięte (dostęp tylko jawnym GRANT); meta-testy pgTAP w CI (job `db`): RLS i polityki, zero uprawnień `anon`/PUBLIC (także kolumnowych), funkcje tylko z listy dozwolonych, `search_path = ''`, polityki z `is_active_member()` bez metadanych, Realtime i Storage | pgTAP `meta_security` (16 testów; mutacja w F3: tabela bez RLS, widok i funkcja wywracały część z nich) |
 | Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05; import do 1 MB; odpowiedź Tessie z limitem rozmiaru. Własnego limitu zapytań do API nie ma (niżej) | pgTAP (FG004) |
 
 ## Co zabezpieczyłem
@@ -77,7 +77,7 @@ Według warstw; szczegóły i testy w tabeli wyżej.
 | Pominięte | Dlaczego | Skutek i łagodzenie |
 |---|---|---|
 | Kotwica łańcucha dziennika poza bazą | wymaga miejsca, którego właściciel bazy nie zmieni (np. osobne konto, WORM); w MVP jedna osoba ma dostęp właściciela | właściciel bazy może przepisać dziennik z przeliczeniem hashy; `verify_audit_chain()` wykrywa zmianę bez przeliczenia (niżej) |
-| Nagłówki bezpieczeństwa: CSP, `frame-ancestors`/`X-Frame-Options`, `Referrer-Policy` | nie zostały wdrożone w MVP; CSP z nonce wymaga zmian w renderowaniu (do decyzji) | XSS łagodzi escapowanie Reacta i brak `dangerouslySetInnerHTML`; clickjacking formularzy możliwy w teorii (akcje i tak wymagają sesji i mają walidację) |
+| Nagłówki bezpieczeństwa: CSP, `frame-ancestors`/`X-Frame-Options`, `Referrer-Policy` | nie zostały wdrożone w MVP; CSP z nonce wymaga zmian w renderowaniu (do decyzji) | XSS łagodzi escapowanie Reacta i brak `dangerouslySetInnerHTML`; clickjacking praktycznie nie działa: ciasteczka sesji `SameSite=Lax` nie są wysyłane w ramce na obcej stronie, więc ramka pokaże ekran logowania (przegląd F8). Minimalne nagłówki bez nonce do decyzji |
 | Własny limit zapytań do API (rate limiting) | Supabase Auth ma swoje limity; limit na użytkownika dla zapytań REST wymaga dodatkowej warstwy (proxy albo funkcja pośrednia), poza zakresem MVP | zalew zapytań ogranicza plan Supabase; rezerwacje ogranicza Z-05 |
 | Warunek na claim `hd` (Workspace) w hooku | firma nie podała jeszcze domeny | zwykłe konto Google na adres firmowy przejdzie ścieżkę domenową (Z-02); łagodzi `is_active` |
 | Zarządzanie domenami w aplikacji | domena to konfiguracja wdrożenia; każda funkcja w API to powierzchnia ataku (D-030) | zmienia ją właściciel bazy SQL-em; zmiany w dzienniku |
@@ -122,6 +122,18 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   (`admin_set_role`, `admin_invite` na prywatny adres) i nim zamknąć alert. Wszystko zostaje w dzienniku
   (zmiana roli, zaproszenie, zamknięcie z autorem), ale baza tego nie blokuje. Kontrola: przegląd dziennika
   przy zamknięciach alertów.
+- **„Nie we własnej sprawie” dotyczy tylko osób powiązanych (Z-07, przegląd F8, ustalenie 2).** Baza zna kierowcę
+  tylko z rezerwacji. Admin może utworzyć rezerwację na inną osobę (polityka „admin books for active member”, bez
+  progów) i jeździć w jej okresie bez wydania w systemie: zdarzenia pokrywa rezerwacja tej osoby (brak R-02, R-06),
+  a alert okresu (R-01, R-03) wskazuje ją, nie admina, więc admin może go zamknąć. Alert bez osoby powiązanej
+  (zdarzenie bez rezerwacji; R-06 wskazuje osoby przed i po) może zamknąć każdy admin. Ślad: `reservations.created_by`
+  i dziennik. Do decyzji: autor cudzej rezerwacji jako osoba powiązana albo reguła „zdarzenie w rezerwacji bez wydania”.
+- **Admin wobec innych adminów (Z-18, przegląd F8, ustalenie 1).** `admin_set_role` i `admin_set_active` pilnują
+  tylko, że nie zmieniasz własnego konta i że zostaje aktywny admin. Każdy admin może więc zdegradować albo wyłączyć
+  innego admina, także pierwszego (konto właściciela). Ślad w dzienniku; przywrócenie: właściciel bazy (SQL)
+  albo inny admin w `/uzytkownicy`. Do decyzji: ochrona konta startowego albo zmiany adminów tylko przez właściciela.
+- **Parametry auta a reguły (przegląd F8).** Admin może zmienić pojemność baku i normę spalania auta i w ten sposób
+  złagodzić przyszłe R-01 i R-03; zapisane alerty zostają, zmiana jest w dzienniku (`vehicles`).
 - **Klucz secret (Z-01, Z-10).** Brak zapisu `service_role` do ról, zaproszeń i dziennika chroni tylko przed
   zapisem SQL. Z kluczem secret Auth Admin API zmienia hasło lub e-mail dowolnego konta, w tym admina, i generuje
   link logowania, czyli przejmuje konto razem z rolą. Konto utworzone tym API nie dostaje roli z zaproszenia,
@@ -155,7 +167,10 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   `service_role` ma tylko SELECT na kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów
   wpisów, profili) i EXECUTE tylko na `record_alerts()`; meta-test pilnuje listy funkcji z rolą. Wyciek klucza
   nadal oznacza przejęcie kont przez Auth Admin API (wyżej) i pozwala dopisać fałszywe alerty (bez usuwania
-  i zamykania); ślad w dzienniku z rolą `service_role`.
+  i zamykania); ślad w dzienniku z rolą `service_role`. Od F7 klucz woła też `record_tessie_sync()`, a upsert po
+  `external_id` nadpisuje czas, dystans i przypisanie istniejących przejazdów i ładowań Tesli; tabele
+  `tesla_drives`, `tesla_charges` i `sync_runs` nie są w dzienniku zmian (przegląd F8, ustalenie 3; do decyzji:
+  audyt tych tabel i upsert bez zmiany czasu i dystansu).
 - **Alert R-01 i R-03 a późniejsze dane (F6).** Klucz deduplikacji to auto, miesiąc i ostatnia transakcja. Nowa
   transakcja w miesiącu tworzy nowy alert z pełniejszym bilansem (poprzedni zostaje do zamknięcia). Zmiana bez nowej
   transakcji (np. unieważniony odczyt, nowy odczyt po ostatnim tankowaniu, ZAŁ-4) nie aktualizuje istniejącego

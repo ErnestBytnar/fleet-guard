@@ -28,7 +28,11 @@ describe("sekrety tylko po stronie serwera (Z-10)", () => {
   it("process.env.<sekret> tylko w module server-only albo w route handlerze app/api", () => {
     const offenders = files.filter((f) => {
       const src = readFileSync(f, "utf8");
-      const reads = SECRETS.some((s) => new RegExp(`process\\.env(\\.${s}\\b|\\[["']${s}["']\\])`).test(src));
+      const reads = SECRETS.some(
+        (s) =>
+          new RegExp(`process\\.env(\\.${s}\\b|\\[["']${s}["']\\])`).test(src) ||
+          new RegExp(`\\{[^}]*\\b${s}\\b[^}]*\\}\\s*=\\s*process\\.env`).test(src),
+      );
       if (!reads) return false;
       const serverOnly = /^import ["']server-only["'];?$/m.test(src);
       const apiRoute = /^app\/api\/.*\/route\.ts$/.test(rel(f));
@@ -41,7 +45,7 @@ describe("sekrety tylko po stronie serwera (Z-10)", () => {
     const offenders = files.filter((f) => {
       const src = readFileSync(f, "utf8");
       if (!/^["']use client["'];?$/m.test(src)) return false;
-      return /process\.env\.(?!NEXT_PUBLIC_)\w+/.test(src) || /process\.env\[/.test(src);
+      return /process\.env\.(?!NEXT_PUBLIC_)\w+/.test(src) || /process\.env\[/.test(src) || /\}\s*=\s*process\.env\b/.test(src);
     });
     expect(offenders.map(rel)).toEqual([]);
   });
