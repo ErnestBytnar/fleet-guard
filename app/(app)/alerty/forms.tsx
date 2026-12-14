@@ -9,7 +9,7 @@ import { closeAlert, runRulesNow } from "./actions";
 export function RunRulesForm() {
   const [state, formAction] = useActionState(runRulesNow, null);
   return (
-    <form action={formAction} className="flex flex-col gap-2 sm:w-56">
+    <form action={formAction} className="flex flex-col gap-2 sm:w-48">
       <SubmitButton variant="secondary" size="md" pendingLabel="Sprawdzanie…">
         Uruchom reguły
       </SubmitButton>
