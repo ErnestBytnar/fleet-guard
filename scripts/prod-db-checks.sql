@@ -1,6 +1,6 @@
 -- Sprawdzenia bazy produkcji tylko do odczytu (D-029, przegląd F2-3: W6, I2).
 -- Uruchamiasz sam, w sesji z zalogowanym CLI (Claude Code ma `db query --remote` w deny):
---   pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql
+--   pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql
 -- Lokalnie (bez --remote) wynik różni się tylko flagą allow_email_signup (seed ją włącza).
 -- Każdy wiersz: nazwa, wartość, oczekiwanie, ok. Wszystkie wiersze mają mieć ok = true.
 

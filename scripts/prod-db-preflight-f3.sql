@@ -1,5 +1,5 @@
 -- Sprawdzenie produkcji PRZED wdrożeniem migracji F3 (D-030). Tylko odczyt; uruchamiasz sam:
---   pnpm supabase db query --remote --read-only -f scripts/prod-db-preflight-f3.sql
+--   pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-preflight-f3.sql
 -- Migracja 20261213151003 przerwie się (i wycofa w całości) na danych, które nie spełniają nowych ograniczeń
 -- zaproszeń. Wiersze z ok = false trzeba wyjaśnić przed `db push`. Ostatni wiersz pokazuje, jaką rolę dostanie
 -- każde istniejące konto (ta sama logika co private.provision_member w migracji; normalize_email jest na produkcji od F2).

@@ -202,8 +202,9 @@ Supabase (projekt `grnwlieuukxdcplsovai`, `eu-west-1`) + Vercel (funkcje w `dub1
 aplikację; migracje wysyłamy osobno i **wcześniej**: najpierw `db push`, potem `git push` (procedura, cofnięcie
 i wdrożenia poszczególnych faz: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
 
-1. Migracje: `pnpm supabase db push --dry-run`, potem bez `--dry-run`. Nigdy `--include-seed` (seed włącza
-   rejestrację e-mailem).
+1. Migracje: `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`, potem bez `--dry-run`. Cel zawsze
+   jawnie przez `--remote=<ref>`: bez niego CLI celuje w bazę lokalną (szczegóły: RUNBOOK). Nigdy `--include-seed`
+   (seed włącza rejestrację e-mailem).
 2. Auth w panelu Supabase według tabeli „Konfiguracja produkcji poza repozytorium” w [`SECURITY.md`](SECURITY.md);
    nie przez `supabase config push` (`config.jsonc` ma ustawienia lokalne).
 3. Zmienne Vercel według tabeli wyżej (Production; sekrety jako Sensitive), Node 24.x.
@@ -211,7 +212,7 @@ i wdrożenia poszczególnych faz: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
    ```
    pnpm check:prod-auth --url https://grnwlieuukxdcplsovai.supabase.co --key <sb_publishable_...> \
      --site <adres aplikacji> --google-client-id <id klienta fleet-guard-prod>
-   pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql
+   pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql
    ```
    oraz logowanie kontem zaproszonym (dostęp) i kontem bez zaproszenia (odmowa).
 

@@ -12,12 +12,17 @@ funkcje i kolumny, których produkcyjna baza jeszcze nie ma. Dlatego kolejność
    `pnpm test:e2e` (przy `pnpm dev`). Commity gotowe, **bez** `git push`.
 2. **Migracje na produkcję (robi właściciel projektu, z zalogowanym CLI):**
    ```
-   pnpm supabase db push --dry-run   # lista migracji do wysłania
-   pnpm supabase db push
+   pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run   # lista migracji do wysłania
+   pnpm supabase db push --remote=grnwlieuukxdcplsovai
    ```
+   **Cel zawsze jawnie:** CLI nie jest zlinkowane (`supabase link`), a bez `--remote` celuje w bazę **lokalną**
+   (gołe `db push` wyśle migracje do lokalnego stosu, gołe `--remote` kończy się `ProjectRefNotLinkedError`).
+   Produkcja to wyłącznie projekt `grnwlieuukxdcplsovai` (ten sam w `NEXT_PUBLIC_SUPABASE_URL` na Vercel i w
+   `check:prod-auth`); inny projekt na koncie Supabase nią nie jest. Pierwsza linia wyniku ma brzmieć
+   `Target: project grnwlieuukxdcplsovai`; inny cel = przerwij. Wymaga `supabase login` (token konta, nie hasło bazy).
    Nigdy `--include-seed` (seed włącza rejestrację e-mailem). Migracje piszemy zgodne wstecz: stara wersja
    aplikacji musi działać na nowej bazie, bo przez chwilę działają razem.
-3. **Sprawdzenie bazy:** `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`.
+3. **Sprawdzenie bazy:** `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`.
 4. **Dopiero teraz `git push`** na `main`. CI (`check`, `db`) i wdrożenie Vercel: `gh run list --branch main`,
    status „Vercel” przy commicie.
 5. **Dane jednorazowe** (jeśli faza je wprowadza), ręcznie w panelu Supabase (SQL Editor), np. auta:
@@ -36,8 +41,8 @@ funkcje i dodają CHECK `<> NaN` na `fuel_transactions` (tabela na produkcji jes
 aplikacji (F4) działa na nowej bazie.
 
 1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`.
-2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te sześć migracji; potem `pnpm supabase db push`.
-3. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`: nowe wiersze (EXECUTE na
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te sześć migracji; potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: nowe wiersze (EXECUTE na
    `record_alerts` tylko `service_role`, na `import_fuel_transactions` tylko `authenticated`, kolumny rezerwacji
    czytane kluczem secret bez `purpose`) mają `ok = true`.
 4. Vercel → Settings → Environment Variables: `SUPABASE_SECRET_KEY` = klucz secret projektu (Supabase → Project
@@ -58,13 +63,13 @@ tylko dla `service_role` oraz `private.sync_instant` i `private.sync_number`) i 
 działa na nowej bazie.
 
 1. Lokalnie zielono (krok 1 wyżej) oraz `pnpm test:golden`; `pnpm test:e2e` przy `pnpm dev` z `TESSIE_MODE=mock`.
-2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push`.
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
 3. **Dane jednorazowe** (SQL Editor), tylko gdy jest prawdziwa Tesla w Tessie: VIN auta, ten sam co `TESSIE_VIN`:
    ```sql
    update public.vehicles set tessie_vin = '<VIN z Tessie>' where plate = 'RZ 7777E' and kind = 'ev';
    select plate, tessie_vin from public.vehicles where kind = 'ev';
    ```
-4. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql`: nowe wiersze F7 (EXECUTE na
+4. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: nowe wiersze F7 (EXECUTE na
    `record_tessie_sync` tylko `service_role`, RLS na `sync_runs`) mają `ok = true`. Wiersz „Tesla z VIN” jest
    `true` dopiero po kroku 3; bez prawdziwej Tesli zostaje `false` (oczekiwane).
 5. Vercel → Settings → Environment Variables, środowisko **tylko Production**:
@@ -99,8 +104,8 @@ Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej 
   Nowa aplikacja (silnik reguł) czyta tę kolumnę: **bez tej migracji reguły na produkcji kończą się błędem 42501**.
 
 1. Lokalnie zielono (krok 1 na górze) oraz `pnpm test:golden`.
-2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push`.
-3. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql` oraz sprawdzenie, że konto startowe
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql` oraz sprawdzenie, że konto startowe
    istnieje (inaczej ochrona nie ma kogo chronić):
    ```
    select i.email, i.used_at is not null as used, p.is_active, r.role
