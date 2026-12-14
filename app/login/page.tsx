@@ -66,9 +66,6 @@ export default async function LoginPage({
 
       <main className="mx-auto grid w-full max-w-5xl flex-1 content-center gap-8 px-6 py-10 lg:grid-cols-[1.15fr_1fr] lg:gap-x-16 lg:gap-y-10">
         <section className="flex flex-col gap-5">
-          <p className="inline-flex items-center gap-2 self-start rounded-full border border-line-strong bg-surface/70 px-3 py-1 text-xs text-muted backdrop-blur">
-            <span className="size-1.5 rounded-full bg-ok" aria-hidden />3 auta spalinowe i&nbsp;Tesla Model 3
-          </p>
           <h1 className="text-[2.1rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             Auta służbowe{" "}
             <span className="bg-linear-to-r from-accent via-[oklch(0.78_0.12_240)] to-ok bg-clip-text text-transparent">
