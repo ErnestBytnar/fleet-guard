@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
           <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5 font-semibold tracking-tight">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-accent to-accent-strong text-sm font-bold text-on-accent shadow-[0_0_20px_-6px_var(--color-accent)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-sm font-bold text-on-accent">
               FG
             </span>
             <span className="min-w-0 leading-tight">
