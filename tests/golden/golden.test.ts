@@ -13,9 +13,9 @@ const tx = (n: number) => id(6, n);
 const drive = (n: number) => id(7, n);
 
 describe("test golden: dane z zadania → alerty z analizy §4", () => {
-  it("dokładnie 9 alertów: R-01, R-02 ×2, R-03, R-04, R-05, R-06 ×2, R-07; brak R-08 i R-09 (zwroty o czasie)", () => {
+  it("dokładnie 9 alertów: R-01, R-02 ×2, R-03, R-04, R-05, R-06 ×2, R-07; brak R-08, R-09 (zwroty o czasie) i R-10 (każda rezerwacja ma wydanie)", () => {
     expect(alerts.map((a) => a.ruleCode)).toEqual(["R-01", "R-02", "R-02", "R-03", "R-04", "R-05", "R-06", "R-06", "R-07"]);
-    expect(RULES.map((r) => r.code)).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09"]);
+    expect(RULES.map((r) => r.code)).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10"]);
   });
 
   it("R-01: Octavia 03–13.11 co najmniej 61,9 l (ok. 377 zł); najkrótsze okno 12–13.11 co najmniej 19,8 l", () => {

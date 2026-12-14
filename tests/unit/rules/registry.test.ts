@@ -3,7 +3,7 @@ import { evaluate, RULE_TITLES, RULES } from "@/lib/rules/registry";
 import { facts } from "./facts";
 
 describe("rejestr reguł", () => {
-  it("R-01…R-09, kody unikalne i w formacie bazy", () => {
+  it("R-01…R-10, kody unikalne i w formacie bazy", () => {
     const codes = RULES.map((r) => r.code);
     expect(new Set(codes).size).toBe(codes.length);
     for (const code of codes) expect(code).toMatch(/^R-[0-9]{2}$/);

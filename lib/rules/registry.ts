@@ -7,6 +7,7 @@ import { teslaDriveOutsideReservation } from "./r06-tesla-drive-outside-reservat
 import { chargeOutsideCompany } from "./r07-charge-outside-company";
 import { cardVehicleMismatch } from "./r08-card-vehicle-mismatch";
 import { lateReturn } from "./r09-late-return";
+import { eventWithoutCheckout } from "./r10-event-without-checkout";
 import { attachUsage } from "./coverage";
 import type { AlertDraft, Rule, RuleInput } from "./types";
 
@@ -23,6 +24,7 @@ export const RULES: readonly Rule[] = [
   chargeOutsideCompany,
   cardVehicleMismatch,
   lateReturn,
+  eventWithoutCheckout,
 ];
 
 export const RULE_TITLES: Readonly<Record<string, string>> = Object.fromEntries(RULES.map((r) => [r.code, r.title]));

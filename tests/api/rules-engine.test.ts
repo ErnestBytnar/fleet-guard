@@ -89,3 +89,38 @@ describe("autor rezerwacji w faktach silnika", () => {
     }
   });
 });
+
+// D-037: R-10 na bazie. Nieodebrana rezerwacja Tesli (status booked) z przeszłości, którą Anna dostała od Marka,
+// i przejazd w jej okresie: jeden alert R-10 z Anną i Markiem jako osobami powiązanymi. R-06 milczy (przejazd
+// jest pokryty), więc bez R-10 nie byłoby żadnego alertu (luka z A2).
+describe("R-10 na bazie: zdarzenie w rezerwacji bez wydania", () => {
+  it("przejazd w nieodebranej rezerwacji utworzonej przez inną osobę: R-10 z autorem w osobach powiązanych", async () => {
+    const tesla = TASK_INPUT.vehicles.find((v) => v.kind === "ev")!.id;
+    const reservationId = "39999999-0000-4000-8000-000000000002";
+    const driveId = "39999999-0000-4000-8000-000000000003";
+    localExec(
+      `insert into public.reservations (id, vehicle_id, user_id, created_by, period, purpose, status, created_at)
+       values ('${reservationId}', '${tesla}', '20000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000004',
+               tstzrange('2026-11-21 10:00+01', '2026-11-21 14:00+01', '[)'), 'Test API D-037', 'booked', '2026-11-20 08:00+01')`,
+    );
+    localExec(
+      `insert into public.tesla_drives (id, vehicle_id, external_id, started_at, ended_at, distance_km)
+       values ('${driveId}', '${tesla}', 'test-api-d037', '2026-11-21 10:30+01', '2026-11-21 11:30+01', 40)`,
+    );
+    try {
+      const drafts = evaluate(await loadFacts(admin, november));
+      const r10 = drafts.filter((a) => a.ruleCode === "R-10");
+      expect(r10).toHaveLength(1);
+      expect(r10[0]!.dedupeKey).toBe(`R-10:${reservationId}:${driveId}`);
+      expect(r10[0]!.people.map((p) => p.userId)).toEqual(["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000004"]);
+      expect(drafts.some((a) => a.ruleCode === "R-06" && JSON.stringify(a.evidence).includes(driveId))).toBe(false);
+      // Zapis przez record_alerts: kod R-10 przechodzi walidację bazy (^R-[0-9]{2}$).
+      expect(await recordAlerts(admin, r10)).toBe(1);
+    } finally {
+      localExec("delete from public.alert_people where alert_id in (select id from public.alerts where rule_code = 'R-10')");
+      localExec("delete from public.alerts where rule_code = 'R-10'");
+      localExec(`delete from public.tesla_drives where id = '${driveId}'`);
+      localExec(`delete from public.reservations where id = '${reservationId}'`);
+    }
+  });
+});
