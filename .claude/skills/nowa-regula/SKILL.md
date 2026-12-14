@@ -15,7 +15,7 @@ Pracuj krokami. Po kroku 1 zatrzymaj się i poczekaj na moją akceptację.
    - ryzyko fałszywych alarmów;
    - neutralna treść wyjaśnienia alertu;
    - klucz deduplikacji.
-2. **Test (czerwony):** przypadki pozytywne i negatywne w `tests/rules/<kod>.test.ts` na fixture'ach. Pokaż, że test nie przechodzi.
+2. **Test (czerwony):** przypadki pozytywne i negatywne w `tests/unit/rules/<plik reguły>.test.ts` (tam szuka ich `pnpm test`) na fixture'ach. Pokaż, że test nie przechodzi.
 3. **Implementacja** według wzorca w `lib/rules`: czysta funkcja + rejestracja w `registry.ts`. Nie zmieniaj innych reguł.
 4. **Golden:** jeśli reguła łapie coś w danych zadania, zaktualizuj oczekiwania testu golden i wyjaśnij różnicę.
 5. **Migracja:** jeśli potrzebna (np. nowy próg w tabeli), dodaj nowy plik migracji i test bazy.
