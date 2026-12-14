@@ -61,7 +61,7 @@ describe("synchronizacja atrapy Tessie z bazą z seedem", () => {
     const chargesBefore = chargesSnapshot();
     expect(drivesBefore).toHaveLength(8);
 
-    const result = await syncTessie({ client: client(), db: admin, vin: MOCK_VIN, company: MOCK_COMPANY_LOCATION, now: NOW }, { trigger: "cron" });
+    const result = await syncTessie({ client: client(), db: admin, vin: MOCK_VIN, company: MOCK_COMPANY_LOCATION, odometerUnit: "mi", now: NOW }, { trigger: "cron" });
     expect(result.ok).toBe(true);
     expect(result.run).toMatchObject({
       status: "ok", drives_new: 0, drives_existing: 8, charges_new: 0, charges_existing: 2,
@@ -72,7 +72,7 @@ describe("synchronizacja atrapy Tessie z bazą z seedem", () => {
   });
 
   it("druga synchronizacja: bez duplikatów i bez nowego odczytu licznika", async () => {
-    const result = await syncTessie({ client: client(), db: admin, vin: MOCK_VIN, company: MOCK_COMPANY_LOCATION, now: NOW }, { trigger: "cron" });
+    const result = await syncTessie({ client: client(), db: admin, vin: MOCK_VIN, company: MOCK_COMPANY_LOCATION, odometerUnit: "mi", now: NOW }, { trigger: "cron" });
     expect(result.run).toMatchObject({ drives_new: 0, charges_new: 0, odometer_status: "unchanged" });
     const [counts] = localSql<{ drives: number; charges: number; readings: number; runs: number }>(
       "select (select count(*)::int from public.tesla_drives) as drives, (select count(*)::int from public.tesla_charges) as charges, " +
@@ -89,7 +89,7 @@ describe("synchronizacja atrapy Tessie z bazą z seedem", () => {
 
   it("błąd Tessie (401): nieudane uruchomienie w historii z krótkim kodem, dane bez zmian", async () => {
     const denied = createTessieClient({ baseUrl: "http://mock.invalid/mock/tessie", token: "mock", fetch: (async () => new Response(null, { status: 401 })) as typeof fetch });
-    const result = await syncTessie({ client: denied, db: admin, vin: MOCK_VIN, company: null, now: NOW }, { trigger: "cron" });
+    const result = await syncTessie({ client: denied, db: admin, vin: MOCK_VIN, company: null, odometerUnit: "mi", now: NOW }, { trigger: "cron" });
     expect(result).toMatchObject({ ok: false, code: "unauthorized" });
     const [last] = localSql<{ status: string; error_code: string }>("select status, error_code from public.sync_runs order by run_at desc, id limit 1");
     expect(last).toEqual({ status: "failed", error_code: "unauthorized" });
@@ -97,7 +97,7 @@ describe("synchronizacja atrapy Tessie z bazą z seedem", () => {
   });
 
   it("nieznany VIN: nieudane uruchomienie unknown_vin", async () => {
-    const result = await syncTessie({ client: client(), db: admin, vin: "5YJ3E7EA1PF000999", company: null, now: NOW }, { trigger: "cron" });
+    const result = await syncTessie({ client: client(), db: admin, vin: "5YJ3E7EA1PF000999", company: null, odometerUnit: "mi", now: NOW }, { trigger: "cron" });
     // Atrapa nie zna tego VIN-u (404), więc błąd pojawia się już przy pobieraniu.
     expect(result).toMatchObject({ ok: false, code: "not_found" });
   });

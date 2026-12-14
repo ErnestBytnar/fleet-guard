@@ -33,7 +33,7 @@ function fakeDb(responses: { data?: unknown; error?: { code: string } }[]) {
 describe("syncTessie", () => {
   it("paczka odrzucona przez bazę (22023): drugi zapis jako nieudane uruchomienie rejected_batch", async () => {
     const { db, payloads } = fakeDb([{ error: { code: "22023" } }, { data: runRow({ status: "failed", error_code: "rejected_batch" }) }]);
-    const result = await syncTessie({ client, db, vin: "5YJ3E7EA1PF000777", company: null, now: NOW }, { trigger: "cron" });
+    const result = await syncTessie({ client, db, vin: "5YJ3E7EA1PF000777", company: null, odometerUnit: "mi", now: NOW }, { trigger: "cron" });
     expect(result).toMatchObject({ ok: false, code: "rejected_batch" });
     expect(payloads).toHaveLength(2);
     expect(payloads[1]).toMatchObject({ error_code: "rejected_batch", trigger: "cron" });
@@ -42,7 +42,7 @@ describe("syncTessie", () => {
 
   it("inny błąd bazy (np. brak połączenia) przechodzi dalej", async () => {
     const { db } = fakeDb([{ error: { code: "PGRST000" } }]);
-    await expect(syncTessie({ client, db, vin: "5YJ3E7EA1PF000777", company: null, now: NOW }, { trigger: "cron" })).rejects.toThrow();
+    await expect(syncTessie({ client, db, vin: "5YJ3E7EA1PF000777", company: null, odometerUnit: "mi", now: NOW }, { trigger: "cron" })).rejects.toThrow();
   });
 });
 

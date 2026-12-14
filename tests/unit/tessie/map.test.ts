@@ -88,24 +88,32 @@ describe("ładowania: typ ładowarki", () => {
   });
 });
 
+describe("licznik z /state: jednostka z TESSIE_ODOMETER_UNIT (przegląd F7, M3)", () => {
+  it("km: bez przeliczania; mi: × 1,609344", () => {
+    const state = { vehicle_state: { odometer: 13118, timestamp: 1_765_000_000_000 } };
+    expect(odometerFromState(state, "km").km).toBe(13118);
+    expect(odometerFromState(state, "mi").km).toBe(21111.4);
+  });
+});
+
 describe("licznik z /state: mile → km", () => {
   it("konwersja 1 mila = 1,609344 km, zaokrąglenie do 0,1 km", () => {
-    const s = odometerFromState({ vehicle_state: { odometer: 1000, timestamp: 1_765_000_000_000 } });
+    const s = odometerFromState({ vehicle_state: { odometer: 1000, timestamp: 1_765_000_000_000 } }, "mi");
     expect(s.km).toBe(1609.3);
-    expect(odometerFromState({ vehicle_state: { odometer: 13118 / MILES_TO_KM, timestamp: 1 } }).km).toBe(13118);
+    expect(odometerFromState({ vehicle_state: { odometer: 13118 / MILES_TO_KM, timestamp: 1 } }, "mi").km).toBe(13118);
   });
 
   it("znacznik czasu w ms albo w s; auto w P albo bez biegu = zaparkowane", () => {
-    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1_765_000_000_000 } }).at.toISOString()).toBe("2025-12-06T05:46:40.000Z");
-    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1_765_000_000 } }).at.toISOString()).toBe("2025-12-06T05:46:40.000Z");
-    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1 }, drive_state: { shift_state: "D" } }).parked).toBe(false);
-    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1 }, drive_state: { shift_state: null } }).parked).toBe(true);
+    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1_765_000_000_000 } }, "mi").at.toISOString()).toBe("2025-12-06T05:46:40.000Z");
+    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1_765_000_000 } }, "mi").at.toISOString()).toBe("2025-12-06T05:46:40.000Z");
+    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1 }, drive_state: { shift_state: "D" } }, "mi").parked).toBe(false);
+    expect(odometerFromState({ vehicle_state: { odometer: 1, timestamp: 1 }, drive_state: { shift_state: null } }, "mi").parked).toBe(true);
   });
 
   it("atrapa: stan w milach daje 13 118 km (licznik z zadania po ostatnim przejeździe)", async () => {
     const state = (await mock("state", "")) as { vehicle_state: { odometer: number; timestamp: number } };
     expect(state.vehicle_state.odometer).toBeCloseTo(8151.15, 2);
-    expect(odometerFromState(state).km).toBe(13118);
+    expect(odometerFromState(state, "mi").km).toBe(13118);
   });
 });
 

@@ -108,13 +108,21 @@ export function mapCharges(records: readonly unknown[], company: CompanyLocation
 
 export type OdometerState = { km: number; at: Date; parked: boolean };
 
-// /state: licznik w milach (D-012, do potwierdzenia na aucie) → km z dokładnością 0,1. Znacznik czasu w ms
-// (przykład w dokumentacji); wartość w sekundach też przyjmujemy.
-export function odometerFromState(state: TessieState): OdometerState {
+// Jednostka licznika z /state (dokumentacja jej nie podaje, D-012): TESSIE_ODOMETER_UNIT, w trybie real bez
+// wartości domyślnej (przegląd F7, M3). Zła jednostka dałaby odczyt ×1,6 i zablokowała łańcuch tesla_api.
+export type OdometerUnit = "mi" | "km";
+
+export function parseOdometerUnit(value: string | undefined): OdometerUnit | null {
+  return value === "mi" || value === "km" ? value : null;
+}
+
+// /state: licznik w jednostce z konfiguracji → km z dokładnością 0,1. Znacznik czasu w ms (przykład
+// w dokumentacji); wartość w sekundach też przyjmujemy.
+export function odometerFromState(state: TessieState, unit: OdometerUnit): OdometerState {
   const ts = state.vehicle_state.timestamp;
   const shift = state.drive_state?.shift_state ?? null;
   return {
-    km: round(state.vehicle_state.odometer * MILES_TO_KM, 1),
+    km: round(state.vehicle_state.odometer * (unit === "mi" ? MILES_TO_KM : 1), 1),
     at: new Date(ts > 1e12 ? ts : ts * 1000),
     parked: shift === null || shift === "P",
   };

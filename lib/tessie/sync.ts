@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { TessieError, type TessieClient } from "./client";
-import { anchorOdometer, mapCharges, mapDrives, odometerFromState, type CompanyLocation, type MappedReading } from "./map";
+import { anchorOdometer, mapCharges, mapDrives, odometerFromState, type CompanyLocation, type MappedReading, type OdometerUnit } from "./map";
 
 // Synchronizacja z Tessie (analiza §5, D-004, D-012): okno ostatnich WINDOW_DAYS dni (każde uruchomienie pokrywa
 // poprzednie, więc pominięty dzień crona nie gubi danych) → przejazdy, ładowania i stan auta → mapowanie
@@ -22,6 +22,7 @@ export type SyncDeps = {
   db: SupabaseClient;
   vin: string;
   company: CompanyLocation | null;
+  odometerUnit: OdometerUnit;
   now?: Date;
 };
 
@@ -72,7 +73,7 @@ export async function syncTessie(deps: SyncDeps, trigger: SyncTrigger): Promise<
     // Po kolei, nie równolegle: mniej szans na limit zapytań (429).
     drivesRaw = await deps.client.drives(deps.vin, from, now);
     chargesRaw = await deps.client.charges(deps.vin, from, now);
-    odometer = odometerFromState(await deps.client.state(deps.vin));
+    odometer = odometerFromState(await deps.client.state(deps.vin), deps.odometerUnit);
     // Odczyt „z przyszłości” (zegar auta) odrzuciłby trigger; taki stan pomijamy, przejazdy zostają.
     if (odometer.at.getTime() <= now.getTime() + 60_000) {
       reading = { read_at: odometer.at.toISOString(), km: odometer.km };

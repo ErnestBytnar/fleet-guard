@@ -31,7 +31,7 @@ export async function runTessieSync(trigger: SyncTrigger): Promise<TessieRunResu
   try {
     // Budżet 40 s na pobranie z Tessie (cron i akcja mają maxDuration 60 s): zostaje czas na zapis i reguły.
     const client = createTessieClient({ baseUrl: config.baseUrl, token: config.token, deadline: Date.now() + SYNC_BUDGET_MS });
-    const result = await syncTessie({ client, db, vin: config.vin, company: config.company }, trigger);
+    const result = await syncTessie({ client, db, vin: config.vin, company: config.company, odometerUnit: config.odometerUnit }, trigger);
     if (!result.ok) {
       console.warn("Tessie: synchronizacja nieudana", { code: result.code, mode: config.mode });
       return { ok: false, reason: "sync_failed", code: result.code };
