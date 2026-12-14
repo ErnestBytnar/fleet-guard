@@ -353,9 +353,12 @@ try {
   const cronBad = await fetch(`${APP}/api/cron/tessie-sync`, { headers: { authorization: "Bearer zly-sekret-e2e-0000000" } });
   check(cronNoAuth.status === 401 && cronBad.status === 401, `cron: bez sekretu i ze złym sekretem 401 (${cronNoAuth.status}, ${cronBad.status})`);
   if (process.env.E2E_CRON_SECRET) {
+    const cronFrom = sql(`select now()::text as started`)[0].started;
     const cron = await fetch(`${APP}/api/cron/tessie-sync`, { headers: { authorization: `Bearer ${process.env.E2E_CRON_SECRET}` }, signal: AbortSignal.timeout(60_000) });
     const body = await cron.json().catch(() => ({}));
     check(cron.status === 200 && body.ok === true && body.drives_new === 0, `cron: z sekretem synchronizuje (${cron.status} ${JSON.stringify(body)})`);
+    // Wpis crona nie ma autora, więc cleanup() go nie znajdzie: usuwamy go tutaj (licznik był już zapisany wyżej).
+    sql(`delete from public.sync_runs where trigger = 'cron' and triggered_by is null and run_at >= '${cronFrom}'::timestamptz`);
   }
   const mockNoAuth = await fetch(`${APP}/api/mock/tessie/5YJ3E7EA1PF000777/drives`);
   check(mockNoAuth.status === 401, `atrapa Tessie: bez nagłówka Bearer 401 (${mockNoAuth.status})`);

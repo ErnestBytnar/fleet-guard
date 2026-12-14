@@ -43,7 +43,8 @@ $$;
 grant execute on function pg_temp.run(jsonb, jsonb, jsonb, text, text, text, text) to service_role, authenticated;
 grant execute on function pg_temp.drive(text, text, text, numeric, numeric, numeric) to service_role, authenticated;
 
--- Dane floty z seeda znikają w tej transakcji (rollback na końcu).
+-- Dane floty z seeda i historia synchronizacji (np. z e2e) znikają w tej transakcji (rollback na końcu).
+delete from public.sync_runs;
 delete from public.alert_people;
 delete from public.alerts;
 delete from public.fuel_transactions;
