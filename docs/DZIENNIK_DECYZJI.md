@@ -26,6 +26,38 @@
 
 ## Wpisy
 
+### D-036: F8: zaproszenia w aplikacji, decyzje po przeglądzie bezpieczeństwa całej aplikacji, prywatność
+- Data: 2026-12-14 | Faza: 8 | Status: PRZYJĘTA
+- Kontekst: ostatnia faza przed oddaniem (plan §15): macierz wymagań, ekran zaproszeń z rolą dla kont rekruterów,
+  przegląd na telefonie, `security-reviewer` na całą aplikację (0 krytycznych i wysokich; ustalenia 1–4) oraz brak
+  informacji dla pracowników (kadry: „pracownicy muszą o tym wiedzieć”).
+- Decyzje:
+  - ekran `/uzytkownicy` (admin): zaproszenia z rolą, unieważnienie, zmiana roli i wyłączenie konta przez istniejące
+    funkcje bazy; domeny tylko do odczytu (D-030);
+  - ustalenie 1 (średnie): konto startowe (wykorzystane zaproszenie `bootstrap`) chronione: `admin_set_role`
+    i `admin_set_active` odrzucają je jako cel (42501); zmienia je tylko właściciel bazy. Odrzucone: zmiany wszystkich
+    adminów tylko przez właściciela (zbyt sztywne w codziennej pracy);
+  - ustalenie 2 (średnie): autor rezerwacji utworzonej dla innej osoby jest osobą powiązaną z alertem (R-01–R-09),
+    więc nie zamknie go sam; `service_role` czyta `reservations.created_by`. Reguła „zdarzenie w rezerwacji bez
+    wydania” nie jest wdrożona (ryzyko szczątkowe w SECURITY.md);
+  - ustalenie 3 (niskie): dane Tesli nadpisywalne kluczem secret bez śladu w dzienniku: tylko opis w SECURITY.md
+    (kopia danych z auta, do ponownego pobrania z Tessie);
+  - ustalenie 4 (niskie): nagłówki `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
+    `Permissions-Policy`; bez `script-src` z nonce i bez `form-action` (logowanie bez JS);
+  - strona `/prywatnosc` (publiczna): co zbieramy, po co, kto widzi, jak długo, prawa; okresy przechowywania opisane
+    ogólnie, dokładne ustala polityka firmy [Z];
+  - cele dotyku ≥ 44 px; polska strona 404 i błędu; „mile widziane” (podsumowanie AI, statystyki na osobę) zostają
+    pominięte (D-018, analiza §7); D-006, D-007, D-008, D-009, D-011 oznaczone jako przyjęte (są wdrożone).
+- Dlaczego: rekruterzy dostaną konto admina i będą atakować na żywo: nie mogą odciąć właściciela ani zamknąć alertu
+  po jeździe w cudzej rezerwacji; nagłówki to mała zmiana z testem; RODO wymaga informacji dla pracowników.
+- Koszt / ryzyko: dwie migracje przed `git push` (bez migracji `created_by` reguły na produkcji kończą się 42501);
+  admin poza kontem startowym nadal może zdegradować innego admina; więcej osób powiązanych przy rezerwacjach
+  tworzonych przez admina (np. serwis).
+- Skąd pomysł: ustalenia `security-reviewer` (propozycje AI); wybór wariantów mój.
+- Ślad: migracje `f8_protect_bootstrap_admin`, `f8_rules_reservation_created_by`; testy pgTAP
+  `bootstrap_admin_protection`, `meta_security`; unit `rules/people`, `security/headers`,
+  `security/secrets-server-only`; API `rules-engine`; e2e 13d i nagłówki; README, SECURITY.md, RUNBOOK „Wdrożenie F8”.
+
 ### D-035: Synchronizacja z Tessie (F7): okno, identyfikatory, licznik, produkcja bez Tesli
 - Data: 2026-12-14 | Faza: 7 | Status: PRZYJĘTA
 - Kontekst: wymagania Tessie (klient HTTP, atrapa, cron, upsert, bez współrzędnych, licznik z `/state`); Tessie zwraca
@@ -591,7 +623,7 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-011: Klucze Supabase: publishable i secret
-- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 2 | Status: PRZYJĘTA 2026-12-14 (wdrożona; status potwierdzony w F8, D-036)
 - Kontekst: nowe projekty Supabase nie mają kluczy anon i service_role; zastępują je publishable i secret.
 - Decyzja: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` w przeglądarce, `SUPABASE_SECRET_KEY` tylko na serwerze. W README: „service_role z treści zadania = secret key”.
 - Skąd pomysł: propozycja AI.
@@ -605,19 +637,19 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-009: Testy uprawnień na dwóch poziomach
-- Data: 2026-12-11 | Faza: 3 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 3 | Status: PRZYJĘTA 2026-12-14 (wdrożona; status potwierdzony w F8, D-036)
 - Decyzja: pgTAP (polityki, constrainty, triggery, meta-testy konfiguracji) + testy API (supabase-js z kluczem publishable i prawdziwym JWT).
 - Dlaczego: wymaganie mówi o próbach „także przez bezpośrednie zapytanie do API Supabase”. Testy API są dowodem dokładnie na to, a pgTAP szybko i precyzyjnie testuje bazę.
 - Skąd pomysł: propozycja AI.
 
 ### D-008: Test „golden”: dane z zadania → oczekiwane alerty
-- Data: 2026-12-11 | Faza: 6 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 6 | Status: PRZYJĘTA 2026-12-14 (wdrożona; status potwierdzony w F8, D-036)
 - Decyzja: test sprawdza dokładną listę alertów na danych z tabel zadania oraz **brak** alertów dla pułapek (10.11 07:50, 16.11 15:10, 17.11 różnica 1 km).
 - Dlaczego: łączy analizę (§4) z kodem; każda rozbieżność jest od razu widoczna.
 - Skąd pomysł: propozycja AI.
 
 ### D-007: Gdzie żyje logika: niezmienniki w bazie, detekcja w TS
-- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 2 | Status: PRZYJĘTA 2026-12-14 (wdrożona; status potwierdzony w F8, D-036)
 - Rozważane opcje: A) reguły w SQL; B) reguły w TS; C) niezmienniki (kolizje, licznik, audit) w bazie + reguły detekcji jako czyste funkcje TS z rejestrem.
 - Decyzja: C.
 - Dlaczego: baza gwarantuje to, czego nie wolno obejść; reguły w TS łatwo testować i dodawać w 45 minut na spotkaniu.
@@ -625,7 +657,7 @@
 - Skąd pomysł: propozycja AI.
 
 ### D-006: Chodzący szkielet na produkcji już w Fazie 2
-- Data: 2026-12-11 | Faza: 2 | Status: PROPOZYCJA
+- Data: 2026-12-11 | Faza: 2 | Status: PRZYJĘTA 2026-12-14 (wdrożona; status potwierdzony w F8, D-036)
 - Kontekst: v1 planu zakładała wdrożenie dopiero w Fazie 8.
 - Decyzja: w Fazie 2 na Vercel stoją logowanie Google, ograniczenie domeny, CI i migracje; potem wdrażam każdy przyrost.
 - Dlaczego: ryzyka konfiguracji (OAuth, klucze, migracje, cron) wychodzą na początku, a nie dzień przed oddaniem.

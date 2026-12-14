@@ -24,7 +24,7 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 | Z-04 | pracownik | fałszywy licznik (cofnięcie, absurdalny przyrost, przepisanie poprzedniego) | W | odczyty tylko przez `check_out()`/`check_in()` (rola bez INSERT na tabeli); trigger z blokadą auta: odczyt nie niższy niż wcześniejsze i nie wyższy niż późniejsze, przyrost najwyżej 1000 km na rozpoczętą dobę [Z], bez odczytów z przyszłości; odczyt niezmienny (także dla właściciela bazy), błędny unieważnia admin z powodem, nie własny (`void_odometer_reading()`); Tesla: łańcuch tylko z API, wpis ręczny to deklaracja do porównania (R-05); R-04 (luka między użyciami). Komunikat o cofnięciu nie podaje cudzego stanu licznika (Z-03); odczyt wyższy niż późniejszy ma osobny kod (FG025, D-032) | pgTAP `reservations_usage`; API `reservations.test.ts` (cofnięcie, 999 999, bezpośredni zapis, unieważnienie); unit R-04 |
 | Z-05 | pracownik | blokowanie floty rezerwacjami | Ś | `EXCLUDE` na nakładanie; trigger dla każdej roli poza właścicielem bazy (lista wyjątków, nie lista kontrolowanych: nowa rola z prawem zapisu, np. `service_role`, jest kontrolowana; D-032): długość 15 min–14 dni lokalnych [Z], najwyżej 5 aktywnych rezerwacji [Z] (blokada doradcza na osobę przeciw wyścigowi); admin bez progów (korekty, serwis; w dzienniku); anulowanie także rozpoczętej, nieodebranej rezerwacji zwalnia auto | pgTAP `reservations_usage`; API |
 | Z-06 | pracownik | rezerwacja dopisana lub zmieniona po fakcie, by „przykryć” przejazd | W | brak rezerwacji wstecz [Z: tolerancja 15 min] (trigger dla zapisów pracownika przez API, przed polityką); `created_at` i `period_set_at` nadaje baza; skrócenie okresu (wcześniejszy zwrot) nie zmienia `period_set_at`, bo niczego nowego nie pokrywa; statusy wydania i zwrotu ustawiają tylko funkcje (także admin nie ustawi `returned` bez zwrotu); pracownik nie przesuwa rezerwacji na okres, który już się zaczął; **rezerwacja pokrywa zdarzenie tylko, gdy `period_set_at` jest wcześniejsze niż zdarzenie, bez tolerancji** (chwila ostatniego ustawienia okresu, także przy korekcie admina; tolerancja ±30 min dotyczy wyłącznie krawędzi okresu, więc rezerwacja dopisana 20 min po tankowaniu w tolerancji wstecz go nie pokrywa; `lib/rules/coverage.ts`, D-032; R-02, R-06, R-07); wydanie przed początkiem nie wchodzi w cudzą nieodebraną rezerwację (FG018), więc zdarzenia z tych minut nie przypiszą się innej osobie; zmiany w dzienniku | pgTAP `fleet_rls`, `reservations_usage`, `reservations_review_fixes`; API (przesunięcie w przeszłość, `created_at`, `period_set_at` przy skróceniu i wydłużeniu, rezerwacja wstecz, status, wydanie przed początkiem); unit `coverage` (10.11 07:50, rezerwacja dopisana po fakcie); golden (F6) |
-| Z-07 | admin | zamyka alert bez uzasadnienia albo we własnej sprawie | W | zamknięcie tylko przez `close_alert()`: komentarz 10–2000 znaków (`CHECK`); **admin nie zamyka alertu, w którym jest osobą powiązaną** (zasada dwóch par oczu, w firmie co najmniej 2 adminów); alertów nie da się usunąć; księgowość widzi zamknięte alerty z komentarzem. Ryzyko szczątkowe: drugie konto admina (niżej) | pgTAP `fleet_rls`; API |
+| Z-07 | admin | zamyka alert bez uzasadnienia albo we własnej sprawie | W | zamknięcie tylko przez `close_alert()`: komentarz 10–2000 znaków (`CHECK`); **admin nie zamyka alertu, w którym jest osobą powiązaną** (zasada dwóch par oczu, w firmie co najmniej 2 adminów); autor rezerwacji utworzonej dla innej osoby jest osobą powiązaną (D-036); alertów nie da się usunąć; księgowość widzi zamknięte alerty z komentarzem. Ryzyka szczątkowe: drugie konto admina, alert bez osoby powiązanej (niżej) | pgTAP `fleet_rls`; API (`rules-engine`: autor rezerwacji w faktach i w osobach powiązanych); unit `rules/people`, R-04, R-09 |
 | Z-08 | pracownik, księgowość | wgląd w alerty o innych (stygmatyzacja) | W | alerty widzi tylko admin i księgowość; **pracownik nie widzi alertów, także o sobie**: alert to hipoteza, a dostęp do własnych danych daje wniosek z RODO | API |
 | Z-09 | admin, klucz secret | edycja lub usunięcie dziennika zmian | K | wpisy dopisuje tylko trigger; role API (także `service_role`) bez INSERT/UPDATE/DELETE/TRUNCATE, odczyt tylko admin; triggery blokują UPDATE/DELETE/TRUNCATE także właścicielowi bazy; TRUNCATE tabel audytowanych zablokowany (omijałby dziennik); łańcuch hashy z głową w `private.audit_chain_head`, `verify_audit_chain()`. Nie chroni przed właścicielem bazy (niżej) | pgTAP `audit_log` (także `safeupdate` jak w PostgREST); API: admin i klucz secret |
 | Z-10 | deweloper, zewnętrzny | wyciek klucza secret lub **tokenu Tessie**. Token obsługuje wszystkie API Tessie, w tym komendy (np. `unlock`), i zapytania Tesla Fleet API przez `api.tessie.com`: **wyciek = możliwość otwarcia auta**. Dokumentacja nie opisuje tokenów tylko do odczytu [Z, do sprawdzenia] | K | moduły `server-only`, bez `NEXT_PUBLIC_`; token tylko w nagłówku, nigdy w URL i logach; `.gitignore`, reguły `deny`, blokada wypchnięcia sekretów na GitHubie; **procedura wymiany tokenu** (niżej). Klucz secret = pełne przejęcie kont przez Auth Admin API, mimo braku zapisu do ról w bazie (niżej) | unit `security/secrets-server-only` (sekret tylko w module `server-only` albo route handlerze, bez `NEXT_PUBLIC_`, mutacja wywraca test); skan historii gitleaks czysty (F8) |
@@ -33,9 +33,9 @@ Progi oznaczone [Z] ustalone w F4 (D-031): tolerancja wstecz 15 min, rezerwacja 
 | Z-13 | admin | manipulacja importem (pominięcie, podmiana, duplikaty) | Ś | import tylko przez `import_fuel_transactions()` (aktywny admin), tylko dopisuje (bez UPDATE/DELETE dla ról API, TRUNCATE zablokowany); wiersze walidowane ponownie w bazie; klucz naturalny (auto, karta, chwila, litry, kwota) blokuje duplikaty także między plikami; historia importów ze skrótem SHA-256, autorem i błędami z numerami linii (`fuel_imports`, `fuel_import_errors`), transakcje w dzienniku zmian; wiersze podejrzane importowane i oceniane regułami (R-01, R-02, R-08) | pgTAP `fuel_import`; unit parser i `fuel/import-file`; e2e (ten sam plik 2×) |
 | Z-14 | system, admin | nadmiar danych z Tessie (lokalizacje) | W | lista dozwolonych pól; tabele bez kolumn na współrzędne; współrzędne ładowania tylko do rozpoznania ładowarki firmowej, nie są zapisywane | unit `tessie/map`, `tessie/sync`; pgTAP `tessie_sync` (brak kolumn na miejsce) |
 | Z-15 | system | dane osobowe do zewnętrznego modelu AI | Ś | **nie dotyczy:** podsumowania alertu przez AI świadomie nie zbudowaliśmy (D-018, analiza §7); aplikacja nie łączy się z żadnym modelem | – |
-| Z-16 | pracownik, operator kart | XSS przez pola tekstowe (cel, imię z Google, stacja i podpis z pliku) | Ś | React escapuje tekst; w kodzie nie ma `dangerouslySetInnerHTML`; ciasteczka sesji `HttpOnly`; dane z bazy walidowane schematem. **CSP i nagłówki przeciw osadzaniu w ramce nie są ustawione** (niżej, „Co świadomie pominąłem”) | brak osobnego testu XSS (escapowanie Reacta); `session-cookies` (atrybuty ciasteczek) |
+| Z-16 | pracownik, operator kart | XSS przez pola tekstowe (cel, imię z Google, stacja i podpis z pliku) | Ś | React escapuje tekst; w kodzie nie ma `dangerouslySetInnerHTML`; ciasteczka sesji `HttpOnly`; dane z bazy walidowane schematem; nagłówki: CSP `frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (D-036). CSP bez `script-src` z nonce (niżej, „Co świadomie pominąłem”) | unit `security/headers`; e2e (nagłówki na odpowiedzi serwera); `session-cookies` (atrybuty ciasteczek); brak osobnego testu XSS (escapowanie Reacta) |
 | Z-17 | były pracownik | zachowuje dostęp | Ś | `is_active` w każdej polityce i w `has_role()` (ważny JWT nic nie daje); `admin_set_active()` (ekran `/uzytkownicy`; nie własne konto, zawsze zostaje aktywny admin); auto, którego wyłączona osoba nie zwróciła, zwraca admin przez `admin_check_in()` z powodem i licznikiem (nie własną rezerwację; D-032); zaproszenia wygasają i można je unieważnić | pgTAP `roles_invitations`, `fleet_rls`; API; e2e (wyłączone konto: „Brak dostępu” przy ważnej sesji) |
-| Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina | pgTAP |
+| Z-18 | admin | zmienia role i zaciera ślad; usuwa ostatniego admina; odcina konto właściciela | Ś | zmiany ról w dzienniku; zakaz usunięcia ostatniego admina; konta startowego (wykorzystane zaproszenie `bootstrap`) nie zmienia ani nie wyłącza żaden admin, tylko właściciel bazy (D-036) | pgTAP `roles_invitations`, `bootstrap_admin_protection` |
 | Z-19 | deweloper | tabela bez RLS, `SECURITY DEFINER` wołalna przez API, widok bez `security_invoker` | W | domyślne uprawnienia Supabase w `public` cofnięte (dostęp tylko jawnym GRANT); meta-testy pgTAP w CI (job `db`): RLS i polityki, zero uprawnień `anon`/PUBLIC (także kolumnowych), funkcje tylko z listy dozwolonych, `search_path = ''`, polityki z `is_active_member()` bez metadanych, Realtime i Storage | pgTAP `meta_security` (16 testów; mutacja w F3: tabela bez RLS, widok i funkcja wywracały część z nich) |
 | Z-20 | zewnętrzny, pracownik | zalew zapytań lub rezerwacji | N | limity Supabase Auth; limity z Z-05; import do 1 MB; odpowiedź Tessie z limitem rozmiaru. Własnego limitu zapytań do API nie ma (niżej) | pgTAP (FG004) |
 
@@ -59,8 +59,9 @@ Według warstw; szczegóły i testy w tabeli wyżej.
 - **Dziennik:** tylko trigger dopisuje; brak zapisu dla ról API; UPDATE/DELETE/TRUNCATE blokowane triggerami także
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, importy, transakcje i alerty (Z-09).
-- **Alerty:** zamknięcie tylko z komentarzem 10–2000 znaków, nie we własnej sprawie, bez usuwania; zapis alertów
-  tylko kluczem secret przez `record_alerts()` (Z-07).
+- **Alerty:** zamknięcie tylko z komentarzem 10–2000 znaków, nie przez osobę powiązaną (także autora cudzej
+  rezerwacji), bez usuwania; zapis alertów tylko kluczem secret przez `record_alerts()` (Z-07).
+- **Konto właściciela:** konto startowe chronione przed zmianą roli i wyłączeniem przez innych adminów (Z-18).
 - **Wejście i wyjście:** import walidowany w aplikacji i ponownie w bazie, duplikaty blokuje klucz naturalny;
   eksport CSV z neutralizacją formuł; każde wejście Server Action i route handlera przez zod; komunikaty bez
   szczegółów technicznych i bez cudzych danych (Z-12, Z-13).
@@ -69,6 +70,8 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   (Z-10, Z-11, Z-14).
 - **Logowanie:** PKCE, powrót tylko na `NEXT_PUBLIC_SITE_URL` (bez otwartego przekierowania), ciasteczka
   `HttpOnly`, `Secure`, `SameSite=Lax`, najwyżej 14 dni; `getClaims()` zamiast `getSession()`.
+- **Nagłówki:** zakaz osadzania w ramce (CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy` na każdej ścieżce (`next.config.ts`, Z-16).
 - **Proces:** testy pgTAP, API i e2e prób obejścia; meta-testy konfiguracji w CI przy każdym pushu; przegląd
   `security-reviewer` po każdej fazie; najpierw czerwony test przy zmianie uprawnień albo reguły.
 
@@ -77,13 +80,15 @@ Według warstw; szczegóły i testy w tabeli wyżej.
 | Pominięte | Dlaczego | Skutek i łagodzenie |
 |---|---|---|
 | Kotwica łańcucha dziennika poza bazą | wymaga miejsca, którego właściciel bazy nie zmieni (np. osobne konto, WORM); w MVP jedna osoba ma dostęp właściciela | właściciel bazy może przepisać dziennik z przeliczeniem hashy; `verify_audit_chain()` wykrywa zmianę bez przeliczenia (niżej) |
-| Nagłówki bezpieczeństwa: CSP, `frame-ancestors`/`X-Frame-Options`, `Referrer-Policy` | nie zostały wdrożone w MVP; CSP z nonce wymaga zmian w renderowaniu (do decyzji) | XSS łagodzi escapowanie Reacta i brak `dangerouslySetInnerHTML`; clickjacking praktycznie nie działa: ciasteczka sesji `SameSite=Lax` nie są wysyłane w ramce na obcej stronie, więc ramka pokaże ekran logowania (przegląd F8). Minimalne nagłówki bez nonce do decyzji |
+| CSP `script-src` z nonce i `form-action` | nonce wymaga zmian w renderowaniu; `form-action` zablokowałby logowanie bez JS (POST z przekierowaniem do Supabase i Google) | XSS łagodzi escapowanie Reacta i brak `dangerouslySetInnerHTML`; ramki blokuje `frame-ancestors 'none'` (D-036) |
 | Własny limit zapytań do API (rate limiting) | Supabase Auth ma swoje limity; limit na użytkownika dla zapytań REST wymaga dodatkowej warstwy (proxy albo funkcja pośrednia), poza zakresem MVP | zalew zapytań ogranicza plan Supabase; rezerwacje ogranicza Z-05 |
 | Warunek na claim `hd` (Workspace) w hooku | firma nie podała jeszcze domeny | zwykłe konto Google na adres firmowy przejdzie ścieżkę domenową (Z-02); łagodzi `is_active` |
 | Zarządzanie domenami w aplikacji | domena to konfiguracja wdrożenia; każda funkcja w API to powierzchnia ataku (D-030) | zmienia ją właściciel bazy SQL-em; zmiany w dzienniku |
 | Podsumowanie alertu przez AI, statystyki spalania „na osobę” | dane osobowe do zewnętrznego modelu; profilowanie pracowników (D-018, analiza §7) | wyjaśnienie alertu to tekst z danymi źródłowymi; alert dotyczy auta i okresu |
 | Komendy do Tesli, lokalizacje, mapy | token z pełną kontrolą auta; RODO (analiza §7, „Tesla: dane i dostęp”) | aplikacja tylko czyta; współrzędne odrzucane przy mapowaniu |
 | Token Tessie tylko do odczytu | dokumentacja Tessie nie opisuje takich tokenów [Z] | procedura wymiany tokenu (niżej) |
+| Dziennik zmian dla przejazdów i ładowań Tesli | to kopia danych z auta, którą można pobrać ponownie z Tessie; zapisuje ją tylko klucz secret (D-036) | nadpisanie kluczem secret nie zostawia śladu w dzienniku (ryzyka szczątkowe, „Klucz secret w aplikacji”) |
+| Reguła „zdarzenie w rezerwacji bez wydania” | poza zakresem decyzji F8 (D-036) | jazda admina w cudzej rezerwacji bez wydania może nie dać alertu (ryzyka szczątkowe) |
 
 ## Konfiguracja produkcji poza repozytorium (D-029)
 
@@ -124,14 +129,16 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   przy zamknięciach alertów.
 - **„Nie we własnej sprawie” dotyczy tylko osób powiązanych (Z-07, przegląd F8, ustalenie 2).** Baza zna kierowcę
   tylko z rezerwacji. Admin może utworzyć rezerwację na inną osobę (polityka „admin books for active member”, bez
-  progów) i jeździć w jej okresie bez wydania w systemie: zdarzenia pokrywa rezerwacja tej osoby (brak R-02, R-06),
-  a alert okresu (R-01, R-03) wskazuje ją, nie admina, więc admin może go zamknąć. Alert bez osoby powiązanej
-  (zdarzenie bez rezerwacji; R-06 wskazuje osoby przed i po) może zamknąć każdy admin. Ślad: `reservations.created_by`
-  i dziennik. Do decyzji: autor cudzej rezerwacji jako osoba powiązana albo reguła „zdarzenie w rezerwacji bez wydania”.
-- **Admin wobec innych adminów (Z-18, przegląd F8, ustalenie 1).** `admin_set_role` i `admin_set_active` pilnują
-  tylko, że nie zmieniasz własnego konta i że zostaje aktywny admin. Każdy admin może więc zdegradować albo wyłączyć
-  innego admina, także pierwszego (konto właściciela). Ślad w dzienniku; przywrócenie: właściciel bazy (SQL)
-  albo inny admin w `/uzytkownicy`. Do decyzji: ochrona konta startowego albo zmiany adminów tylko przez właściciela.
+  progów) i jeździć w jej okresie bez wydania w systemie. **Wdrożone (D-036):** autor rezerwacji utworzonej dla
+  innej osoby jest osobą powiązaną z każdym alertem, który wskazuje tę rezerwację (R-01–R-09), więc nie zamknie go
+  sam. **Zostaje:** jazda w cudzej rezerwacji bez wydania, która nie daje żadnego alertu (zdarzenia pokrywa ta
+  rezerwacja, np. przejazd Tesli w jej okresie), oraz alert bez osoby powiązanej (zdarzenie bez rezerwacji; R-06
+  wskazuje osoby przed i po), który może zamknąć każdy admin. Ślad: `reservations.created_by` i dziennik.
+  Reguła „zdarzenie w rezerwacji bez wydania” nie jest wdrożona.
+- **Admin wobec innych adminów (Z-18, przegląd F8, ustalenie 1).** **Wdrożone (D-036):** konta startowego (konto,
+  które przyjęło zaproszenie `bootstrap`) nie zmienia ani nie wyłącza żaden admin (42501), tylko właściciel bazy
+  SQL-em. **Zostaje:** każdy admin może zdegradować albo wyłączyć innego admina poza kontem startowym. Ślad
+  w dzienniku; przywrócenie: konto startowe w `/uzytkownicy`.
 - **Parametry auta a reguły (przegląd F8).** Admin może zmienić pojemność baku i normę spalania auta i w ten sposób
   złagodzić przyszłe R-01 i R-03; zapisane alerty zostają, zmiana jest w dzienniku (`vehicles`).
 - **Klucz secret (Z-01, Z-10).** Brak zapisu `service_role` do ról, zaproszeń i dziennika chroni tylko przed
@@ -169,8 +176,10 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   nadal oznacza przejęcie kont przez Auth Admin API (wyżej) i pozwala dopisać fałszywe alerty (bez usuwania
   i zamykania); ślad w dzienniku z rolą `service_role`. Od F7 klucz woła też `record_tessie_sync()`, a upsert po
   `external_id` nadpisuje czas, dystans i przypisanie istniejących przejazdów i ładowań Tesli; tabele
-  `tesla_drives`, `tesla_charges` i `sync_runs` nie są w dzienniku zmian (przegląd F8, ustalenie 3; do decyzji:
-  audyt tych tabel i upsert bez zmiany czasu i dystansu).
+  `tesla_drives`, `tesla_charges` i `sync_runs` nie są w dzienniku zmian, a `tesla_drives.reservation_id` liczy się
+  od nowa przy każdej synchronizacji bez śladu (przegląd F8, ustalenie 3). **Świadomie bez zmian (D-036):** dane
+  z Tessie są kopią danych z auta, które można pobrać ponownie (porównanie z panelem Tessie odtwarza stan); klucz
+  tylko na serwerze. Możliwe uszczelnienie: trigger audytu na tych tabelach i upsert bez zmiany czasu i dystansu.
 - **Alert R-01 i R-03 a późniejsze dane (F6).** Klucz deduplikacji to auto, miesiąc i ostatnia transakcja. Nowa
   transakcja w miesiącu tworzy nowy alert z pełniejszym bilansem (poprzedni zostaje do zamknięcia). Zmiana bez nowej
   transakcji (np. unieważniony odczyt, nowy odczyt po ostatnim tankowaniu, ZAŁ-4) nie aktualizuje istniejącego

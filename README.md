@@ -45,7 +45,8 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
 | `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
 | `/tessie` | admin | „Synchronizuj teraz” i historia synchronizacji |
-| `/uzytkownicy` | admin | zaproszenia z rolą (dodanie, unieważnienie, historia), zmiana roli i wyłączenie konta innej osoby, lista domen (tylko odczyt) |
+| `/uzytkownicy` | admin | zaproszenia z rolą (dodanie, unieważnienie, historia), zmiana roli i wyłączenie konta innej osoby (poza kontem startowym), lista domen (tylko odczyt) |
+| `/prywatnosc` | wszyscy, także bez logowania | informacja dla pracowników (RODO): co zbieramy, po co, kto widzi, jak długo, prawa; link z logowania i stopki |
 
 Księgowość ma tylko odczyt (alerty, raporty z eksportem, zajętość), bez przycisków zapisu; baza i tak odrzuca jej zapisy.
 Pracownik nie widzi alertów, także o sobie (alert to hipoteza, SECURITY.md Z-08).
@@ -221,8 +222,11 @@ Firma nie ma jeszcze domeny Google Workspace w `allowed_domains`, więc dostęp 
 2. **Zaproś osobę:** adres konta Google, rola (Pracownik / Księgowość / Administrator), ważność 1–30 dni → „Zaproś”.
 3. Osoba loguje się przez Google tym adresem (konto z potwierdzonym e-mailem) i od razu ma rolę. Zaproszenie
    przechodzi do historii jako „Wykorzystane”.
-4. Zmiana roli albo wyłączenie konta: na tym samym ekranie, przy koncie (nie własnym). Wyłączenie odbiera dostęp
-   od razu, także przy ważnej sesji. Wszystko trafia do dziennika zmian.
+4. Zmiana roli albo wyłączenie konta: na tym samym ekranie, przy koncie (nie własnym i nie startowym). Wyłączenie
+   odbiera dostęp od razu, także przy ważnej sesji. Wszystko trafia do dziennika zmian.
+
+Konto startowe (to, które przyjęło zaproszenie startowe) jest chronione: żaden admin nie zmieni mu roli ani go nie
+wyłączy (D-036). Rekruterzy z rolą administratora mogą więc testować ekran, nie odcinając właściciela.
 
 Warunek po stronie Google: aplikacja OAuth jest w trybie Testing, więc adres musi być też na liście testerów
 klienta `fleet-guard-prod` (Google Cloud Console → OAuth consent screen → Test users).
@@ -245,7 +249,8 @@ Bez ekranu (np. gdy nie ma jeszcze żadnego admina): zaproszenie startowe SQL-em
   licznik wcześniejszych przejazdów. Na produkcji synchronizacja wyłączona (brak Tesli w Tessie), demo lokalnie.
 - Dwie synchronizacje Tessie w tej samej chwili mogą nadpisać nowsze wartości starszymi do następnej synchronizacji;
   kotwica łańcucha dziennika poza bazą niewdrożona (SECURITY.md, ryzyka szczątkowe).
-- Nagłówki bezpieczeństwa (CSP, ochrona przed osadzaniem w ramce) nie są ustawione (SECURITY.md, Z-16).
+- CSP bez `script-src` z nonce (są `frame-ancestors 'none'`, `base-uri`, `object-src` i pozostałe nagłówki; SECURITY.md, Z-16).
+- Konto startowe (pierwszy admin) zmienia tylko właściciel bazy SQL-em; innych adminów może zdegradować każdy admin.
 - Seed lokalny ma osoby z arkusza jako fikcyjne konta bez hasła; produkcja ich nie ma. Dwa auta spalinowe poza
   Octavią mają wymyślone dane [Z], do poprawienia po poznaniu danych firmy.
 
@@ -302,3 +307,12 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 - **Tessie na produkcji wyłączone** (analiza §7: integracja z atrapą i cronem). Firma nie ma Tesli w Tessie, a atrapa
   na produkcji wprowadziłaby fikcyjne dane do prawdziwej bazy; synchronizację pokazujemy lokalnie, kod działa
   z prawdziwym API po podaniu tokenu, VIN-u i jednostki licznika (D-035).
+- **Autor cudzej rezerwacji jest osobą powiązaną z alertem** (analiza §5, Z-07: „dwie pary oczu”; przegląd
+  bezpieczeństwa F8, D-036). Admin może zarezerwować auto dla innej osoby; skoro mógł nim jeździć
+  w jej okresie, nie zamyka sam alertu, który wskazuje tę rezerwację.
+- **Konto startowe chronione przed innymi adminami** (analiza §5 ma Z-01 i Z-07, bez nadużyć admina wobec
+  innych adminów; SECURITY.md Z-18). Konta, które przyjęło zaproszenie startowe, żaden admin nie degraduje ani nie wyłącza; zmienia
+  je tylko właściciel bazy (przegląd F8, D-036).
+- **Nagłówki bezpieczeństwa i strona `/prywatnosc`** (analiza §5 nie wymienia nagłówków; §3 „Prywatność”): nagłówki przeciw osadzaniu
+  w ramce i strona informacyjna dla pracowników doszły w F8 (D-036); analiza przewidywała informację o celu
+  i zakresie jako krok organizacyjny przed startem aplikacji, strona jej nie zastępuje.

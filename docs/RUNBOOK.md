@@ -90,16 +90,34 @@ działa na nowej bazie.
      `vehicle_state.odometer` z `/state` (panel Tessie) z licznikiem na ekranie auta; po synchronizacji licznik
      w historii ma się zgadzać z autem. Zła jednostka: unieważnij odczyt `tesla_api` (admin) i popraw zmienną.
 
-## Wdrożenie F8 (ekran użytkowników, strona 404, dokumentacja)
+## Wdrożenie F8 (zaproszenia, ochrona konta startowego, autor rezerwacji w alertach, nagłówki, prywatność)
 
-Bez migracji: ekran `/uzytkownicy` woła funkcje bazy z F3 (`admin_invite`, `admin_revoke_invitation`,
-`admin_set_role`, `admin_set_active`), które produkcja już ma.
+Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej bazie):
+- `20261214160352_f8_protect_bootstrap_admin`: `create or replace` funkcji `admin_set_role` i `admin_set_active`
+  z odmową dla konta startowego (uprawnienia bez zmian);
+- `20261214160802_f8_rules_reservation_created_by`: `grant select (created_by) on public.reservations to service_role`.
+  Nowa aplikacja (silnik reguł) czyta tę kolumnę: **bez tej migracji reguły na produkcji kończą się błędem 42501**.
 
-1. Lokalnie zielono (krok 1 na górze), `git push` na `main`.
-2. Sprawdzenie: admin → Alerty → „Użytkownicy i zaproszenia”; lista kont, ważne zaproszenia, domeny.
-3. **Konta rekruterów:** dla każdego adresu zaproszenie z rolą (Administrator / Pracownik) na tym ekranie i dopisanie
-   adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen → Test users).
-   Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
+1. Lokalnie zielono (krok 1 na górze) oraz `pnpm test:golden`.
+2. `pnpm supabase db push --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push`.
+3. `pnpm supabase db query --remote --read-only -f scripts/prod-db-checks.sql` oraz sprawdzenie, że konto startowe
+   istnieje (inaczej ochrona nie ma kogo chronić):
+   ```
+   select i.email, i.used_at is not null as used, p.is_active, r.role
+     from public.invitations i left join public.profiles p on p.id = i.used_by
+     left join public.user_roles r on r.user_id = i.used_by
+    where i.bootstrap;
+   ```
+4. `git push` na `main`.
+5. Sprawdzenie aplikacji:
+   - admin → Alerty → „Użytkownicy i zaproszenia”: konto startowe z oznaczeniem i bez formularzy (gdy ogląda je
+     inny admin), ważne zaproszenia, domeny;
+   - Alerty → „Uruchom reguły”: bez błędu (silnik czyta `created_by`);
+   - `curl -sI <adres aplikacji>/login`: `x-frame-options: DENY`, `content-security-policy: frame-ancestors 'none'; …`;
+   - `<adres aplikacji>/prywatnosc` bez logowania.
+6. **Konta rekruterów:** dla każdego adresu zaproszenie z rolą (Administrator / Pracownik) na ekranie użytkowników
+   i dopisanie adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen →
+   Test users). Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
 
 ## Cofnięcie
 
