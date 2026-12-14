@@ -1,6 +1,6 @@
 // Klasy wspólne dla przycisków i linków wyglądających jak przyciski. Cel dotyku ≥ 44 px (wytyczne WCAG/Apple).
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "inverse";
 type ButtonSize = "md" | "lg";
 
 const base =
@@ -12,6 +12,8 @@ const variants: Record<ButtonVariant, string> = {
   secondary: "border border-line-strong bg-raised text-fg hover:bg-line",
   ghost: "text-muted hover:bg-raised hover:text-fg",
   danger: "border border-danger/40 bg-danger-soft text-danger hover:bg-danger/25",
+  // Jasny przycisk na ciemnym tle: logowanie przez Google (wytyczne marki Google: jasny lub ciemny przycisk z logo „G”).
+  inverse: "bg-fg text-canvas shadow-lg shadow-black/30 hover:bg-white",
 };
 
 const sizes: Record<ButtonSize, string> = {
