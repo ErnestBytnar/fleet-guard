@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { BoltIcon, ChevronRightIcon, FuelIcon, PlusIcon } from "@/components/ui/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { BoltIcon, CarIcon, ChevronRightIcon, FuelIcon, PlusIcon } from "@/components/ui/icons";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { listMyReservations, type MyReservation } from "@/lib/reservations/queries";
@@ -40,12 +41,17 @@ export default async function MyReservationsPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-muted">Aktualne i nadchodzące</h2>
         {active.length === 0 ? (
-          <div className={`${cardClass} flex flex-col items-center gap-3 p-8 text-center`}>
-            <p className="text-muted">Nie masz aktywnych rezerwacji.</p>
-            <Link href="/rezerwuj" className={buttonClass()}>
-              Zarezerwuj auto
-            </Link>
-          </div>
+          <EmptyState
+            icon={<CarIcon className="size-6" />}
+            title="Nie masz aktywnych rezerwacji."
+            action={
+              <Link href="/rezerwuj" className={buttonClass()}>
+                Zarezerwuj auto
+              </Link>
+            }
+          >
+            Rezerwacja zajmuje pół minuty: auto, termin i&nbsp;cel.
+          </EmptyState>
         ) : (
           <ul className="flex flex-col gap-3">
             {active.map((r) => (

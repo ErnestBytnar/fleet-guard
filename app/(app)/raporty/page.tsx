@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { DownloadIcon, UploadIcon } from "@/components/ui/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DownloadIcon, ReportIcon, UploadIcon } from "@/components/ui/icons";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { listImports, listTransactions } from "@/lib/fuel/queries";
@@ -72,19 +73,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </ul>
       </nav>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "Transakcje", value: String(transactions.length) },
-          { label: "Litry", value: nf(2).format(totalLiters) },
-          { label: "Kwota", value: `${nf(2).format(totalAmount)} zł` },
-          { label: "Bez rezerwacji", value: String(uncovered), warn: uncovered > 0 },
-        ].map((s) => (
-          <div key={s.label} className={`${cardClass} p-4`}>
-            <dt className="text-xs text-muted">{s.label}</dt>
-            <dd className={`tabular mt-1 text-xl font-semibold ${s.warn ? "text-warn" : ""}`}>{s.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Pusty miesiąc: jeden komunikat zamiast czterech kafelków z zerami. Eksport zostaje: rezerwacje i alerty
+          mogą istnieć w miesiącu bez transakcji. */}
+      {transactions.length === 0 ? (
+        <EmptyState
+          icon={<ReportIcon className="size-6" />}
+          title={`Brak transakcji: ${monthLabel(month)}`}
+        >
+          Transakcje kartami paliwowymi pojawiają się po imporcie pliku CSV od operatora kart.
+        </EmptyState>
+      ) : (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: "Transakcje", value: String(transactions.length) },
+            { label: "Litry", value: nf(2).format(totalLiters) },
+            { label: "Kwota", value: `${nf(2).format(totalAmount)} zł` },
+            { label: "Bez rezerwacji", value: String(uncovered), warn: uncovered > 0 },
+          ].map((s) => (
+            <div key={s.label} className={`${cardClass} p-4`}>
+              <dt className="text-xs text-muted">{s.label}</dt>
+              <dd className={`tabular mt-1 text-xl font-semibold ${s.warn ? "text-warn" : ""}`}>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Eksport CSV: {monthLabel(month)}</h2>
@@ -98,57 +110,53 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <p className="text-xs text-faint">UTF-8 ze znacznikiem BOM, średnik, przecinek dziesiętny: otwiera się poprawnie w polskim Excelu.</p>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">Transakcje kartami: {monthLabel(month)}</h2>
-        {transactions.length === 0 ? (
-          <div className={`${cardClass} p-6 text-center text-sm text-muted`}>Brak transakcji w tym miesiącu.</div>
-        ) : (
-          <>
-            <ul className={`${cardClass} divide-y divide-line md:hidden`}>
-              {transactions.map((t) => (
-                <li key={t.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
-                  <span className="flex justify-between gap-3">
-                    <span className="tabular font-medium">{formatDateTime(t.occurredAt)}</span>
-                    <span className="tabular">{nf(2).format(t.amountPln)} zł</span>
-                  </span>
-                  <span className="text-muted">
-                    {t.vehicle.name} · {t.station} · <span className="tabular">{nf(2).format(t.liters)} l</span>
-                  </span>
-                  <span className="text-xs">{t.reservationId ? <span className="text-muted">{t.person ?? "rezerwacja"}</span> : <span className="text-warn">bez rezerwacji</span>}</span>
-                </li>
-              ))}
-            </ul>
-            <div className={`${cardClass} hidden overflow-x-auto md:block`}>
-              <table className="w-full text-left text-sm">
-                <thead className="bg-raised text-xs text-muted">
-                  <tr>
-                    {["Kiedy", "Auto", "Karta", "Stacja", "Litry", "Kwota", "Rezerwacja"].map((h) => (
-                      <th key={h} scope="col" className="px-3 py-2 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="tabular divide-y divide-line">
-                  {transactions.map((t) => (
-                    <tr key={t.id}>
-                      <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(t.occurredAt)}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {t.vehicle.name} <span className="font-mono text-xs text-faint">{t.vehicle.plate}</span>
-                      </td>
-                      <td className="px-3 py-2">…{t.cardLast4}</td>
-                      <td className="px-3 py-2">{t.station}</td>
-                      <td className="px-3 py-2 text-right">{nf(2).format(t.liters)}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{nf(2).format(t.amountPln)} zł</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{t.reservationId ? (t.person ?? "tak") : <span className="text-warn">brak</span>}</td>
-                    </tr>
+      {transactions.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted">Transakcje kartami: {monthLabel(month)}</h2>
+          <ul className={`${cardClass} divide-y divide-line md:hidden`}>
+            {transactions.map((t) => (
+              <li key={t.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
+                <span className="flex justify-between gap-3">
+                  <span className="tabular font-medium">{formatDateTime(t.occurredAt)}</span>
+                  <span className="tabular">{nf(2).format(t.amountPln)} zł</span>
+                </span>
+                <span className="text-muted">
+                  {t.vehicle.name} · {t.station} · <span className="tabular">{nf(2).format(t.liters)} l</span>
+                </span>
+                <span className="text-xs">{t.reservationId ? <span className="text-muted">{t.person ?? "rezerwacja"}</span> : <span className="text-warn">bez rezerwacji</span>}</span>
+              </li>
+            ))}
+          </ul>
+          <div className={`${cardClass} hidden overflow-x-auto md:block`}>
+            <table className="w-full text-left text-sm">
+              <thead className="bg-raised text-xs text-muted">
+                <tr>
+                  {["Kiedy", "Auto", "Karta", "Stacja", "Litry", "Kwota", "Rezerwacja"].map((h) => (
+                    <th key={h} scope="col" className="px-3 py-2 font-medium">
+                      {h}
+                    </th>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
+                </tr>
+              </thead>
+              <tbody className="tabular divide-y divide-line">
+                {transactions.map((t) => (
+                  <tr key={t.id}>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(t.occurredAt)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {t.vehicle.name} <span className="font-mono text-xs text-faint">{t.vehicle.plate}</span>
+                    </td>
+                    <td className="px-3 py-2">…{t.cardLast4}</td>
+                    <td className="px-3 py-2">{t.station}</td>
+                    <td className="px-3 py-2 text-right">{nf(2).format(t.liters)}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">{nf(2).format(t.amountPln)} zł</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{t.reservationId ? (t.person ?? "tak") : <span className="text-warn">brak</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {imports.length > 0 && (
         <section className="flex flex-col gap-2">

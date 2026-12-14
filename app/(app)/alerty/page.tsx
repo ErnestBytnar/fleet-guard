@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { BoltIcon, ChevronRightIcon, FuelIcon, KeyIcon, UsersIcon } from "@/components/ui/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { AlertIcon, BoltIcon, CheckIcon, ChevronRightIcon, FuelIcon, KeyIcon, UsersIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
@@ -104,9 +105,13 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       </nav>
 
       {alerts.length === 0 ? (
-        <div className={`${cardClass} p-8 text-center text-sm text-muted`}>
-          {filter.status === "open" ? "Brak otwartych alertów." : "Brak alertów."}
-        </div>
+        filter.status === "open" ? (
+          <EmptyState tone="ok" icon={<CheckIcon className="size-6" />} title="Brak otwartych alertów.">
+            Reguły sprawdzają dane po imporcie transakcji, synchronizacji Tesli i&nbsp;zwrocie auta.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={<AlertIcon className="size-6" />} title="Brak alertów." />
+        )
       ) : (
         <ul className="flex flex-col gap-3">
           {alerts.map((a) => (

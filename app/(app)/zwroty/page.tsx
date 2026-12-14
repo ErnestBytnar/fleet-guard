@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { BoltIcon, ChevronLeftIcon, FuelIcon } from "@/components/ui/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { BoltIcon, CheckIcon, ChevronLeftIcon, FuelIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
@@ -41,7 +42,9 @@ export default async function CheckedOutPage({ searchParams }: { searchParams: P
       {query.zwrocono && <Notice tone="success" title="Zwrot zapisany. Reguły sprawdzą go za chwilę (alert „Zwrot po czasie”)." />}
 
       {rows.length === 0 ? (
-        <div className={`${cardClass} p-8 text-center text-sm text-muted`}>Żadne auto nie jest teraz wydane.</div>
+        <EmptyState tone="ok" icon={<CheckIcon className="size-6" />} title="Żadne auto nie jest teraz wydane.">
+          Tu pojawi się auto odebrane i&nbsp;niezwrócone, np. gdy ktoś zapomni wpisać zwrotu.
+        </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((r) => {

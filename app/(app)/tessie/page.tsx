@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeftIcon } from "@/components/ui/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronLeftIcon, RefreshIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
@@ -84,7 +85,10 @@ export default async function TessiePage({ searchParams }: { searchParams: Promi
       )}
 
       {runs.length === 0 ? (
-        <div className={`${cardClass} p-8 text-center text-sm text-muted`}>Jeszcze nie było synchronizacji.</div>
+        <EmptyState icon={<RefreshIcon className="size-6" />} title="Jeszcze nie było synchronizacji.">
+          Pierwsza uruchomi się w nocy albo po „Synchronizuj teraz”. Tu pojawi się historia: nowe przejazdy, ładowania
+          i&nbsp;stan licznika.
+        </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Historia synchronizacji">
           {runs.map((r) => (
