@@ -27,7 +27,38 @@
   --color-danger: oklch(0.72 0.17 22);
   --color-danger-soft: oklch(0.72 0.17 22 / 0.14);
 
+  /* Bursztyn: tylko akcent motywu „Licznik” (ostatnia cyfra licznika, kreska podziałki, kropka znaku). Nie oznacza
+     stanu; ostrzeżenia mają własny kolor warn. */
+  --color-amber: oklch(0.78 0.155 70);
+  --color-amber-soft: oklch(0.78 0.155 70 / 0.1);
+  --color-amber-line: oklch(0.78 0.155 70 / 0.35);
+
   --radius-card: 1rem;
+
+  /* Wejście licznika na stronie logowania; używane jako motion-safe:, więc przy prefers-reduced-motion
+     elementy od razu stoją w stanie końcowym. */
+  --animate-roll: roll 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-grow: grow 1.4s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes roll {
+    from {
+      transform: translateY(-130%);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
 }
 
 @layer base {
