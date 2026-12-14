@@ -67,6 +67,9 @@ export const RESERVATIONS: ReservationFacts[] = SHEET.map(([n, vehicleId, userId
   };
 });
 
+// Zwrot wpisuje osoba z rezerwacji (arkusz nie podaje innej).
+const SHEET_PEOPLE = new Map<number, string>(SHEET.map(([n, , userId]) => [n, userId]));
+
 // Odczyt przy wydaniu: id(5, n·10 + 1), przy zwrocie: id(5, n·10 + 2).
 export const USAGES: UsageFacts[] = SHEET.map(([n, vehicleId, , date, from, to, , kmStart, kmEnd]) => ({
   id: id(4, n),
@@ -74,6 +77,7 @@ export const USAGES: UsageFacts[] = SHEET.map(([n, vehicleId, , date, from, to, 
   vehicleId,
   checkedOutAt: at(date, from),
   checkedInAt: at(date, to),
+  checkedInBy: SHEET_PEOPLE.get(n)!,
   readings: [
     { id: id(5, n * 10 + 1), readAt: at(date, from), km: kmStart, voided: false },
     { id: id(5, n * 10 + 2), readAt: at(date, to), km: kmEnd, voided: false },
@@ -127,6 +131,7 @@ export const TESLA_CHARGES: TeslaChargeFacts[] = [
 ];
 
 export const TASK_INPUT: RuleInput = {
+  asOf: new Date("2026-12-01T00:00:00Z"), // po wszystkich danych z zadania
   vehicles: VEHICLES,
   cards: [{ vehicleId: OCTAVIA, last4: "4417", active: true }],
   reservations: RESERVATIONS,

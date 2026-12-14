@@ -94,6 +94,7 @@ describe("pokrycie a rzeczywisty przedział użycia (I3)", () => {
     vehicleId: OCTAVIA,
     checkedOutAt: at("2026-11-02", "08:00"),
     checkedInAt: checkedIn,
+    checkedInBy: null,
     readings: [],
   });
   const tx = (time: string) => ({ id: `t-${time}`, vehicleId: OCTAVIA, cardLast4: "4417", occurredAt: at("2026-11-02", time), station: "Orlen", liters: 30, amountPln: 180 });

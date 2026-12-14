@@ -22,7 +22,7 @@ export async function runRules(now: Date = new Date()): Promise<EngineResult> {
   const admin = createAdminClient();
   if (!admin) return { ok: false, reason: "not_configured" };
   try {
-    const facts = await loadFacts(admin, warsawMonthStart(now, -MONTHS_BACK));
+    const facts = await loadFacts(admin, warsawMonthStart(now, -MONTHS_BACK), now);
     const drafts = evaluate(facts);
     const inserted = await recordAlerts(admin, drafts);
     return { ok: true, evaluated: drafts.length, inserted };

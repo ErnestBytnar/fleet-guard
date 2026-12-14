@@ -32,6 +32,13 @@ describe("silnik reguł na bazie z seedem", () => {
     expect(fromDb).toEqual(fromTask);
   });
 
+  it("fakty z bazy: autor zwrotu (checked_in_by, R-09) czytelny kluczem secret; w seedzie zwraca osoba z rezerwacji", async () => {
+    const facts = await loadFacts(admin, november);
+    const owner = new Map(facts.reservations.map((r) => [r.id, r.userId]));
+    expect(facts.usages).toHaveLength(11);
+    for (const u of facts.usages) expect(u.checkedInBy).toBe(owner.get(u.reservationId));
+  });
+
   it("zapis: 9 nowych alertów, ponownie 0; osoby powiązane zapisane", async () => {
     const drafts = evaluate(await loadFacts(admin, november));
     expect(await recordAlerts(admin, drafts)).toBe(9);

@@ -51,7 +51,8 @@ const date = (v: unknown) => new Date(String(v));
 const num = (v: unknown) => Number(v);
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-export async function loadFacts(client: SupabaseClient, from: Date): Promise<RuleInput> {
+// asOf: chwila stanu faktów (auto bez zwrotu w R-09 liczone „do teraz”).
+export async function loadFacts(client: SupabaseClient, from: Date, asOf: Date = new Date()): Promise<RuleInput> {
   const since = from.toISOString();
   const [vehicles, cards, reservations, usages, readings, fuel, drives, charges] = await Promise.all([
     all(client, "vehicles", "id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km", ["id"]),
@@ -59,7 +60,7 @@ export async function loadFacts(client: SupabaseClient, from: Date): Promise<Rul
     all(client, "fuel_cards", "vehicle_id, last4, is_active", ["vehicle_id", "last4", "is_active"]),
     // Rezerwacja trwająca w zakresie, nawet utworzona dużo wcześniej.
     all(client, "reservations", "id, vehicle_id, user_id, period, status, period_set_at", ["id"], (q) => q.overlaps("period", `[${since},infinity)`)),
-    all(client, "vehicle_usages", "id, reservation_id, checked_out_at, checked_in_at", ["id"], (q) => q.gte("checked_out_at", since)),
+    all(client, "vehicle_usages", "id, reservation_id, checked_out_at, checked_in_at, checked_in_by", ["id"], (q) => q.gte("checked_out_at", since)),
     all(client, "odometer_readings", "id, vehicle_id, usage_id, read_at, km, source, voided_at", ["id"], (q) => q.gte("read_at", since)),
     all(client, "fuel_transactions", "id, vehicle_id, card_last4, occurred_at, station, liters, amount_pln", ["id"], (q) => q.gte("occurred_at", since)),
     all(client, "tesla_drives", "id, vehicle_id, started_at, ended_at, distance_km, odometer_start_km, odometer_end_km", ["id"], (q) => q.gte("started_at", since)),
@@ -85,6 +86,7 @@ export async function loadFacts(client: SupabaseClient, from: Date): Promise<Rul
       vehicleId: vehicleOf.get(String(u.reservation_id))!,
       checkedOutAt: date(u.checked_out_at),
       checkedInAt: u.checked_in_at ? date(u.checked_in_at) : null,
+      checkedInBy: u.checked_in_by ? String(u.checked_in_by) : null,
       readings: manual
         .filter((r) => r.usage_id === u.id)
         .map((r) => ({ id: String(r.id), readAt: date(r.read_at), km: num(r.km), voided: r.voided_at !== null })),
@@ -95,6 +97,7 @@ export async function loadFacts(client: SupabaseClient, from: Date): Promise<Rul
     .map((r) => ({ id: String(r.id), vehicleId: String(r.vehicle_id), readAt: date(r.read_at), km: num(r.km) }));
 
   return {
+    asOf,
     vehicles: vehicles.map(
       (v): VehicleFacts => ({
         id: String(v.id),

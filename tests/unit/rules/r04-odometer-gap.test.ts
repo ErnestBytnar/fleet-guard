@@ -27,6 +27,7 @@ function usage(n: number, vehicleId: string, date: string, from: string, to: str
     vehicleId,
     checkedOutAt: out,
     checkedInAt: back,
+    checkedInBy: null,
     readings: [
       { id: `o${n}-start`, readAt: out, km: kmStart, voided: false },
       { id: `o${n}-end`, readAt: back, km: kmEnd, voided: false },

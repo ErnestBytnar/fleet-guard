@@ -29,6 +29,7 @@ export type UsageFacts = {
   vehicleId: string;
   checkedOutAt: Date;
   checkedInAt: Date | null;
+  checkedInBy: string | null; // kto wpisał zwrot (inna osoba niż ta z rezerwacji: zwrot przez admina, R-09)
   readings: ReadingFacts[];
 };
 
@@ -66,6 +67,7 @@ export type TeslaChargeFacts = {
 };
 
 export type RuleInput = {
+  asOf: Date; // chwila stanu faktów: dla auta bez zwrotu (R-09) „do teraz”; reguły nie czytają zegara
   vehicles: VehicleFacts[];
   cards: FuelCardFacts[];
   reservations: ReservationFacts[];

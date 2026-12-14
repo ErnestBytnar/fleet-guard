@@ -17,6 +17,15 @@ export const kwh = (value: number) => `${number(value, 1, 0)} kWh`;
 export const perHundred = (value: number) => `${number(value, 2, 1)} l/100 km`;
 export const at = formatDateTime;
 
+// Czas trwania w wyjaśnieniu: „45 min”, „2 h 15 min”, „2 d 14 h” (od 48 h bez minut).
+export function duration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+  return hours % 24 === 0 ? `${Math.floor(hours / 24)} d` : `${Math.floor(hours / 24)} d ${hours % 24} h`;
+}
+
 // Zdarzenie w jednej chwili (transakcja, ładowanie) jako okres alertu: zakres [chwila, chwila + 1 min).
 export function pointPeriod(instant: Date): { start: Date; end: Date } {
   return { start: instant, end: new Date(instant.getTime() + 60_000) };
