@@ -1,7 +1,8 @@
 // Test e2e ekranów bez przeglądarki (`pnpm test:e2e`): prawdziwa sesja lokalnego użytkownika w cookies (@supabase/ssr)
 // i wysyłka formularzy tak, jak robi to przeglądarka bez JS (progressive enhancement Server Actions). Sprawdza
 // rezerwację, odbiór i zwrot z licznikiem, podmianę id, kolizję, zmianę czasu, zajętość, księgowość, import CSV,
-// alerty z zamknięciem, eksport CSV i brak sesji.
+// alerty z zamknięciem, eksport CSV, synchronizację Tessie (atrapa, TESSIE_MODE=mock) i brak sesji.
+// E2E_CRON_SECRET (opcjonalnie) = CRON_SECRET serwera: sprawdza też cron z poprawnym sekretem.
 //
 // Wymaga: `pnpm supabase start` (seed z autami) i `pnpm dev` (http://127.0.0.1:3000).
 // Wyłącznie LOKALNY stos: API musi być pod 127.0.0.1, a SQL idzie przez psql w kontenerze lokalnej bazy
@@ -130,6 +131,11 @@ function cleanup() {
   sql(`delete from public.odometer_readings where usage_id in (select u.id from public.vehicle_usages u
          join public.reservations r on r.id = u.reservation_id where r.user_id in ${users})`);
   sql(`delete from public.vehicle_usages where reservation_id in (select id from public.reservations where user_id in ${users})`);
+  // Tessie z kroku 13c: odczyty licznika z API zapisane w tej samej transakcji co wpis historii (ten sam now())
+  // i historia synchronizacji uruchomionych przez konta demo. Przejazdy z atrapy to dane seeda (upsert bez zmian).
+  sql(`delete from public.odometer_readings where source = 'tesla_api' and usage_id is null
+         and created_at in (select run_at from public.sync_runs where triggered_by in ${users})`);
+  sql(`delete from public.sync_runs where triggered_by in ${users}`);
   sql(`delete from public.reservations where user_id in ${users}`);
   sql(`delete from auth.users where email like '%@demo-%.test'`);
   sql(`delete from public.allowed_domains where domain like 'demo-%.test'`);
@@ -328,6 +334,31 @@ try {
     r09page,
   );
   check((await get(jan, "/zwroty")).status === 307, "pracownik: /zwroty przekierowuje");
+
+  // 13c. Tessie (F7): „Synchronizuj teraz” z atrapą (wymaga TESSIE_MODE=mock w `pnpm dev`). Atrapa ma dane
+  // zadania z identyfikatorami seeda: zero nowych przejazdów, osiem znanych, licznik 13 118 km. Cron bez sekretu: 401.
+  const ts = await get(admin, "/tessie");
+  check(ts.status === 200 && text(ts.html).includes("Synchronizuj teraz"), "admin: ekran Tessie z przyciskiem", ts);
+  const synced = await submit(admin, "/tessie", ts.html, "Synchronizuj teraz", {});
+  check(synced.status === 303 && /\/tessie\?zsynchronizowano=1&alerty=\d+$/.test(synced.location ?? ""), `Tessie: synchronizacja ręczna (${synced.ms} ms)`, synced);
+  const lastRun = sql(`select trigger, status, drives_new, drives_existing, charges_existing, odometer_km::float as km
+                         from public.sync_runs where triggered_by = '${admin.id}' order by run_at desc limit 1`)[0];
+  check(lastRun?.trigger === "manual" && lastRun.status === "ok" && lastRun.drives_new === 0 && lastRun.drives_existing === 8 &&
+        lastRun.charges_existing === 2 && lastRun.km === 13118, `Tessie: upsert po external_id, licznik 13 118 km (${JSON.stringify(lastRun)})`);
+  check(sql(`select count(*)::int as n from public.tesla_drives`)[0].n === 8, "Tessie: bez duplikatów przejazdów");
+  const tsAfter = text((await get(admin, "/tessie")).html);
+  check(tsAfter.includes("Zakończona") && tsAfter.includes("znane 8") && tsAfter.includes("13 118 km"), "Tessie: historia na ekranie");
+  check((await get(jan, "/tessie")).status === 307 && (await get(acc, "/tessie")).status === 307, "pracownik i księgowość: /tessie przekierowuje");
+  const cronNoAuth = await fetch(`${APP}/api/cron/tessie-sync`);
+  const cronBad = await fetch(`${APP}/api/cron/tessie-sync`, { headers: { authorization: "Bearer zly-sekret-e2e-0000000" } });
+  check(cronNoAuth.status === 401 && cronBad.status === 401, `cron: bez sekretu i ze złym sekretem 401 (${cronNoAuth.status}, ${cronBad.status})`);
+  if (process.env.E2E_CRON_SECRET) {
+    const cron = await fetch(`${APP}/api/cron/tessie-sync`, { headers: { authorization: `Bearer ${process.env.E2E_CRON_SECRET}` }, signal: AbortSignal.timeout(60_000) });
+    const body = await cron.json().catch(() => ({}));
+    check(cron.status === 200 && body.ok === true && body.drives_new === 0, `cron: z sekretem synchronizuje (${cron.status} ${JSON.stringify(body)})`);
+  }
+  const mockNoAuth = await fetch(`${APP}/api/mock/tessie/5YJ3E7EA1PF000777/drives`);
+  check(mockNoAuth.status === 401, `atrapa Tessie: bez nagłówka Bearer 401 (${mockNoAuth.status})`);
 
   // 14. Księgowość: alerty bez zamykania, raporty i eksport odporny na formuły
   const accA = await get(acc, `/alerty/${alertId}`);
