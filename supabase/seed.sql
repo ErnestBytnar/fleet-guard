@@ -7,12 +7,12 @@ update private.auth_settings set allow_email_signup = true;
 
 -- Auta z treści zadania: Octavia (bak 50 l, 6,5 l/100 km; numer i karta z przykładu CSV) i Tesla Model 3 (RZ 7777E).
 -- Zadanie mówi o trzech autach spalinowych, ale opisuje tylko Octavię: dwa pozostałe to dane przykładowe [Z]
--- (nazwa, numer, bak i norma wymyślone). VIN Tesli dochodzi z integracją Tessie (F7).
+-- (nazwa, numer, bak i norma wymyślone). VIN Tesli: ten sam co w atrapie Tessie (lib/tessie/mock-data.ts, F7).
 insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l_100km, tessie_vin) values
   ('10000000-0000-4000-8000-000000000001', 'RZ 1234A', 'Skoda Octavia', 'ice', 50, 6.5, null),
   ('10000000-0000-4000-8000-000000000002', 'RZ 2345B', 'Toyota Corolla', 'ice', 50, 6.0, null),
   ('10000000-0000-4000-8000-000000000003', 'RZ 3456C', 'Skoda Fabia', 'ice', 45, 5.8, null),
-  ('10000000-0000-4000-8000-000000000004', 'RZ 7777E', 'Tesla Model 3', 'ev', null, null, null);
+  ('10000000-0000-4000-8000-000000000004', 'RZ 7777E', 'Tesla Model 3', 'ev', null, null, '5YJ3E7EA1PF000777');
 
 insert into public.fuel_cards (vehicle_id, last4) values ('10000000-0000-4000-8000-000000000001', '4417');
 
@@ -87,10 +87,10 @@ from (values
   (5, date '2026-11-13', time '21:10', 'Orlen, Rzeszów', 48.00, 292.80, 'Tomasz R.')
 ) t(n, day, t, station, liters, amount, signature);
 
--- Przejazdy Tesli z Tessie: licznik po przejeździe z zadania, przed = po − km. external_id: integracja Tessie (F7)
--- musi rozpoznać te przejazdy jako już zapisane albo używać innego zakresu identyfikatorów.
+-- Przejazdy Tesli z Tessie: licznik po przejeździe z zadania, przed = po − km. external_id = „tessie-drive-<id>”
+-- z atrapy Tessie (lib/tessie/mock-data.ts, id 1–8): synchronizacja rozpoznaje je jako już zapisane (F7).
 insert into public.tesla_drives (id, vehicle_id, external_id, started_at, ended_at, distance_km, odometer_start_km, odometer_end_km, reservation_id)
-select pg_temp.seed_id(7, n), '10000000-0000-4000-8000-000000000004', 'tessie-demo-drive-' || n,
+select pg_temp.seed_id(7, n), '10000000-0000-4000-8000-000000000004', 'tessie-drive-' || n,
        pg_temp.warsaw(d1, t1), pg_temp.warsaw(d2, t2), km, odo - km, odo,
        private.covering_reservation('10000000-0000-4000-8000-000000000004', pg_temp.warsaw(d1, t1))
 from (values
@@ -106,7 +106,7 @@ from (values
 
 -- Ładowania: zadanie podaje tylko początek (koniec = początek).
 insert into public.tesla_charges (id, vehicle_id, external_id, started_at, ended_at, energy_kwh, cost_pln, charger_type, reservation_id)
-select pg_temp.seed_id(8, n), '10000000-0000-4000-8000-000000000004', 'tessie-demo-charge-' || n,
+select pg_temp.seed_id(8, n), '10000000-0000-4000-8000-000000000004', 'tessie-charge-' || n,
        pg_temp.warsaw(day, t), pg_temp.warsaw(day, t), kwh, cost, charger::public.charger_type,
        private.covering_reservation('10000000-0000-4000-8000-000000000004', pg_temp.warsaw(day, t))
 from (values

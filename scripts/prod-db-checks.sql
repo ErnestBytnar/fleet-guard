@@ -54,6 +54,17 @@ checks(name, value, expected) as (
        where attrelid = 'public.reservations'::regclass and attnum > 0 and not attisdropped
          and has_column_privilege('service_role', attrelid, attnum, 'SELECT')),
      'id,period,period_set_at,status,user_id,vehicle_id'),
+    ('EXECUTE na record_tessie_sync: tylko klucz secret (F7)',
+     (select string_agg(a.grantee::regrole::text, ',' order by a.grantee::regrole::text)
+        from pg_proc p, aclexplode(p.proacl) a
+       where p.oid = 'public.record_tessie_sync(jsonb)'::regprocedure and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
+     'service_role'),
+    ('RLS na sync_runs (F7)',
+     (select relrowsecurity::text from pg_class where oid = 'public.sync_runs'::regclass),
+     'true'),
+    ('Tesla z VIN dla Tessie (F7, krok „Dane jednorazowe”)',
+     (select (count(*) = 1)::text from public.vehicles where kind = 'ev' and tessie_vin is not null),
+     'true'),
     ('publiczne buckety Storage',
      (select count(*)::text from storage.buckets where public),
      '0')

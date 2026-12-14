@@ -21,8 +21,9 @@ select plan(16);
 -- Lista dozwolonych funkcji wołalnych przez zalogowanego użytkownika (D-017). Nowa funkcja w public wołana przez
 -- /rpc trafia tutaj razem z testem, że rola bez uprawnień dostaje błąd. Funkcje w private na tej liście nie są
 -- wołalne przez API (schemat nie jest wystawiony), ale polityki RLS wywołują je w imieniu użytkownika.
--- Kolumna grantee: która rola może wykonywać funkcję. Klucz secret (service_role) wykonuje WYŁĄCZNIE record_alerts:
--- alerty zapisuje serwer po uruchomieniu reguł, nigdy sesja użytkownika (F6, Z-07; przegląd F5–F6, D-4).
+-- Kolumna grantee: która rola może wykonywać funkcję. Klucz secret (service_role) wykonuje WYŁĄCZNIE record_alerts
+-- i record_tessie_sync: alerty zapisuje serwer po uruchomieniu reguł, a dane Tesli serwer po synchronizacji z Tessie,
+-- nigdy sesja użytkownika (F6, F7, Z-07; przegląd F5–F6, D-4).
 create temp table allowed_functions (signature text, grantee text, primary key (signature, grantee));
 insert into allowed_functions (signature, grantee)
 select s, r from (values
@@ -45,7 +46,8 @@ select s, r from (values
   ('private.is_active_member()')
 ) v(s) cross join (values ('authenticated')) g(r);
 insert into allowed_functions values
-  ('public.record_alerts(jsonb)', 'service_role');
+  ('public.record_alerts(jsonb)', 'service_role'),
+  ('public.record_tessie_sync(jsonb)', 'service_role');
 
 -- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
 -- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).
