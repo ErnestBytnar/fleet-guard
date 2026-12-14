@@ -81,9 +81,25 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         </p>
       )}
 
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted" aria-label="Legenda">
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-5 rounded bg-line-strong" aria-hidden /> zajęte
+        </li>
+        {driver && (
+          <li className="flex items-center gap-2">
+            <span className="h-3 w-5 rounded bg-accent" aria-hidden /> Twoja rezerwacja
+          </li>
+        )}
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-0.5 bg-warn" aria-hidden /> teraz
+        </li>
+      </ul>
+
       <div className={`${cardClass} flex flex-col divide-y divide-line`}>
-        <div className="flex items-center gap-4 px-4 py-2.5 text-xs text-faint" aria-hidden>
-          <span className="w-28 shrink-0 sm:w-40" />
+        {/* Oś ma ten sam układ co wiersze niżej: na telefonie pasek na całą szerokość, na komputerze kolumna nazwy
+            i niewidoczna kolumna „Rezerwuj”, żeby etykiety godzin stały dokładnie nad podziałką pasków. */}
+        <div className="flex px-4 py-2.5 text-xs text-faint sm:items-center sm:gap-4" aria-hidden>
+          <span className="hidden sm:block sm:w-40 sm:shrink-0" />
           <div className="tabular relative h-4 flex-1">
             <span className="absolute left-0">00</span>
             {ticks.map((t) => t.pos !== null && (
@@ -93,6 +109,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
             ))}
             <span className="absolute right-0">24</span>
           </div>
+          {driver && <span className="invisible hidden px-2.5 text-xs font-medium sm:block">Rezerwuj</span>}
         </div>
 
         {vehicles.map((v) => {
@@ -164,19 +181,6 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         })}
       </div>
 
-      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted" aria-label="Legenda">
-        <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded bg-line-strong" aria-hidden /> zajęte
-        </li>
-        {driver && (
-          <li className="flex items-center gap-2">
-            <span className="h-3 w-5 rounded bg-accent" aria-hidden /> Twoja rezerwacja
-          </li>
-        )}
-        <li className="flex items-center gap-2">
-          <span className="h-3 w-0.5 bg-warn" aria-hidden /> teraz
-        </li>
-      </ul>
     </div>
   );
 }
