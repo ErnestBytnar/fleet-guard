@@ -9,6 +9,11 @@ import { localToInstant } from "@/lib/time";
 
 export const MOCK_VIN = "5YJ3E7EA1PF000777";
 
+// Z-11: atrapa jest wyłączona w produkcji Vercel niezależnie od TESSIE_MODE (konfiguracja i endpoint atrapy).
+export function mockAllowed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.TESSIE_MODE === "mock" && env.VERCEL_ENV !== "production";
+}
+
 // Firma (ładowarka firmowa) w atrapie. Prawdziwe położenie: TESSIE_COMPANY_LOCATION (lib/tessie/config.ts).
 export const MOCK_COMPANY_LOCATION = { lat: 50.0413, lng: 21.999, radiusM: 200 } as const;
 

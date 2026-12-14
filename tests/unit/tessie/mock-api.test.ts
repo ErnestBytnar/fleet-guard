@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MILES_TO_KM } from "@/lib/tessie/map";
 import { handleMockTessie } from "@/lib/tessie/mock-api";
-import { MOCK_VIN } from "@/lib/tessie/mock-data";
+import { MOCK_VIN, mockAllowed } from "@/lib/tessie/mock-data";
 
 // Atrapa Tessie zachowuje się jak prawdziwe API tam, gdzie może to ukryć błąd klienta: bez nagłówka Bearer 401,
 // domyślnie mile (brak distance_format=km wyszedłby w testach), filtr okna from/to.
@@ -31,5 +31,16 @@ describe("atrapa Tessie", () => {
     const to = Date.parse("2026-11-18T00:00:00Z") / 1000;
     const body = (await handleMockTessie(req(`${MOCK_VIN}/drives?distance_format=km&from=${from}&to=${to}`), MOCK_VIN, "drives").json()) as { results: { id: number }[] };
     expect(body.results.map((d) => d.id)).toEqual([3, 4, 5]);
+  });
+});
+
+describe("atrapa a produkcja (Z-11)", () => {
+  it("działa tylko przy TESSIE_MODE=mock i poza produkcją Vercel", () => {
+    expect(mockAllowed({ TESSIE_MODE: "mock" })).toBe(true);
+    expect(mockAllowed({ TESSIE_MODE: "mock", VERCEL_ENV: "preview" })).toBe(true);
+    expect(mockAllowed({ TESSIE_MODE: "mock", VERCEL_ENV: "production" })).toBe(false);
+    expect(mockAllowed({ TESSIE_MODE: "real" })).toBe(false);
+    expect(mockAllowed({ TESSIE_MODE: "MOCK" })).toBe(false);
+    expect(mockAllowed({})).toBe(false);
   });
 });
