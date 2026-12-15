@@ -499,7 +499,7 @@ select results_eq(
 );
 
 -- =====================================================================================================================
--- 5. Anulowanie rozpoczętej, niewydanej rezerwacji (auto nieodebrane zwalnia się od razu)
+-- 5. Anulowanie rozpoczętej, niewydanej rezerwacji (auto nieodebrane zwalnia się od razu; D-039: skrócenie do teraz)
 -- =====================================================================================================================
 
 insert into public.reservations (id, vehicle_id, user_id, period, purpose) values
@@ -523,9 +523,10 @@ select lives_ok(
   'pracownik anuluje swoją rozpoczętą, niewydaną rezerwację'
 );
 reset role;
+-- D-039: rozpoczęta rezerwacja nie dostaje statusu cancelled; koniec skrócony do teraz zwalnia auto.
 select is(
-  (select status::text from public.reservations where id = 'd1000000-0000-0000-0000-000000000006'),
-  'cancelled', 'rezerwacja anulowana'
+  (select array[status::text, (upper(period) = now())::text] from public.reservations where id = 'd1000000-0000-0000-0000-000000000006'),
+  array['booked', 'true'], 'rozpoczęta rezerwacja skrócona do teraz, nie anulowana (D-039)'
 );
 select pg_temp.as_user('c0000000-0000-0000-0000-000000000001');
 set local role authenticated;

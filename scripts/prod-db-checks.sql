@@ -59,6 +59,12 @@ checks(name, value, expected) as (
         from pg_proc p, aclexplode(p.proacl) a
        where p.oid = 'public.record_tessie_sync(jsonb)'::regprocedure and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
      'service_role'),
+    ('EXECUTE na admin_amend_reservation (D-039)',
+     (select string_agg(a.grantee::regrole::text, ',' order by a.grantee::regrole::text)
+        from pg_proc p, aclexplode(p.proacl) a
+       where p.oid = 'public.admin_amend_reservation(uuid,tstzrange,boolean,text)'::regprocedure
+         and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
+     'authenticated'),
     ('RLS na sync_runs (F7)',
      (select relrowsecurity::text from pg_class where oid = 'public.sync_runs'::regclass),
      'true'),
