@@ -91,7 +91,13 @@ export function splitCsvLine(line: string, separator = ";"): string[] | null {
   }
 }
 
-const CONTROL = /[\u0000-\u001f\u007f]/;
+// Znaki sterujące (C0, DEL, C1) i niewidoczne znaki formatu (\p{Cf}: zmiana i izolacja kierunku tekstu, znaki
+// zerowej szerokości, miękki łącznik) oraz separatory linii i akapitu. Audyt A-03: podrabiają wygląd nazwy stacji
+// w UI i w eksporcie (np. „Orlen\u202Eexe.fdp”). Ta sama kontrola w bazie (import_fuel_transactions).
+const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+
+// Najwcześniejsza transakcja: początek 2020 roku w Polsce (audyt A-03: data z 1900 roku to błąd pliku, nie sygnał).
+export const MIN_FUEL_OCCURRED_AT = new Date("2020-01-01T00:00:00+01:00");
 const PLATE = /^[A-Z]{1,3} [A-Z0-9]{3,5}$/;
 
 // Liczba z przecinkiem albo kropką dziesiętną, najwyżej 2 miejsca po przecinku, bez separatorów tysięcy i znaku.
@@ -109,7 +115,7 @@ function text(raw: string, field: string, required: boolean, errors: string[]): 
     return null;
   }
   if (CONTROL.test(raw)) {
-    errors.push(`${field}: niedozwolone znaki sterujące.`);
+    errors.push(`${field}: niedozwolone znaki sterujące albo niewidoczne (np. zmiana kierunku tekstu).`);
     return null;
   }
   if (raw.length > MAX_TEXT) {
@@ -138,6 +144,10 @@ function parseRow(fields: string[], line: number): FuelCsvRow | string {
         ? "data_czas: brak strefy czasowej (oczekiwano np. 2026-11-07T10:15:00+01:00)."
         : "data_czas: niepoprawna data (oczekiwano np. 2026-11-07T10:15:00+01:00).",
     );
+  }
+
+  if (at.ok && at.instant.getTime() < MIN_FUEL_OCCURRED_AT.getTime()) {
+    errors.push("data_czas: data sprzed 2020 roku (sprawdź rok w pliku).");
   }
 
   const plate = rawPlate.toUpperCase().replace(/\s+/g, " ");

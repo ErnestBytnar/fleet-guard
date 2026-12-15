@@ -129,6 +129,15 @@ describe("parseFuelCsv: wiersze błędne formalnie (z numerem linii)", () => {
     ["numer bez spacji", "2026-11-07T10:15:00+01:00;RZ1234A;4417;Shell;52,00;317,20;", /nr_rejestracyjny/],
     ["pusta stacja", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;;52,00;317,20;", /stacja: puste/],
     ["znak sterujący", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;\"Shell\u0007\";52,00;317,20;", /stacja: niedozwolone/],
+    // Audyt A-03: znaki niewidoczne i zmieniające kierunek tekstu podrabiają wygląd nazwy stacji w UI i CSV.
+    ["zmiana kierunku tekstu (U+202E)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orlen\u202Eexe.fdp;52,00;317,20;", /stacja: niedozwolone znaki/],
+    ["izolacja kierunku (U+2066)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orlen\u2066x;52,00;317,20;", /stacja: niedozwolone znaki/],
+    ["znak C1 (U+0085)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orlen\u0085x;52,00;317,20;", /stacja: niedozwolone znaki/],
+    ["spacja zerowej szerokości (U+200B)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orl\u200Ben;52,00;317,20;", /stacja: niedozwolone znaki/],
+    ["łącznik zerowej szerokości w podpisie (U+200D)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orlen;52,00;317,20;Jan\u200DK.", /podpis: niedozwolone znaki/],
+    ["separator linii (U+2028)", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Orlen\u2028x;52,00;317,20;", /stacja: niedozwolone znaki/],
+    ["data sprzed 2020 roku", "1900-01-01T00:00:00+01:00;RZ 1234A;4417;Shell;52,00;317,20;", /data_czas: data sprzed 2020 roku/],
+    ["ostatnia chwila 2019 roku w Polsce", "2019-12-31T23:59:59+01:00;RZ 1234A;4417;Shell;52,00;317,20;", /data_czas: data sprzed 2020 roku/],
     ["za mało kolumn", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Shell;52,00;317,20", /Oczekiwano 7 kolumn.*jest 6/],
     ["za dużo kolumn", "2026-11-07T10:15:00+01:00;RZ 1234A;4417;Shell;Kraków;52,00;317,20;", /jest 8/],
     ["przecinek jako separator", "2026-11-07T10:15:00+01:00,RZ 1234A,4417,Shell,52.00,317.20,", /jest 1/],
@@ -148,6 +157,12 @@ describe("parseFuelCsv: wiersze błędne formalnie (z numerem linii)", () => {
     expect(result.errors).toHaveLength(1);
     const message = result.errors[0]!.message;
     for (const part of ["data_czas", "nr_rejestracyjny", "karta_ostatnie_4", "litry", "kwota_pln"]) expect(message).toContain(part);
+  });
+
+  it("pierwsza chwila 2020 roku w Polsce i polskie znaki przechodzą", () => {
+    const result = ok(file(["2020-01-01T00:00:00+01:00;RZ 1234A;4417;Orlen Łódź – Żółkiewskiego;52,00;317,20;Paweł Ś."]));
+    expect(result.errors).toEqual([]);
+    expect(result.rows[0]).toMatchObject({ occurredAt: "2019-12-31T23:00:00.000Z", station: "Orlen Łódź – Żółkiewskiego" });
   });
 
   it("formuła w nazwie stacji jest daną, nie błędem: neutralizuje ją dopiero eksport (Z-13)", () => {
