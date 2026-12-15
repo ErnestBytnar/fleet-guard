@@ -9,7 +9,7 @@ const MESSAGES: Record<string, string> = {
   FG005: "Tej zmiany nie da się zapisać.",
   FG006: "Zakończonej rezerwacji nie można zmienić. Poprawkę z komentarzem wprowadza inny administrator.",
   FG007: "Rezerwacja już się zaczęła: zamiast anulowania można ją zakończyć teraz.",
-  FG008: "Nie można zmienić części rezerwacji, która już minęła.",
+  FG008: "Rozpoczętą rezerwację można tylko skrócić.",
   FG009: "Tej rezerwacji nie można poprawić w obecnym stanie.",
   FG010: "Ta rezerwacja nie czeka na wydanie auta.",
   FG011: "Auto można odebrać najwcześniej 15 minut przed początkiem rezerwacji.",
@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   FG016: "Anulować można tylko rezerwację przed odebraniem auta.",
   FG017: "Auto jest wyłączone z użytku.",
   FG018: "Auto ma jeszcze wcześniejszą rezerwację. Odbierzesz je od początku swojej rezerwacji.",
+  FG019: "Ta rezerwacja została zwolniona. Zarezerwuj auto ponownie.",
   FG020: "Tego odczytu licznika nie da się zapisać.",
   FG021:
     "Stan licznika jest niższy niż ostatnio zapisany dla tego auta. Sprawdź wpis. Jeśli licznik w aucie naprawdę " +

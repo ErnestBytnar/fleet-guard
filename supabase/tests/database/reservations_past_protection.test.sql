@@ -166,10 +166,11 @@ select throws_ok(
       where id = 'd3900000-0000-0000-0000-000000000005' $$,
   'FG008', null, 'admin przez REST nie ucina rozpoczętej rezerwacji przed teraz'
 );
-select lives_ok(
+-- D-041: rozpoczętą rezerwację można tylko skrócić (wydłużenie zmieniało period_set_at i pokrycie zdarzeń).
+select throws_ok(
   $$ update public.reservations set period = tstzrange(lower(period), upper(period) + interval '1 hour', '[)')
       where id = 'd3900000-0000-0000-0000-000000000005' $$,
-  'admin przez REST wydłuża rozpoczętą rezerwację (przyszła część)'
+  'FG008', null, 'D-041: admin przez REST nie wydłuża rozpoczętej rezerwacji'
 );
 select lives_ok(
   $$ update public.reservations set status = 'cancelled' where id = 'd3900000-0000-0000-0000-000000000009' $$,
