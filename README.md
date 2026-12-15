@@ -216,6 +216,33 @@ i wdrożenia poszczególnych faz: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)).
    ```
    oraz logowanie kontem zaproszonym (dostęp) i kontem bez zaproszenia (odmowa).
 
+### Dane demonstracyjne na produkcji
+
+Żeby pokazać alerty bez prawdziwych danych firmy, produkcja może dostać dane z treści zadania: te same co lokalny
+seed (arkusz rezerwacji z listopada 2026, wydania i zwroty z licznikiem, 5 transakcji kartą Octavii, 8 przejazdów
+i 2 ładowania Tesli) z czterema fikcyjnymi pracownikami `@przyklad.invalid` (w aplikacji z dopiskiem „(demo)”).
+Fikcyjne konta nie mogą się zalogować: domena `.invalid` nie istnieje, konto nie ma hasła ani tożsamości Google,
+jest zablokowane w Auth i wyłączone w aplikacji.
+
+**Wgranie** (po `supabase/prod-vehicles.sql`):
+
+1. Supabase → projekt `grnwlieuukxdcplsovai` → SQL Editor → nowe zapytanie → treść
+   [`supabase/prod-demo-data.sql`](supabase/prod-demo-data.sql) → Run.
+2. Wynik: konta demo 4 (`bez_logowania = true`), rezerwacje 11, wydania i zwroty 11, odczyty licznika 22,
+   transakcje kartą 5, przejazdy Tesli 8, ładowania Tesli 2. Błąd „… Nic nie zmieniono” oznacza kolizję z prawdziwymi
+   danymi (np. prawdziwe odczyty licznika Octavii albo rezerwacje w tych godzinach); skrypt wtedy niczego nie zapisuje.
+3. Aplikacja: admin → Alerty → „Uruchom reguły” → 9 nowych alertów jak w teście golden (R-01, R-02 ×2, R-03, R-04,
+   R-05, R-06 ×2, R-07). Inna liczba oznacza prawdziwe dane na tych autach w listopadzie 2026.
+
+Skrypt jest idempotentny (stałe identyfikatory i `on conflict do nothing` w jednej transakcji): ponowne
+uruchomienie niczego nie zmienia. Nie zmienia prawdziwych kont, ról ani zaproszeń. Reguły liczą bieżący miesiąc
+i trzy poprzednie, więc „Uruchom reguły” widzi listopad 2026 do końca lutego 2027; zapisane alerty zostają.
+
+**Usunięcie:** SQL Editor → [`supabase/prod-demo-data-remove.sql`](supabase/prod-demo-data-remove.sql) → Run.
+Wynik: same zera w wierszach danych. Skrypt usuwa wiersze demo, alerty, które na nie wskazują, i konta demo; prawdziwe
+zdarzenia przypisane do rezerwacji demo zostają i dostają przypisanie od nowa. Wpisy w dzienniku zmian zostają
+(dziennik jest tylko do dopisywania), więc wgranie i usunięcie demo są w nim widoczne.
+
 ## Dostęp: zaproszenia z rolą (konta rekruterów)
 
 Firma nie ma jeszcze domeny Google Workspace w `allowed_domains`, więc dostęp daje zaproszenie (D-010):

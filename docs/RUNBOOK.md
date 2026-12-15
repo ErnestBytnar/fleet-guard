@@ -124,6 +124,19 @@ Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej 
    i dopisanie adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen →
    Test users). Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
 
+## Dane demonstracyjne (dane z treści zadania)
+
+Bez migracji: dwa skrypty do SQL Editora, opis w README („Dane demonstracyjne na produkcji”).
+
+1. Przed wgraniem, tylko odczyt: czy na autach demo są prawdziwe dane z listopada 2026 albo odczyty licznika Octavii
+   (wtedy skrypt przerwie się bez zmian albo reguły dadzą inną liczbę alertów niż 9):
+   ```
+   pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only "select v.plate, (select count(*) from public.reservations r where r.vehicle_id = v.id and r.period && '[2026-11-01,2026-12-01)'::tstzrange) as rezerwacje_11_2026, (select count(*) from public.odometer_readings o where o.vehicle_id = v.id) as odczyty, (select count(*) from public.fuel_transactions f where f.vehicle_id = v.id) as transakcje from public.vehicles v order by v.plate"
+   ```
+2. SQL Editor: `supabase/prod-demo-data.sql` → Run; tabela kontrolna jak w README.
+3. Aplikacja: Alerty → „Uruchom reguły” → 9 nowych alertów.
+4. Usunięcie (gdy demo przestanie być potrzebne): SQL Editor: `supabase/prod-demo-data-remove.sql` → Run; zera.
+
 ## Cofnięcie
 
 - **Aplikacja:** Vercel, Deployments, poprzedni deployment, „Promote to Production” (rollback). Działa od razu,
