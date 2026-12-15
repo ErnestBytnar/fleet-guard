@@ -26,6 +26,25 @@
 
 ## Wpisy
 
+### D-041: Rozpoczętą rezerwację tylko skracać; zwolnionej nie da się odebrać
+- Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
+- Kontekst: przegląd regresji D-040, potwierdzone na lokalnej bazie: 1) w oknie 30 min przed początkiem i w trakcie
+  rezerwacji REST dopuszczał wydłużenie (ten sam początek); wydłużenie ustawia nowe `period_set_at`, więc rezerwacja
+  przestawała pokrywać minione zdarzenia (pracownik w oknie, admin także na cudzej trwającej) — skutek W-3 inną
+  drogą; 2) rezerwacja anulowana w oknie zostawała `booked` (ślad 1 s), ekran pokazywał ją jako aktywną z „Odbieram
+  auto”, a `check_out` ją wydawał.
+- Rozważane opcje: rozpoznawanie śladu po długości okresu (≤ 1 s) albo osobna kolumna `released_at`.
+- Decyzja: w oknie i w trakcie okres można tylko skracać, pracownik i admin (FG008). `cancel_reservation` przy
+  skróceniu ustawia `released_at` (bez UPDATE dla ról API); `check_out` odmawia (FG019). Ekran: faza „Zwolniona” bez
+  akcji, w historii; „Zakończ rezerwację” od 30 min przed początkiem.
+- Dlaczego: najprostsze domknięcie w bazie, w tym samym triggerze i funkcjach; kolumna zamiast długości okresu, bo
+  admin może utworzyć bardzo krótką rezerwację (bez progów) i nie powinna ona stać się nieodbieralna.
+- Koszt / ryzyko: wydłużenie trwającej rezerwacji wymaga nowej rezerwacji (od końca obecnej); ślad 1 s i słabszy
+  test `period_set_at` admina zostają jako znane ograniczenia (SECURITY.md).
+- Skąd pomysł: znaleziska przeglądu AI; zakres poprawki mój (polecenie), kolumna `released_at` propozycja AI.
+- Ślad: migracja `20261215154402_d041_started_shrink_only_released`; pgTAP `reservations_release_d041`, test D-039
+  (admin nie wydłuża rozpoczętej); unit `reservations/status`.
+
 ### D-040: Rezerwacja wstecz zabroniona także adminowi; poprawka admina tylko skraca; „rozpoczęta” od −30 min
 - Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
 - Kontekst: przegląd bezpieczeństwa D-039 (`security-reviewer`) pokazał trzy drogi do tego samego skutku co A-01

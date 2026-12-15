@@ -305,17 +305,20 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
-- **Zasada anulowania rezerwacji: przeszłości nie da się zmienić** (D-039, D-040; analiza Z-05: anulować można
-  także rozpoczętą, nieodebraną rezerwację, a admin rezerwuje bez progów, także wstecz).
-  - Co zmieniłem: zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca. Rezerwacja liczy się jako
-    rozpoczęta już 30 min przed początkiem; jej anulowanie nie nadaje statusu „anulowana”, tylko skraca ją do teraz
-    (przed początkiem do jednej sekundy), więc auto jest wolne, a reguły dalej widzą ten czas. Rezerwacji wstecz
+- **Zasada anulowania rezerwacji: przeszłości nie da się zmienić** (D-039, D-040, D-041; analiza Z-05: anulować
+  można także rozpoczętą, nieodebraną rezerwację, a admin rezerwuje bez progów, także wstecz).
+  - Co zmieniłem: przez aplikację i REST zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca;
+    jedyny wyjątek to funkcja poprawki admina (niżej). Rezerwacja liczy się jako rozpoczęta już 30 min przed
+    początkiem; od tej chwili jej okres można tylko skracać, a anulowanie nie nadaje statusu „anulowana”, tylko
+    zwalnia ją: skraca do teraz (przed początkiem do jednej sekundy), więc auto jest wolne, a reguły dalej widzą ten
+    czas. Zwolnionej rezerwacji nie da się odebrać; ekran pokazuje ją w historii jako „Zwolniona”. Rezerwacji wstecz
     (ponad 15 min) nie tworzy ani nie przesuwa nikt, także admin. Cudzą rozpoczętą albo zakończoną rezerwację admin
     może tylko skrócić albo anulować funkcją z obowiązkowym komentarzem zapisanym w dzienniku; własnej nie zmienia.
   - Dlaczego: audyt bezpieczeństwa (A-01) pokazał, że anulowanie albo skrócenie rezerwacji po fakcie usuwało osobę
     z alertu, a alert wskazywał sąsiednie osoby (także admina, który mógł potem zamknąć go sam). Przegląd poprawki
     znalazł te same skutki przez rezerwację wstecz admina, przesunięcie w funkcji admina i anulowanie w 30 min przed
-    początkiem, gdy tankowanie już było pokryte tą rezerwacją (D-040). Pozostała wąska luka admina: SECURITY.md.
+    początkiem, gdy tankowanie już było pokryte tą rezerwacją (D-040), a potem przez wydłużenie rozpoczętej rezerwacji
+    i odbiór zwolnionej (D-041). Pozostała wąska luka admina: SECURITY.md.
 - **Nowa reguła R-09 „zwrot po czasie”** (D-034; analiza §4 ma R-01–R-08): alert przy zwrocie ponad 30 min po końcu
   rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu i przy zwrocie wpisanym przez inną osobę (admin). Do tego
   przedział wydanie–zwrot pokrywa zdarzenia najwyżej do początku następnej rezerwacji auta, a okres rezerwacji nie

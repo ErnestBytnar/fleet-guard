@@ -124,9 +124,9 @@ Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej 
    i dopisanie adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen →
    Test users). Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
 
-## Wdrożenie po audycie (D-039, A-03, D-040)
+## Wdrożenie po audycie (D-039, A-03, D-040, D-041)
 
-Trzy nowe migracje, wszystkie zgodne wstecz (stara wersja aplikacji działa na nowej bazie; nowe kody FG006–FG009 pokazuje
+Cztery nowe migracje, wszystkie zgodne wstecz (stara wersja aplikacji działa na nowej bazie; nowe kody FG006–FG009 pokazuje
 wtedy ogólnym komunikatem, a przycisk „Anuluj” przy zakończonej rezerwacji dostaje odmowę FG012):
 - `20261215145125_d039_reservation_past_protection`: kolumny `correction_reason`, `corrected_by`, `corrected_at`
   w `reservations`; trigger `reservations_rules` (FG006–FG008); `cancel_reservation` skraca rozpoczętą rezerwację;
@@ -135,17 +135,22 @@ wtedy ogólnym komunikatem, a przycisk „Anuluj” przy zakończonej rezerwacji
   sprzed 2020 roku (uprawnienia bez zmian);
 - `20261215151558_d040_reservation_start_window`: trigger `reservations_rules` (FG001 także dla admina, „rozpoczęta”
   od 30 min przed początkiem), `cancel_reservation` (w tym oknie skraca), `admin_amend_reservation` tylko skraca albo
-  anuluje (uprawnienia bez zmian). Stara wersja aplikacji: anulowanie w ostatnich 30 min skraca zamiast anulować,
-  komunikat jak dla anulowania.
+  anuluje (uprawnienia bez zmian). Stara wersja aplikacji: anulowanie w ostatnich 30 min skraca zamiast anulować
+  i pokazuje „Rezerwacja zakończona” (nowa: „Rezerwacja zwolniona”);
+- `20261215154402_d041_started_shrink_only_released`: kolumna `released_at` w `reservations` (bez UPDATE dla ról
+  API); trigger: rozpoczętą rezerwację (od 30 min przed początkiem) można tylko skracać (FG008, także admin);
+  `cancel_reservation` ustawia `released_at`; `check_out` odmawia zwolnionej (FG019). Uprawnienia funkcji bez zmian.
+  Stara wersja aplikacji pokazuje zwolnioną jako aktywną, a próba odbioru kończy się ogólnym komunikatem (FG019).
 
 1. Lokalnie zielono (krok 1 na górze) oraz `pnpm test:golden` (9 alertów).
-2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te trzy migracje (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te cztery migracje (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
 3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: nowy wiersz
    „EXECUTE na admin_amend_reservation (D-039)” = `authenticated`; wiersz „kolumny rezerwacji czytane kluczem
    secret” oczekuje teraz także `created_by` (od F8; wcześniej kontrola pokazywała niezgodność).
 4. `git push` na `main`.
-5. Sprawdzenie aplikacji: „Moje rezerwacje” → rezerwacja nieodebrana po końcu bez przycisku „Anuluj”; trwająca,
-   nieodebrana ma „Zakończ rezerwację”. Import pliku z wierszem z 2019 roku: wiersz odrzucony z opisem.
+5. Sprawdzenie aplikacji: „Moje rezerwacje” → rezerwacja nieodebrana po końcu bez przycisku „Anuluj”; trwająca
+   albo zaczynająca się za mniej niż 30 min, nieodebrana, ma „Zakończ rezerwację”, a po nim trafia do historii
+   jako „Zwolniona”, bez odbioru. Import pliku z wierszem z 2019 roku: wiersz odrzucony z opisem.
 
 Poprawka cudzej rozpoczętej albo zakończonej rezerwacji (inny admin niż osoba z rezerwacji i jej autor; ekranu nie ma):
 `select public.admin_amend_reservation('<id>', null, true, '<komentarz 10–500 znaków>');` (anulowanie, tylko
