@@ -77,7 +77,7 @@ export default async function MyReservationsPage() {
 }
 
 function ReservationRow({ reservation: r, now, compact = false }: { reservation: MyReservation; now: Date; compact?: boolean }) {
-  const phase = reservationPhase(r.status, r.period.start, r.period.end, now);
+  const phase = reservationPhase(r.status, r.period.start, r.period.end, now, r.released_at);
   const cta = CTA[phase];
   return (
     <li>

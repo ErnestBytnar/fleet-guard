@@ -4,6 +4,13 @@ import type { ReservationStatus } from "./queries";
 // (migracja F4); baza i tak sprawdza je ponownie przy zapisie.
 
 export const CHECKOUT_EARLY_MS = 15 * 60_000;
+// D-040: rezerwacja „rozpoczęta” od 30 min przed początkiem (tolerancja pokrycia zdarzeń); anulowanie wtedy ją
+// zwalnia (skraca), a nie anuluje.
+export const STARTED_MARGIN_MS = 30 * 60_000;
+
+export function isStarted(start: Date, now: Date): boolean {
+  return now.getTime() >= start.getTime() - STARTED_MARGIN_MS;
+}
 
 export type Phase =
   | "upcoming" // zarezerwowana, odbiór jeszcze niemożliwy
@@ -12,13 +19,15 @@ export type Phase =
   | "in_use"
   | "overdue" // wydana, po końcu rezerwacji
   | "returned"
-  | "cancelled";
+  | "cancelled"
+  | "released"; // D-041: zwolniona przez osobę (skrócona zamiast anulowana), bez odbioru
 
 export type Action = "check_out" | "check_in" | "cancel";
 
-export function reservationPhase(status: ReservationStatus, start: Date, end: Date, now: Date): Phase {
+export function reservationPhase(status: ReservationStatus, start: Date, end: Date, now: Date, releasedAt: Date | null = null): Phase {
   switch (status) {
     case "booked":
+      if (releasedAt) return "released"; // baza: check_out odmawia (FG019)
       if (now.getTime() >= end.getTime()) return "missed";
       return now.getTime() >= start.getTime() - CHECKOUT_EARLY_MS ? "ready" : "upcoming";
     case "in_use":
@@ -44,6 +53,7 @@ export function phaseActions(phase: Phase): Action[] {
       return ["check_in"];
     case "returned":
     case "cancelled":
+    case "released":
       return [];
   }
 }
@@ -56,6 +66,7 @@ export const PHASE_LABELS: Record<Phase, string> = {
   overdue: "Po terminie",
   returned: "Zwrócona",
   cancelled: "Anulowana",
+  released: "Zwolniona",
 };
 
 export type Tone = "accent" | "ok" | "warn" | "danger" | "muted";
@@ -68,4 +79,5 @@ export const PHASE_TONES: Record<Phase, Tone> = {
   overdue: "danger",
   returned: "ok",
   cancelled: "muted",
+  released: "muted",
 };

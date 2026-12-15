@@ -46,6 +46,7 @@ const MyReservation = z.object({
   period: tstzRange,
   purpose: z.string(),
   status: z.enum(["booked", "in_use", "returned", "cancelled"]),
+  released_at: z.string().nullable().transform((s) => (s ? new Date(s) : null)),
   created_at: z.string().transform((s) => new Date(s)),
   vehicle: Vehicle,
   usage: oneOrNull(Usage),
@@ -53,7 +54,7 @@ const MyReservation = z.object({
 export type MyReservation = z.infer<typeof MyReservation>;
 
 const MY_RESERVATION_COLUMNS =
-  "id, period, purpose, status, created_at, vehicle:vehicles!inner(id, name, plate, kind), " +
+  "id, period, purpose, status, released_at, created_at, vehicle:vehicles!inner(id, name, plate, kind), " +
   "usage:vehicle_usages(checked_out_at, checked_in_at, readings:odometer_readings(km, read_at, voided_at))";
 
 function fail(what: string, error: { code?: string } | null): never {
@@ -93,8 +94,12 @@ export async function listMyReservations(
   let query = supabase.from("reservations").select(MY_RESERVATION_COLUMNS).eq("user_id", userId);
   query =
     kind === "active"
-      ? query.in("status", ["booked", "in_use"]).order("period", { ascending: true }).limit(20)
-      : query.in("status", ["returned", "cancelled"]).order("period", { ascending: false }).limit(20);
+      ? // D-041: zwolniona (released_at) nie jest aktywna, trafia do historii.
+        query.in("status", ["booked", "in_use"]).is("released_at", null).order("period", { ascending: true }).limit(20)
+      : query
+          .or("status.in.(returned,cancelled),released_at.not.is.null")
+          .order("period", { ascending: false })
+          .limit(20);
   const { data, error } = await query;
   if (error) fail("reservations", error);
   const parsed = z.array(MyReservation).safeParse(data);

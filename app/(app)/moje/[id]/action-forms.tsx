@@ -74,7 +74,7 @@ export function CancelForm({ reservationId, started }: { reservationId: string; 
       <input type="hidden" name="reservationId" value={reservationId} />
       <p className="text-sm">
         {started
-          ? "Rezerwacja już trwa. Zakończyć ją teraz? Auto od razu będzie wolne dla innych, a dotychczasowy czas zostanie w historii."
+          ? "Rezerwacja trwa albo zaczyna się za mniej niż 30 minut. Zakończyć ją teraz? Auto od razu będzie wolne dla innych, a rezerwacja zostanie w historii jako zwolniona."
           : "Anulować tę rezerwację? Auto od razu będzie wolne dla innych."}
       </p>
       {state?.error && <Notice tone="error" title={state.error} />}

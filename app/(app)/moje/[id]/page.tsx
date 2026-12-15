@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { getMyReservation } from "@/lib/reservations/queries";
-import { CHECKOUT_EARLY_MS, PHASE_LABELS, PHASE_TONES, phaseActions, reservationPhase } from "@/lib/reservations/status";
+import { CHECKOUT_EARLY_MS, isStarted, PHASE_LABELS, PHASE_TONES, phaseActions, reservationPhase } from "@/lib/reservations/status";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoment, formatRange, formatTime } from "@/lib/time";
 import { CancelForm, OdometerForm } from "./action-forms";
@@ -45,7 +45,7 @@ export default async function ReservationPage({
 
   const now = new Date();
   const { period, vehicle, usage } = reservation;
-  const phase = reservationPhase(reservation.status, period.start, period.end, now);
+  const phase = reservationPhase(reservation.status, period.start, period.end, now, reservation.released_at);
   const actions = phaseActions(phase);
   const readings = (usage?.readings ?? []).filter((r) => !r.voided_at).sort((a, b) => a.read_at.getTime() - b.read_at.getTime());
   // check_out i check_in zapisują odczyt z tą samą chwilą (now() transakcji) co wydanie i zwrot.
@@ -70,8 +70,8 @@ export default async function ReservationPage({
       {flash.wydano && <Notice tone="success" title="Auto odebrane. Szerokiej drogi." />}
       {flash.zwrocono && <Notice tone="success" title="Auto zwrócone. Dziękujemy." />}
       {flash.anulowano && (
-        // D-039: rozpoczęta rezerwacja nie jest anulowana, tylko skrócona do chwili anulowania.
-        <Notice tone="success" title={reservation.status === "cancelled" ? "Rezerwacja anulowana." : "Rezerwacja zakończona. Auto jest wolne dla innych."} />
+        // D-039, D-041: rozpoczęta (od 30 min przed początkiem) nie jest anulowana, tylko zwolniona (skrócona).
+        <Notice tone="success" title={reservation.status === "cancelled" ? "Rezerwacja anulowana." : "Rezerwacja zwolniona. Auto jest wolne dla innych."} />
       )}
 
       <section className={`${cardClass} flex flex-col gap-4 p-5`}>
@@ -141,7 +141,7 @@ export default async function ReservationPage({
       )}
       {phase === "missed" && !flash.anulowano && <Notice tone="warning" title="Rezerwacja minęła bez odbioru auta." />}
 
-      {actions.includes("cancel") && <CancelForm reservationId={reservation.id} started={now >= period.start} />}
+      {actions.includes("cancel") && <CancelForm reservationId={reservation.id} started={isStarted(period.start, now)} />}
     </div>
   );
 }
