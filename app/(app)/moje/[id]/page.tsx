@@ -69,7 +69,10 @@ export default async function ReservationPage({
       {flash.zapisano && <Notice tone="success" title="Zarezerwowano." />}
       {flash.wydano && <Notice tone="success" title="Auto odebrane. Szerokiej drogi." />}
       {flash.zwrocono && <Notice tone="success" title="Auto zwrócone. Dziękujemy." />}
-      {flash.anulowano && <Notice tone="success" title="Rezerwacja anulowana." />}
+      {flash.anulowano && (
+        // D-039: rozpoczęta rezerwacja nie jest anulowana, tylko skrócona do chwili anulowania.
+        <Notice tone="success" title={reservation.status === "cancelled" ? "Rezerwacja anulowana." : "Rezerwacja zakończona. Auto jest wolne dla innych."} />
+      )}
 
       <section className={`${cardClass} flex flex-col gap-4 p-5`}>
         <div className="flex items-start gap-3">
@@ -136,9 +139,9 @@ export default async function ReservationPage({
           Przy odbiorze wpiszesz stan licznika.
         </Notice>
       )}
-      {phase === "missed" && <Notice tone="warning" title="Rezerwacja minęła bez odbioru auta." />}
+      {phase === "missed" && !flash.anulowano && <Notice tone="warning" title="Rezerwacja minęła bez odbioru auta." />}
 
-      {actions.includes("cancel") && <CancelForm reservationId={reservation.id} />}
+      {actions.includes("cancel") && <CancelForm reservationId={reservation.id} started={now >= period.start} />}
     </div>
   );
 }

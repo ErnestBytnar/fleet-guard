@@ -23,6 +23,11 @@ describe("reservationPhase", () => {
     expect(phaseActions(reservationPhase("cancelled", start, end, end))).toEqual([]);
   });
 
+  it("D-039: zakończona, nieodebrana rezerwacja bez „Anuluj” (baza odmawia, FG012)", () => {
+    expect(phaseActions(reservationPhase("booked", start, end, end))).toEqual([]);
+    expect(phaseActions("missed")).toEqual([]);
+  });
+
   it("akcje: anulowanie tylko przed wydaniem, zwrot tylko po wydaniu", () => {
     expect(phaseActions("upcoming")).toEqual(["cancel"]);
     expect(phaseActions("ready")).toEqual(["check_out", "cancel"]);

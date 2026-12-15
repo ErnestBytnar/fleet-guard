@@ -56,29 +56,34 @@ export function OdometerForm({
   );
 }
 
-// Anulowanie w dwóch krokach: przypadkowe dotknięcie nie anuluje rezerwacji.
-export function CancelForm({ reservationId }: { reservationId: string }) {
+// Anulowanie w dwóch krokach: przypadkowe dotknięcie nie anuluje rezerwacji. Rozpoczętej rezerwacji baza nie
+// anuluje, tylko skraca ją do teraz (D-039): miniony czas zostaje w danych, auto jest wolne od razu.
+export function CancelForm({ reservationId, started }: { reservationId: string; started: boolean }) {
   const [state, formAction] = useActionState(cancelReservation, null);
   const [confirming, setConfirming] = useState(false);
 
   if (!confirming) {
     return (
       <button type="button" onClick={() => setConfirming(true)} className={buttonClass({ variant: "ghost", block: true })}>
-        Anuluj rezerwację
+        {started ? "Zakończ rezerwację" : "Anuluj rezerwację"}
       </button>
     );
   }
   return (
     <form action={formAction} className="flex flex-col gap-3 rounded-card border border-danger/30 bg-danger-soft/40 p-4">
       <input type="hidden" name="reservationId" value={reservationId} />
-      <p className="text-sm">Anulować tę rezerwację? Auto od razu będzie wolne dla innych.</p>
+      <p className="text-sm">
+        {started
+          ? "Rezerwacja już trwa. Zakończyć ją teraz? Auto od razu będzie wolne dla innych, a dotychczasowy czas zostanie w historii."
+          : "Anulować tę rezerwację? Auto od razu będzie wolne dla innych."}
+      </p>
       {state?.error && <Notice tone="error" title={state.error} />}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={() => setConfirming(false)} className={buttonClass({ variant: "secondary" })}>
           Nie
         </button>
-        <SubmitButton variant="danger" size="md" pendingLabel="Anulowanie…">
-          Tak, anuluj
+        <SubmitButton variant="danger" size="md" pendingLabel={started ? "Kończenie…" : "Anulowanie…"}>
+          {started ? "Tak, zakończ" : "Tak, anuluj"}
         </SubmitButton>
       </div>
     </form>

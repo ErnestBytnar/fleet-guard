@@ -36,8 +36,9 @@ export function phaseActions(phase: Phase): Action[] {
       return ["cancel"];
     case "ready":
       return ["check_out", "cancel"];
+    // D-039: zakończonej rezerwacji nie anuluje nikt (baza: FG012), więc bez przycisku.
     case "missed":
-      return ["cancel"];
+      return [];
     case "in_use":
     case "overdue":
       return ["check_in"];
