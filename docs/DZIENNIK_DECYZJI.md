@@ -26,6 +26,23 @@
 
 ## Wpisy
 
+### D-038: Dane demonstracyjne z zadania na produkcji
+- Data: 2026-12-15 | Faza: 8 | Status: PRZYJĘTA
+- Kontekst: produkcja nie ma prawdziwych danych firmy, więc rekruterzy nie zobaczą alertów. D-035 nie wpuszcza
+  na produkcję atrapy Tessie, bo wprowadziłaby fikcyjne dane do prawdziwej bazy.
+- Rozważane opcje: A) produkcja bez danych (alerty tylko lokalnie); B) seed przez `db push --include-seed` (włącza
+  rejestrację e-mailem, zakazane); C) osobny skrypt do SQL Editora, jawnie oznaczony, ze skryptem usuwającym.
+- Decyzja: C. `supabase/prod-demo-data.sql` wgrywa ręcznie właściciel bazy, `supabase/prod-demo-data-remove.sql`
+  usuwa dane demo. Konta `@przyklad.invalid` z dopiskiem „(demo)” nie mają hasła ani tożsamości, są zablokowane
+  w Auth i wyłączone w aplikacji. Skrypt jest idempotentny i przerywa się bez zmian przy kolizji z prawdziwymi danymi.
+- Dlaczego: rekruterzy widzą alerty bez prawdziwych danych firmy; to wyjątek od zasady z D-035: dane są fikcyjne
+  jawnie (oznaczone, ze stałymi identyfikatorami) i można je w całości usunąć.
+- Koszt / ryzyko: wgranie i usunięcie zostają na stałe w dzienniku zmian; alerty demo dotyczą prawdziwych aut
+  (Octavia, Tesla); prawdziwe dane z listopada 2026 na tych autach zmienią liczbę alertów (inna niż 9).
+- Skąd pomysł: mój (polecenie), szczegóły zabezpieczeń kont: propozycja AI przyjęta.
+- Ślad: commit 23d6a29; README „Dane demonstracyjne na produkcji”; RUNBOOK „Dane demonstracyjne”; sprawdzone lokalnie
+  na pustej bazie (9 alertów, ponownie 0; usunięcie zostawia prawdziwe konta i zaproszenia).
+
 ### D-037: R-10 „zdarzenie w rezerwacji bez wydania”
 - Data: 2026-12-14 | Faza: 8 | Status: PRZYJĘTA
 - Kontekst: po D-036 (A2) zostawała luka: admin zakłada rezerwację dla innej osoby i jeździ w jej okresie bez wydania;

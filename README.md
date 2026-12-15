@@ -351,3 +351,7 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
   ładowania na ładowarce firmowej; jeden alert na rezerwację, osoby powiązane: osoba z rezerwacji i jej autor.
   Zamyka lukę z przeglądu bezpieczeństwa F8 (admin jeździ w rezerwacji założonej dla innej osoby). Dane zadania nie
   wywołują R-10 (golden: nadal 9 alertów).
+- **Dane demonstracyjne z zadania na produkcji** (analiza zakłada produkcję z danymi firmy; D-035 nie wpuszcza na nią
+  atrapy Tessie). Produkcja nie ma jeszcze prawdziwych danych, więc właściciel bazy może ręcznie wgrać dane z zadania
+  z fikcyjnymi kontami `@przyklad.invalid` („(demo)”, bez możliwości logowania) i w całości je usunąć osobnym
+  skryptem. Wgranie i usunięcie zostają w dzienniku zmian (D-038, „Dane demonstracyjne na produkcji”).
