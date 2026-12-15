@@ -213,6 +213,30 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   komunikat odsyła do admina, który unieważnia błędny odczyt, a luka trafia do R-04. Mniejszy próg liczony od
   ostatniego zwrotu [Z] do rozważenia po pierwszych tygodniach użycia.
 
+Znane ograniczenia po przeglądzie D-039 i A-03 (D-040), świadomie niepoprawione:
+
+- **„Zakończ rezerwację” a tolerancja po końcu (przegląd Ś-1).** `cancel_reservation` skraca rozpoczętą rezerwację
+  do chwili kliknięcia, ale pokrycie zdarzeń trwa jeszcze 30 min po nowym końcu. Gdy w tym czasie ktoś jedzie
+  zwolnionym autem bez rezerwacji, R-10 wskaże osobę, która zakończyła rezerwację, zamiast R-02 z sąsiadami.
+  Alert jest neutralny (osoba „powiązana”), a zamyka go admin po sprawdzeniu. Do rozważenia: tolerancja końca
+  skróconej rezerwacji liczona tylko do chwili skrócenia.
+- **Luki w testach (przegląd Ś-2).** D-040 dodało testy rezerwacji wstecz admina, okna −30 min, skracania przez
+  funkcję admina i brzegów `now() = początek` i `now() = koniec`. Bez testu zostają m.in. pełne scenariusze reguł
+  (kto trafia do osób powiązanych) po poprawce admina na bazie z danymi.
+- **Klasa znaków w SQL a parser (przegląd N-1).** `import_fuel_transactions` ma ręcznie wypisaną listę znaków `Cf`
+  (Unicode 15.1), parser używa `\p{Cf}` z Node. Po aktualizacji Unicode w Node listy mogą się rozjechać: parser
+  odrzuci znak, który baza przyjmie, a nie odwrotnie, bo zapis idzie przez parser. Testy pgTAP sprawdzają wybrane
+  znaki, bez spoza BMP (np. `U+E0001`), `FEFF`, `00AD` i C0. Do rozważenia: test generujący pełną listę z Node.
+- **Stare wiersze z ukrytymi znakami (przegląd N-2).** Migracja A-03 nie zmienia istniejących
+  `fuel_transactions.station` i `receipt_signature`; UI i eksport nie neutralizują znaków kierunku tekstu (eksport
+  neutralizuje formuły). Jednorazowe sprawdzenie na produkcji: zapytanie z klasą `c_hidden` z migracji A-03.
+- **Funkcja admina bez progów okresu (przegląd N-3).** `admin_amend_reservation` nie sprawdza długości skróconego
+  okresu (15 min) ani aktywności auta i osoby. Od D-040 tylko skraca albo anuluje, więc nie tworzy nowych kolizji
+  (`reservations_no_overlap`); skutek to najwyżej bardzo krótka rezerwacja w danych.
+- **Ślad po anulowaniu tuż przed początkiem (D-040).** Anulowanie w ostatnich 30 min przed początkiem zostawia
+  rezerwację `[początek, początek + 1 s)` ze statusem `booked`: liczy się do limitu 5 aktywnych, zajmuje auto przez
+  sekundę i do tej chwili blokuje wcześniejsze wydanie następnej osobie (FG018).
+
 ## Procedura wymiany tokenu Tessie
 
 **Kiedy:** (planowo [Z: co 90 dni] i przy odejściu osoby, która go znała;
