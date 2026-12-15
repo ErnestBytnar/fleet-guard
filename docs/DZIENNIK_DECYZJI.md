@@ -26,6 +26,37 @@
 
 ## Wpisy
 
+### D-040: Rezerwacja wstecz zabroniona także adminowi; poprawka admina tylko skraca; „rozpoczęta” od −30 min
+- Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
+- Kontekst: przegląd bezpieczeństwa D-039 (`security-reviewer`) pokazał trzy drogi do tego samego skutku co A-01
+  (osoba znika z alertu, alert wskazuje sąsiadów), dwie potwierdzone na lokalnej bazie: W-1 admin przez REST, bez
+  komentarza, przenosił cudzą przyszłą rezerwację w przeszłość (admin bez progów, blok D-039 patrzył tylko na stary
+  okres); W-2 `admin_amend_reservation` pozwalała przesunąć albo wydłużyć cudzą rezerwację i wstawić ją w lukę przy
+  zdarzeniu; W-3 rezerwacja pokrywa zdarzenia od 30 min przed początkiem, a „rozpoczęta” liczyła się od początku:
+  tankowanie 9:40 i anulowanie o 9:55 rezerwacji na 10:00 dawało `cancelled`.
+- Rozważane opcje: punkty 1–3 bez wariantów (propozycje przeglądu). Punkt 4, reguły a `period_set_at`:
+  A) pomijać każdą rezerwację ustawioną po zdarzeniu, także przy osobach powiązanych; B) pomijać tylko przesunięte
+  po zdarzeniu (`period_set_at > created_at`); C) osób powiązanych nie zmieniać, oprzeć się na punktach 1–2.
+- Decyzja: 1) FG001 (początek najwyżej 15 min wstecz) dla każdej roli API, także admina, przy INSERT i zmianie
+  początku okresu; przeszłość tylko przez `admin_amend_reservation`; admin dalej bez progów długości i liczby.
+  2) `admin_amend_reservation` tylko skraca (nowy okres w starym) albo anuluje; skrócona rozpoczęta zostaje rozpoczęta.
+  3) Rezerwacja jest „rozpoczęta” od początku minus 30 min (tolerancja pokrycia): w tym oknie anulowanie skraca ją
+  do `[początek, początek + 1 s)` (status `booked`, `period_set_at` bez zmian), REST jej nie anuluje (FG007) i nie
+  przesuwa (FG008). 4) Wariant C: reguły bez zmian.
+- Dlaczego: punkty 1–3 zamykają W-1–W-3 w bazie, w jednym triggerze i funkcjach. Wariant A na danych zadania
+  zostawiał 9 alertów, ale w 4 (R-02 z 07.11, 2× R-06, R-07) usuwał osobę z następnej rezerwacji (Anna), bo
+  zarezerwowała auto po zdarzeniu, co jest typowe. B wymaga migracji uprawnień i zmian w regułach i SQL; po punktach
+  1–2 luka jest wąska, więc C teraz, B jako przyszła poprawka.
+- Koszt / ryzyko: admin nie wpisze już rezerwacji wstecz przez REST (korekta tylko skróceniem funkcją z komentarzem);
+  anulowanie w ostatnich 30 min zostawia jednosekundowy ślad `booked` (limit 5, krótka blokada wcześniejszego wydania
+  następnej osobie, FG018); luka z wariantu C (tylko admin, przesunięcie cudzej przyszłej rezerwacji do 15 min przed
+  teraz, ślad w dzienniku) opisana w SECURITY.md jako znane ograniczenie. Ś-1, Ś-2, N-1–N-3 z przeglądu: SECURITY.md,
+  bez poprawek.
+- Skąd pomysł: propozycje przeglądu AI przyjęte (punkty 1–3); punkt 4 propozycja AI, warianty A/B/C po teście
+  na danych zadania, wybór C mój.
+- Ślad: migracja `20261215151558_d040_reservation_start_window`; pgTAP `reservations_past_protection_d040`
+  i `fleet_rls` (admin nie przenosi w przeszłość); API `reservations` (ślad anulowania w oknie); golden bez zmian.
+
 ### D-039: Przeszłość rezerwacji niezmienna; anulowanie rozpoczętej skraca ją do teraz (zmiana Z-05)
 - Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
 - Kontekst: audyt ASVS (A-01, `.private/AUDYT.md`): pracownik anulował własną zakończoną, nieodebraną rezerwację

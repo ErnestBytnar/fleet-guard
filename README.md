@@ -305,11 +305,17 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
-- **Przeszłości rezerwacji nie da się zmienić** (D-039; analiza: anulowanie także rozpoczętej, nieodebranej
-  rezerwacji, Z-05). Zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca. Anulowanie rozpoczętej
-  skraca ją do teraz (auto wolne, a reguły dalej widzą miniony czas), zamiast nadawać status „anulowana”. Cudzą
-  rozpoczętą albo zakończoną rezerwację admin poprawia tylko funkcją z komentarzem zapisanym w dzienniku. Powód:
-  audyt bezpieczeństwa (A-01) pokazał, że anulowanie po fakcie usuwało osobę z alertu i wskazywało sąsiadów.
+- **Zasada anulowania rezerwacji: przeszłości nie da się zmienić** (D-039, D-040; analiza Z-05: anulować można
+  także rozpoczętą, nieodebraną rezerwację, a admin rezerwuje bez progów, także wstecz).
+  - Co zmieniłem: zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca. Rezerwacja liczy się jako
+    rozpoczęta już 30 min przed początkiem; jej anulowanie nie nadaje statusu „anulowana”, tylko skraca ją do teraz
+    (przed początkiem do jednej sekundy), więc auto jest wolne, a reguły dalej widzą ten czas. Rezerwacji wstecz
+    (ponad 15 min) nie tworzy ani nie przesuwa nikt, także admin. Cudzą rozpoczętą albo zakończoną rezerwację admin
+    może tylko skrócić albo anulować funkcją z obowiązkowym komentarzem zapisanym w dzienniku; własnej nie zmienia.
+  - Dlaczego: audyt bezpieczeństwa (A-01) pokazał, że anulowanie albo skrócenie rezerwacji po fakcie usuwało osobę
+    z alertu, a alert wskazywał sąsiednie osoby (także admina, który mógł potem zamknąć go sam). Przegląd poprawki
+    znalazł te same skutki przez rezerwację wstecz admina, przesunięcie w funkcji admina i anulowanie w 30 min przed
+    początkiem, gdy tankowanie już było pokryte tą rezerwacją (D-040). Pozostała wąska luka admina: SECURITY.md.
 - **Nowa reguła R-09 „zwrot po czasie”** (D-034; analiza §4 ma R-01–R-08): alert przy zwrocie ponad 30 min po końcu
   rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu i przy zwrocie wpisanym przez inną osobę (admin). Do tego
   przedział wydanie–zwrot pokrywa zdarzenia najwyżej do początku następnej rezerwacji auta, a okres rezerwacji nie

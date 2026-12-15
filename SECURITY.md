@@ -233,6 +233,20 @@ Znane ograniczenia po przeglądzie D-039 i A-03 (D-040), świadomie niepoprawion
 - **Funkcja admina bez progów okresu (przegląd N-3).** `admin_amend_reservation` nie sprawdza długości skróconego
   okresu (15 min) ani aktywności auta i osoby. Od D-040 tylko skraca albo anuluje, więc nie tworzy nowych kolizji
   (`reservations_no_overlap`); skutek to najwyżej bardzo krótka rezerwacja w danych.
+- **Rezerwacja przesunięta przez admina tuż przed teraz (D-040, wariant C).** Reguły ustalają osoby powiązane
+  z alertem bez zdarzenia (R-02, R-06, R-07, R-08) z ostatniej rezerwacji przed nim i pierwszej po nim, bez względu na
+  `period_set_at`; przedział użycia (wydanie–zwrot) ucina początek następnej rezerwacji, też bez względu na
+  `period_set_at`. Od D-040 rezerwacji wstecz nie tworzy ani nie przesuwa nikt (FG001, tolerancja 15 min), a funkcja
+  admina tylko skraca. Zostaje wąska luka, **tylko dla admina** (pracownik nie zmienia cudzych rezerwacji): admin
+  może przez REST przesunąć cudzą przyszłą rezerwację na początek do 15 min przed teraz, w lukę po niedawnym zdarzeniu.
+  Gdy reguły policzą alert dopiero po tym, osoba z przesuniętej rezerwacji zostaje „następną po zdarzeniu” zamiast
+  admina, a jego własne pokrycie przedziałem użycia może się skończyć wcześniej. Ślad: zmiana okresu w dzienniku
+  (autor, stary i nowy okres) i `period_set_at` późniejsze niż zdarzenie. Alert policzony przed przesunięciem zostaje
+  z zapisanymi osobami. **Przyszła poprawka (wariant B):** reguły pomijają rezerwacje przesunięte po zdarzeniu
+  (`period_set_at > created_at` i `period_set_at` ≥ chwila zdarzenia), nowo utworzone liczą jak dziś; wymaga odczytu
+  `created_at` kluczem secret (migracja uprawnień) i tej samej zmiany w `private.covering_reservation`. Wariantu A
+  (pomijanie każdej rezerwacji ustawionej po zdarzeniu) nie wdrożono: na danych zadania usuwał z 4 alertów osobę,
+  która odebrała auto po zdarzeniu.
 - **Ślad po anulowaniu tuż przed początkiem (D-040).** Anulowanie w ostatnich 30 min przed początkiem zostawia
   rezerwację `[początek, początek + 1 s)` ze statusem `booked`: liczy się do limitu 5 aktywnych, zajmuje auto przez
   sekundę i do tej chwili blokuje wcześniejsze wydanie następnej osobie (FG018).
