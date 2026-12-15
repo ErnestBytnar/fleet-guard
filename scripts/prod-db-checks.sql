@@ -49,11 +49,11 @@ checks(name, value, expected) as (
        where p.oid = 'public.import_fuel_transactions(text,text,jsonb,jsonb)'::regprocedure
          and a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner),
      'authenticated'),
-    ('kolumny rezerwacji czytane kluczem secret (F6, bez celu)',
+    ('kolumny rezerwacji czytane kluczem secret (F6, bez celu; created_by od F8)',
      (select string_agg(attname, ',' order by attname) from pg_attribute
        where attrelid = 'public.reservations'::regclass and attnum > 0 and not attisdropped
          and has_column_privilege('service_role', attrelid, attnum, 'SELECT')),
-     'id,period,period_set_at,status,user_id,vehicle_id'),
+     'created_by,id,period,period_set_at,status,user_id,vehicle_id'),
     ('EXECUTE na record_tessie_sync: tylko klucz secret (F7)',
      (select string_agg(a.grantee::regrole::text, ',' order by a.grantee::regrole::text)
         from pg_proc p, aclexplode(p.proacl) a
