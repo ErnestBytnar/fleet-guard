@@ -190,10 +190,11 @@ Ustawienia Auth produkcji są w panelu Supabase, a nie w `supabase/config.jsonc`
   transakcji (np. unieważniony odczyt, nowy odczyt po ostatnim tankowaniu, ZAŁ-4) nie aktualizuje istniejącego
   alertu; wyjaśnienie alertu podaje założenia, a admin sprawdza dane źródłowe przy zamknięciu.
 - **Do rozważenia po przeglądzie F5–F6:** fakty silnika na brzegu zakresu (użycie wydane przed zakresem i zwrócone
-  w nim, D-1); znaki kierunku tekstu i sterujące w stacji i podpisie zapisanych z pominięciem parsera (D-3, bez XSS:
-  React escapuje, CSV cytuje); pracownik widzi podpis z paragonu transakcji przypisanej do jego rezerwacji (D-5);
+  w nim, D-1); pracownik widzi podpis z paragonu transakcji przypisanej do jego rezerwacji (D-5);
   pełne uruchomienie reguł przy każdym zwrocie (D-6, obciążenie). Poprawione: NaN w imporcie (Ś-1, migracja
-  `f6_review_import_numbers`), ciche obcięcie eksportu do 1000 wierszy (D-2), meta-test klucza secret (D-4).
+  `f6_review_import_numbers`), ciche obcięcie eksportu do 1000 wierszy (D-2), meta-test klucza secret (D-4), znaki
+  sterujące, kierunku tekstu i zerowej szerokości w stacji i podpisie oraz daty sprzed 2020 roku (D-3 i audyt A-03:
+  odrzuca je parser i ponownie `import_fuel_transactions`, migracja `a03_import_hidden_chars_min_date`).
 - **Import a kolejność plików.** Transakcja trafia do rezerwacji, która pokrywa ją w chwili importu. Rezerwacja
   dopisana później i tak jej nie pokryje (`period_set_at`), ale rezerwacja wydana albo zwrócona po imporcie nie
   zmienia przypisania zapisanego w `fuel_transactions.reservation_id` (wpływa tylko na to, kto widzi transakcję

@@ -124,6 +124,30 @@ Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej 
    i dopisanie adresu do testerów klienta OAuth `fleet-guard-prod` (Google Cloud Console → OAuth consent screen →
    Test users). Po pierwszym logowaniu zaproszenie ma stan „Wykorzystane”, a konto właściwą rolę.
 
+## Wdrożenie po audycie (D-039, A-03)
+
+Dwie nowe migracje, obie zgodne wstecz (stara wersja aplikacji działa na nowej bazie; nowe kody FG006–FG009 pokazuje
+wtedy ogólnym komunikatem, a przycisk „Anuluj” przy zakończonej rezerwacji dostaje odmowę FG012):
+- `20261215145125_d039_reservation_past_protection`: kolumny `correction_reason`, `corrected_by`, `corrected_at`
+  w `reservations`; trigger `reservations_rules` (FG006–FG008); `cancel_reservation` skraca rozpoczętą rezerwację;
+  nowa funkcja `admin_amend_reservation` (EXECUTE tylko `authenticated`);
+- `20261215150015_a03_import_hidden_chars_min_date`: `import_fuel_transactions` odrzuca znaki niewidoczne i daty
+  sprzed 2020 roku (uprawnienia bez zmian).
+
+1. Lokalnie zielono (krok 1 na górze) oraz `pnpm test:golden` (9 alertów).
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te dwie migracje; potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: nowy wiersz
+   „EXECUTE na admin_amend_reservation (D-039)” = `authenticated`.
+4. `git push` na `main`.
+5. Sprawdzenie aplikacji: „Moje rezerwacje” → rezerwacja nieodebrana po końcu bez przycisku „Anuluj”; trwająca,
+   nieodebrana ma „Zakończ rezerwację”. Import pliku z wierszem z 2019 roku: wiersz odrzucony z opisem.
+
+Poprawka cudzej rozpoczętej albo zakończonej rezerwacji (inny admin niż osoba z rezerwacji i jej autor; ekranu nie ma):
+`select public.admin_amend_reservation('<id>', null, true, '<komentarz 10–500 znaków>');` (anulowanie, tylko
+nieodebrana) albo z nowym okresem `tstzrange(...)` i `false`, przez API sesją admina. Komentarz trafia do dziennika.
+W SQL Editorze (właściciel bazy) funkcja odmówi, bo nie ma tam sesji admina; tam zmiana idzie zwykłym UPDATE
+z pominięciem kontroli i też trafia do dziennika (z rolą właściciela).
+
 ## Dane demonstracyjne (dane z treści zadania)
 
 Bez migracji: dwa skrypty do SQL Editora, opis w README („Dane demonstracyjne na produkcji”).
