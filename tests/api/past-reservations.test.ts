@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadFacts } from "@/lib/rules/facts";
 import { evaluate } from "@/lib/rules/registry";
 import type { AlertDraft } from "@/lib/rules/types";
@@ -40,6 +40,20 @@ async function drafts(): Promise<AlertDraft[]> {
   const facts = await loadFacts(service, warsawMonthStart(new Date(), -3), new Date());
   return evaluate(facts).filter((d) => d.vehicleId === ids.vehicle);
 }
+
+// Sprzątanie: auto, rezerwacje i transakcje tego pliku zostawiałyby dodatkowe alerty w testach reguł na seedzie
+// (rules-engine, tessie-sync), gdy uruchamiają się po nim (kolejność plików w CI).
+afterAll(() => {
+  if (!stack) return;
+  const users = [admin, jan, ewa, marek].filter(Boolean).map((a) => `'${a.id}'`).join(",");
+  localExec(`delete from public.fuel_transactions where vehicle_id = '${ids.vehicle}'`);
+  localExec(`delete from public.vehicle_usages where reservation_id in (select id from public.reservations where vehicle_id = '${ids.vehicle}')`);
+  localExec(`delete from public.reservations where vehicle_id = '${ids.vehicle}'`);
+  localExec(`delete from public.vehicles where id = '${ids.vehicle}'`);
+  localExec(`delete from public.invitations where email like '%@${domain}'`);
+  if (users) localExec(`delete from auth.users where id in (${users})`);
+  localExec(`delete from public.allowed_domains where domain = '${domain}'`);
+});
 
 const names = () => new Map([[jan.id, "jan"], [ewa.id, "ewa"], [marek.id, "marek"], [admin.id, "admin"]]);
 const summary = (list: AlertDraft[]) => list.map((d) => ({ rule: d.ruleCode, people: d.people.map((p) => names().get(p.userId) ?? p.userId).sort() }));
