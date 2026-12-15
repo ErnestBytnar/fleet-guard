@@ -116,6 +116,13 @@ describe("wydanie i zwrot przez API", () => {
     expect(next.error).toBeNull();
     const cancel = await ewa.client.rpc("cancel_reservation", { p_reservation_id: next.data!.id });
     expect(cancel.error).toBeNull();
+    // D-040: anulowanie w oknie 30 min przed początkiem zostawia ślad [początek, początek + 1 s) ze statusem booked
+    // (tolerancja pokrycia zdarzeń). Sprzątanie: ślad blokowałby wcześniejsze wydanie w kolejnych testach (FG018).
+    const stub = await ewa.client.from("reservations").select("status, period").eq("id", next.data!.id).single();
+    expect(stub.data?.status).toBe("booked");
+    const stubPeriod = parseTstzRange(String(stub.data?.period));
+    expect(stubPeriod.end.getTime() - stubPeriod.start.getTime()).toBe(1000);
+    localExec(`update public.reservations set status = 'cancelled' where id = '${next.data!.id}'`);
   });
 
   it("odczyty licznika i użycie widzi tylko właściciel rezerwacji", async () => {
@@ -180,6 +187,8 @@ describe("ataki na wydanie, zwrot i licznik", () => {
     expect(negative.error?.code).toBe("22023");
     const cancel = await jan.client.rpc("cancel_reservation", { p_reservation_id: created.data!.id });
     expect(cancel.error).toBeNull();
+    // D-040: anulowanie 1 min przed początkiem zostawia ślad 1 s (booked); sprzątanie jak w pierwszym teście.
+    localExec(`update public.reservations set status = 'cancelled' where id = '${created.data!.id}'`);
   });
 
   it("unieważnienie odczytu: pracownik odrzucony", async () => {

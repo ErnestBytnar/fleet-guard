@@ -466,15 +466,17 @@ select results_eq(
 );
 select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
-select lives_ok(
+-- D-040 (W-1): admin też nie przenosi rezerwacji w przeszłość przez REST; przeszłość poprawia tylko
+-- admin_amend_reservation (skrócenie albo anulowanie z komentarzem).
+select throws_ok(
   $$ update public.reservations set period = tstzrange('2026-11-04 08:00+01', '2026-11-04 10:00+01', '[)')
      where id = 'd0000000-0000-0000-0000-000000000004' $$,
-  'admin może przenieść rezerwację w przeszłość (korekta) ...'
+  'FG001', null, 'D-040: admin nie przenosi rezerwacji w przeszłość ...'
 );
 reset role;
 select is(
   (select period_set_at from public.reservations where id = 'd0000000-0000-0000-0000-000000000004'),
-  now(), '... ale period_set_at pokazuje chwilę korekty'
+  now(), '... a period_set_at pokazuje ostatnią udaną zmianę okresu'
 );
 select ok(
   (select period_set_at = created_at from public.reservations where id = 'd0000000-0000-0000-0000-000000000001'),
