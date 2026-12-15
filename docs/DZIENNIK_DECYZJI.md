@@ -26,6 +26,30 @@
 
 ## Wpisy
 
+### D-039: Przeszłość rezerwacji niezmienna; anulowanie rozpoczętej skraca ją do teraz (zmiana Z-05)
+- Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
+- Kontekst: audyt ASVS (A-01, `.private/AUDYT.md`): pracownik anulował własną zakończoną, nieodebraną rezerwację
+  (`cancel_reservation` sprawdzało tylko status, ekran miał przycisk w fazie „Nieodebrana”), admin przez REST anulował
+  cudzą albo skracał własną. Reguły pomijają anulowane rezerwacje, więc alert z jej okresu (np. R-10 → R-02) wskazywał
+  sąsiednie osoby, a admin wychodził spod Z-07. Potwierdzone testem na lokalnym stosie.
+- Rozważane opcje: A) zakaz anulowania po końcu + kolumna `cancelled_at` i reguły liczące anulowane po początku;
+  B) zakaz zmiany przeszłości w bazie, anulowanie rozpoczętej = skrócenie do teraz, poprawka admina funkcją z komentarzem.
+- Decyzja: B. Zakończonej rezerwacji nikt nie anuluje ani nie skraca (FG012 w funkcji, FG006 przez REST, także admin).
+  Anulowanie rozpoczętej, nieodebranej skraca koniec do teraz, status zostaje `booked` (auto wolne, reguły widzą miniony
+  czas). Przez REST nikt nie anuluje rozpoczętej (FG007) ani nie zmienia minionej części okresu (FG008). Cudzą
+  rozpoczętą albo zakończoną rezerwację admin zmienia tylko `admin_amend_reservation()` (okres albo anulowanie,
+  komentarz 10–500 znaków w wierszu, więc w dzienniku); własnej ani utworzonej przez siebie dla innej osoby nie zmienia.
+  Ekran: bez „Anuluj” po końcu, „Zakończ rezerwację” dla rozpoczętej.
+- Dlaczego: przeszłość rezerwacji jest dowodem dla reguł; B nie zmienia reguł ani testu golden, zamyka obie drogi
+  (funkcja i REST) w jednym miejscu (trigger przed wyjątkiem admina), a skrócenie zachowuje zwalnianie auta z Z-05.
+- Koszt / ryzyko: pomyłkę w przeszłej rezerwacji poprawia tylko inny admin funkcją (bez ekranu w aplikacji, przez
+  API albo SQL Editor); admin może nadal anulować cudzą zakończoną rezerwację z komentarzem (ślad w dzienniku, kontrola
+  przy przeglądzie zamknięć alertów); rozpoczęta rezerwacja „zakończona” od razu po początku ma co najmniej 1 s.
+- Skąd pomysł: znalezisko audytu AI, wariant B mój (polecenie), szczegóły (FG008 dla minionej części okresu przez REST,
+  autor rezerwacji jako „własna” w funkcji admina) propozycja AI przyjęta przy wdrożeniu.
+- Ślad: migracja `20261215145125_d039_reservation_past_protection`; pgTAP `reservations_past_protection`; API
+  `tests/api/past-reservations.test.ts` (atak z audytu); unit `reservations/status`; golden bez zmian (9 alertów).
+
 ### D-038: Dane demonstracyjne z zadania na produkcji
 - Data: 2026-12-15 | Faza: 8 | Status: PRZYJĘTA
 - Kontekst: produkcja nie ma prawdziwych danych firmy, więc rekruterzy nie zobaczą alertów. D-035 nie wpuszcza

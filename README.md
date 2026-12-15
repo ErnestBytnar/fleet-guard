@@ -305,6 +305,11 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
+- **Przeszłości rezerwacji nie da się zmienić** (D-039; analiza: anulowanie także rozpoczętej, nieodebranej
+  rezerwacji, Z-05). Zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca. Anulowanie rozpoczętej
+  skraca ją do teraz (auto wolne, a reguły dalej widzą miniony czas), zamiast nadawać status „anulowana”. Cudzą
+  rozpoczętą albo zakończoną rezerwację admin poprawia tylko funkcją z komentarzem zapisanym w dzienniku. Powód:
+  audyt bezpieczeństwa (A-01) pokazał, że anulowanie po fakcie usuwało osobę z alertu i wskazywało sąsiadów.
 - **Nowa reguła R-09 „zwrot po czasie”** (D-034; analiza §4 ma R-01–R-08): alert przy zwrocie ponad 30 min po końcu
   rezerwacji, przy aucie bez zwrotu ponad 30 min po końcu i przy zwrocie wpisanym przez inną osobę (admin). Do tego
   przedział wydanie–zwrot pokrywa zdarzenia najwyżej do początku następnej rezerwacji auta, a okres rezerwacji nie
