@@ -6,19 +6,21 @@ import { Notice } from "@/components/ui/notice";
 import { inputClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { conflicts } from "@/lib/reservations/availability";
-import { buildPeriod, DURATIONS, type DurationKey } from "@/lib/reservations/input";
-import type { Vehicle } from "@/lib/reservations/queries";
+import { buildPeriod, DURATIONS, PURPOSE_MAX, type DurationKey } from "@/lib/reservations/input";
+import type { BookableVehicle } from "@/lib/reservations/queries";
 import { formatRange, warsawWallTime, type LocalDate, type LocalTime } from "@/lib/time";
 import { createReservation } from "./actions";
+import { ParkingMap } from "./parking-map";
 import { Nums } from "@/components/ui/nums";
 
-export type VehicleOption = Vehicle & { status: { tone: "ok" | "warn" | "busy"; label: string } };
+export type VehicleOption = BookableVehicle & { status: { tone: "ok" | "warn" | "busy"; label: string } };
 type BusyIso = { vehicleId: string; start: string; end: string };
 type Duration = DurationKey | "custom";
 
 const STATUS_DOT = { ok: "bg-ok", warn: "bg-warn", busy: "bg-danger" } as const;
 
 // Ścieżka ≤ 30 s (wymaganie z zadania): domyślnie „Teraz” i 2 h, więc wystarczy auto, cel i „Zarezerwuj”.
+// Cel (D-042): wielokrotny wybór z listy wspólnej dla wszystkich i „Inne” z polem tekstowym.
 // Podgląd i ostrzeżenie o kolizji to tylko podpowiedź; rozstrzyga baza (EXCLUDE), a akcja pokazuje jej wynik.
 export function ReservationForm({
   vehicles,
@@ -48,7 +50,9 @@ export function ReservationForm({
   const [duration, setDuration] = useState<Duration>("2h");
   const [endDate, setEndDate] = useState(initialDate ?? defaultStart.date);
   const [endTime, setEndTime] = useState("17:00");
-  const [purpose, setPurpose] = useState("");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [otherOn, setOtherOn] = useState(false);
+  const [other, setOther] = useState("");
   const [now, setNow] = useState(() => new Date(nowIso));
 
   // „Teraz” przesuwa się z zegarem; serwer i tak liczy początek w chwili zapisu.
@@ -62,7 +66,7 @@ export function ReservationForm({
     [busy],
   );
 
-  const period = buildPeriod({ vehicleId, start, startDate, startTime, duration, endDate, endTime, purpose: purpose || "-" }, now);
+  const period = buildPeriod({ vehicleId, start, startDate, startTime, duration, endDate, endTime }, now);
   const clash = period.ok && vehicleId ? conflicts(busyDates, vehicleId, period.start, period.end) : [];
   const selected = vehicles.find((v) => v.id === vehicleId);
   const upcoming = vehicleId
@@ -187,34 +191,46 @@ export function ReservationForm({
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-medium text-muted">4. Cel</legend>
-        <input
-          type="text"
-          name="purpose"
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          maxLength={200}
-          placeholder="np. klient w Tarnowie"
-          autoComplete="off"
-          enterKeyHint="done"
-          className={inputClass}
-          required
-        />
+        <legend className="mb-3 text-sm font-medium text-muted">4. Cel (można wybrać kilka)</legend>
         <div className="flex flex-wrap gap-2">
           {purposes.map((p) => (
-            <button
+            <Toggle
               key={p}
-              type="button"
-              onClick={() => setPurpose(p)}
-              className={`min-h-9 rounded-full border px-3 text-sm transition-colors ${
-                purpose === p ? "border-accent bg-accent-soft text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
-              }`}
+              name="purpose"
+              value={p}
+              checked={chosen.includes(p)}
+              onChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))}
             >
               {p}
-            </button>
+            </Toggle>
           ))}
+          <Toggle name="purposeOther" value="1" checked={otherOn} onChange={setOtherOn}>
+            Inne…
+          </Toggle>
         </div>
+        {otherOn && (
+          <label className="flex flex-col gap-1.5 text-xs text-muted">
+            Inny cel
+            <input
+              type="text"
+              name="purposeOtherText"
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+              minLength={3}
+              maxLength={PURPOSE_MAX}
+              placeholder="np. szkolenie w Krakowie"
+              autoComplete="off"
+              enterKeyHint="done"
+              className={inputClass}
+              required
+              autoFocus
+            />
+            <span>Nowy cel trafi na listę widoczną dla wszystkich. Nie wpisuj nazwisk ani spraw prywatnych.</span>
+          </label>
+        )}
       </fieldset>
+
+      {selected?.parking && <ParkingMap key={selected.id} parking={selected.parking} vehicleName={selected.name} />}
 
       <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-lg md:bottom-0">
         {!period.ok ? (
@@ -261,6 +277,32 @@ function Chip({
       }`}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+function Toggle({
+  name,
+  value,
+  checked,
+  onChange,
+  children,
+}: {
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={`flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${
+        checked ? "border-accent bg-accent-soft font-medium text-fg" : "border-line text-muted hover:border-line-strong hover:text-fg"
+      }`}
+    >
+      <input type="checkbox" name={name} value={value} checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
+      {checked && <span aria-hidden className="mr-1.5">✓</span>}
       <span>{children}</span>
     </label>
   );

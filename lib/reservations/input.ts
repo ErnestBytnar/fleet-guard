@@ -15,6 +15,7 @@ export const MAX_LOCAL_LENGTH_MS = 14 * 24 * HOUR;
 
 const optionalText = z.string().trim().max(20).optional().catch(undefined);
 
+// Pola terminu. Cel składamy osobno (composePurpose): lista wielokrotnego wyboru i „Inne”.
 export const ReservationInput = z.object({
   vehicleId: z.guid({ error: "Wybierz auto." }),
   start: z.enum(["now", "later"], { error: "Wybierz początek." }),
@@ -23,13 +24,74 @@ export const ReservationInput = z.object({
   duration: z.enum(["1h", "2h", "4h", "8h", "custom"], { error: "Wybierz czas trwania." }),
   endDate: optionalText,
   endTime: optionalText,
-  purpose: z
-    .string({ error: "Podaj cel wyjazdu." })
-    .trim()
-    .min(1, { error: "Podaj cel wyjazdu." })
-    .max(200, { error: "Cel: najwyżej 200 znaków." }),
 });
 export type ReservationInput = z.infer<typeof ReservationInput>;
+
+// Cel rezerwacji (D-042): zaznaczone pozycje listy i opcjonalnie „Inne”. Te same zasady co w bazie
+// (reservation_purposes: normalizacja spacji, 3–80 znaków, bez przecinka i znaków sterujących; reservations.purpose
+// najwyżej 200 znaków). Wybrane cele łączymy przecinkiem w jednej kolumnie purpose, więc reguły się nie zmieniają.
+export const PURPOSE_MIN = 3;
+export const PURPOSE_MAX = 80;
+const PURPOSE_TOTAL_MAX = 200;
+
+export const PurposeInput = z.object({
+  selected: z.array(z.string().max(PURPOSE_TOTAL_MAX)).max(30, { error: "Za dużo celów." }),
+  otherOn: z.boolean(),
+  other: z.string().max(PURPOSE_TOTAL_MAX, { error: `Inny cel: najwyżej ${PURPOSE_MAX} znaków.` }),
+});
+export type PurposeInput = z.infer<typeof PurposeInput>;
+export type PurposeResult = { ok: true; purpose: string; newPurpose: string | null } | { ok: false; message: string };
+
+export function normalizePurpose(raw: string): string {
+  return raw.replace(/[\s\u00a0]+/g, " ").trim();
+}
+
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
+function purposeError(name: string, label: string): string | null {
+  if (name.length < PURPOSE_MIN) return `${label}: co najmniej ${PURPOSE_MIN} znaki.`;
+  if (name.length > PURPOSE_MAX) return `${label}: najwyżej ${PURPOSE_MAX} znaków.`;
+  if (name.includes(",")) return `${label}: bez przecinka (przecinek rozdziela cele).`;
+  if (CONTROL.test(name)) return `${label}: niedozwolone znaki.`;
+  return null;
+}
+
+export function composePurpose(input: PurposeInput): PurposeResult {
+  const names: string[] = [];
+  for (const raw of input.selected) {
+    const name = normalizePurpose(raw);
+    if (!name) continue;
+    const error = purposeError(name, "Cel");
+    if (error) return { ok: false, message: error };
+    names.push(name);
+  }
+
+  let newPurpose: string | null = null;
+  if (input.otherOn) {
+    const other = normalizePurpose(input.other);
+    if (!other) return { ok: false, message: "Wpisz inny cel albo odznacz „Inne”." };
+    const error = purposeError(other, "Inny cel");
+    if (error) return { ok: false, message: error };
+    names.push(other);
+    newPurpose = other;
+  }
+
+  // Bez powtórzeń bez względu na wielkość liter (np. „Inne” takie samo jak zaznaczona pozycja).
+  const seen = new Set<string>();
+  const unique = names.filter((name) => {
+    const key = name.toLocaleLowerCase("pl");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (unique.length === 0) return { ok: false, message: "Wybierz cel wyjazdu." };
+
+  const purpose = unique.join(", ");
+  if (purpose.length > PURPOSE_TOTAL_MAX) {
+    return { ok: false, message: `Cele razem: najwyżej ${PURPOSE_TOTAL_MAX} znaków. Wybierz mniej.` };
+  }
+  return { ok: true, purpose, newPurpose };
+}
 
 export type Field = "vehicleId" | "start" | "duration" | "purpose";
 export type PeriodResult = { ok: true; start: Date; end: Date } | { ok: false; field: Field; message: string };

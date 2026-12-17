@@ -12,12 +12,13 @@ async function headersFor(source: string): Promise<Record<string, string>> {
 }
 
 describe("nagłówki bezpieczeństwa (Z-16)", () => {
-  it("każda ścieżka: CSP frame-ancestors 'none', base-uri, object-src; bez form-action i script-src", async () => {
+  it("każda ścieżka: CSP frame-ancestors 'none', frame-src OSM, base-uri, object-src; bez form-action i script-src", async () => {
     const h = await headersFor("/:path*");
     const csp = h["content-security-policy"] ?? "";
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-src https://www.openstreetmap.org;"); // tylko mapa OSM (D-042)
     expect(csp).not.toContain("form-action");
     expect(csp).not.toContain("script-src");
   });

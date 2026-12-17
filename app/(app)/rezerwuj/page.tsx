@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ChevronRightIcon, KeyIcon } from "@/components/ui/icons";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { vehicleNow } from "@/lib/reservations/availability";
-import { getBusyPeriods, listMyReservations, listVehicles, recentPurposes } from "@/lib/reservations/queries";
+import { getBusyPeriods, listMyReservations, listPurposes, listVehicles } from "@/lib/reservations/queries";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayBounds, formatMoment, formatRange, formatTime, nextQuarterHour, warsawDate } from "@/lib/time";
 import { ReservationForm, type VehicleOption } from "./reservation-form";
@@ -22,7 +22,6 @@ const Query = z.object({
     .catch(undefined),
 });
 
-const DEFAULT_PURPOSES = ["Spotkanie z klientem", "Oddział firmy", "Urząd"];
 const HORIZON_DAYS = 14;
 
 function untilLabel(until: Date, now: Date): string {
@@ -42,7 +41,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
   const [vehicles, busy, purposes, active] = await Promise.all([
     listVehicles(supabase),
     getBusyPeriods(supabase, now, windowEnd),
-    recentPurposes(supabase, viewer.id),
+    listPurposes(supabase),
     listMyReservations(supabase, viewer.id, "active"),
   ]);
 
@@ -64,7 +63,6 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
     (r) => r.status === "in_use" || (r.period.start.getTime() - 15 * 60_000 <= now.getTime() && now < r.period.end),
   );
   const start = nextQuarterHour(now);
-  const suggestions = [...new Set([...purposes, ...DEFAULT_PURPOSES])].slice(0, 4);
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
@@ -100,7 +98,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
         <ReservationForm
           vehicles={options}
           busy={busy.map((b) => ({ vehicleId: b.vehicleId, start: b.start.toISOString(), end: b.end.toISOString() }))}
-          purposes={suggestions}
+          purposes={purposes}
           nowIso={now.toISOString()}
           today={today}
           defaultStart={start}

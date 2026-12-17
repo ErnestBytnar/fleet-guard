@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dbErrorMessage, GENERIC_ERROR } from "@/lib/reservations/errors";
-import { buildPeriod, OdometerInput, ReservationInput } from "@/lib/reservations/input";
+import { buildPeriod, composePurpose, OdometerInput, ReservationInput } from "@/lib/reservations/input";
 
 const VEHICLE = "10000000-0000-4000-8000-000000000001";
 const now = new Date("2026-12-13T09:07:42Z"); // niedziela 13.12, 10:07:42 w Warszawie
@@ -22,10 +22,18 @@ function failure(over: Partial<Record<string, string>>, at = now) {
 }
 
 describe("ReservationInput", () => {
-  it("cel przycięty, wymagany, najwyżej 200 znaków", () => {
-    expect(input({ purpose: "  Klient w Tarnowie  " }).purpose).toBe("Klient w Tarnowie");
-    expect(ReservationInput.safeParse({ vehicleId: VEHICLE, start: "now", duration: "2h", purpose: "   " }).success).toBe(false);
-    expect(ReservationInput.safeParse({ vehicleId: VEHICLE, start: "now", duration: "2h", purpose: "x".repeat(201) }).success).toBe(false);
+  it("cel (D-042): wybrane i „Inne” łączone przecinkiem, bez powtórzeń, wymagany, 3–80 znaków, razem ≤ 200", () => {
+    const purpose = (selected: string[], other?: string) => composePurpose({ selected, otherOn: other !== undefined, other: other ?? "" });
+    expect(purpose(["Klient w Tarnowie", "Oddział firmy"], "  szkolenie   w Krakowie ")).toEqual({
+      ok: true, purpose: "Klient w Tarnowie, Oddział firmy, szkolenie w Krakowie", newPurpose: "szkolenie w Krakowie",
+    });
+    expect(purpose(["Oddział firmy"], "ODDZIAŁ FIRMY")).toMatchObject({ ok: true, purpose: "Oddział firmy" });
+    expect(purpose([]).ok).toBe(false);
+    expect(purpose(["Oddział firmy"], "  ").ok).toBe(false);
+    expect(purpose([], "ab").ok).toBe(false);
+    expect(purpose([], "x".repeat(81)).ok).toBe(false);
+    expect(purpose([], "Klient, Tarnów").ok).toBe(false);
+    expect(purpose(["a".repeat(80), "b".repeat(80), "c".repeat(80)]).ok).toBe(false);
   });
 
   it("auto: tylko identyfikator UUID", () => {

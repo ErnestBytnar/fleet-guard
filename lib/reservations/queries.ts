@@ -63,17 +63,33 @@ function fail(what: string, error: { code?: string } | null): never {
   throw new Error(`Nie udało się pobrać danych (${what}).`);
 }
 
-export async function listVehicles(supabase: Supabase): Promise<Vehicle[]> {
+// Stałe miejsce postoju (D-042): wszystkie trzy pola albo żadne (ograniczenie w bazie).
+const coordinate = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().finite());
+const VehicleRow = Vehicle.extend({
+  parking_lat: coordinate.nullable(),
+  parking_lng: coordinate.nullable(),
+  parking_label: z.string().nullable(),
+});
+export type Parking = { lat: number; lng: number; label: string };
+export type BookableVehicle = Vehicle & { parking: Parking | null };
+
+export async function listVehicles(supabase: Supabase): Promise<BookableVehicle[]> {
   const { data, error } = await supabase
     .from("vehicles")
-    .select("id, name, plate, kind")
+    .select("id, name, plate, kind, parking_lat, parking_lng, parking_label")
     .eq("is_active", true)
     .order("kind", { ascending: true })
     .order("name", { ascending: true });
   if (error) fail("vehicles", error);
-  const parsed = z.array(Vehicle).safeParse(data);
+  const parsed = z.array(VehicleRow).safeParse(data);
   if (!parsed.success) fail("vehicles", null);
-  return parsed.data;
+  return parsed.data.map(({ parking_lat, parking_lng, parking_label, ...vehicle }) => ({
+    ...vehicle,
+    parking:
+      parking_lat !== null && parking_lng !== null && parking_label !== null
+        ? { lat: parking_lat, lng: parking_lng, label: parking_label }
+        : null,
+  }));
 }
 
 // Zajętość wszystkich aut: tylko auto i okres (vehicle_availability, wymaganie 8). Okno najwyżej 62 dni (baza).
@@ -135,17 +151,13 @@ export async function listMyPeriodsInWindow(supabase: Supabase, userId: string, 
   return parsed.data.map((row) => ({ vehicleId: row.vehicle_id, start: row.period.start, end: row.period.end }));
 }
 
-// Ostatnie cele własnych rezerwacji (podpowiedzi w formularzu, mniej pisania na telefonie).
-export async function recentPurposes(supabase: Supabase, userId: string): Promise<string[]> {
-  const { data } = await supabase
-    .from("reservations")
-    .select("purpose")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(20);
-  const parsed = z.array(z.object({ purpose: z.string() })).safeParse(data);
-  if (!parsed.success) return [];
-  return [...new Set(parsed.data.map((r) => r.purpose))].slice(0, 3);
+// Wspólna lista celów (D-042): czyta każdy członek, dopisuje akcja rezerwacji („Inne”).
+export async function listPurposes(supabase: Supabase): Promise<string[]> {
+  const { data, error } = await supabase.from("reservation_purposes").select("name").order("name").limit(200);
+  if (error) fail("purposes", error);
+  const parsed = z.array(z.object({ name: z.string() })).safeParse(data);
+  if (!parsed.success) fail("purposes", null);
+  return parsed.data.map((row) => row.name);
 }
 
 // Auta wydane (status in_use), dla admina: zwrot za osobę, która nie wpisała go sama (admin_check_in). RLS: admin
