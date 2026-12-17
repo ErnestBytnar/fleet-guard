@@ -1,5 +1,6 @@
 import { num, toCsv, type CsvCell } from "@/lib/csv/export";
 import type { AlertRow } from "@/lib/alerts/queries";
+import type { CostReport } from "@/lib/reports/costs";
 import { ALERT_STATUS_LABELS } from "@/lib/alerts/labels";
 import type { ReservationRow, TransactionRow } from "@/lib/fuel/queries";
 import { RULE_TITLES } from "@/lib/rules/registry";
@@ -63,5 +64,28 @@ export function alertsCsv(rows: AlertRow[]): string {
       a.people.map((p) => p.name ?? "konto usunięte").join(", "),
       a.id,
     ]),
+  );
+}
+
+// Raport kosztów (D-044): wiersz na osobę i auto, na końcu suma okresu (km i zł). Nazwisko i nazwa auta jako tekst
+// (neutralizacja formuł), liczby przez num().
+export function costsCsv(report: CostReport): string {
+  return toCsv(
+    ["Osoba", "Auto", "Nr rejestracyjny", "Liczba użyć", "W tym bez zwrotu", "Km", "Spalanie na 100 km", "Jednostka", "Cena zł za jednostkę", "Szacowany koszt zł"],
+    [
+      ...report.rows.map((r): CsvCell[] => [
+        r.person,
+        r.vehicleName,
+        r.plate,
+        num(r.uses, 0),
+        num(r.openUses, 0),
+        num(r.km, 1),
+        r.consumption == null ? null : num(r.consumption, 2),
+        r.kind === "ice" ? "l" : "kWh",
+        r.price == null ? null : num(r.price, 2),
+        r.cost == null ? null : num(r.cost, 2),
+      ]),
+      ["Suma okresu", null, null, num(report.totalUses, 0), null, num(report.totalKm, 1), null, null, null, num(report.totalCost, 2)],
+    ],
   );
 }

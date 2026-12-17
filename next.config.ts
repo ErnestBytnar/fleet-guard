@@ -19,9 +19,9 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    // Import CSV (F5): plik do 1 MB w formularzu Server Action; domyślny limit 1 MB obejmuje też narzut
-    // multipart. Właściwy limit pliku sprawdza akcja i parser (lib/csv/parse-fuel.ts).
-    serverActions: { bodySizeLimit: "2mb" },
+    // Import CSV (F5) do 1 MB i zdjęcie auta (D-044) do 3 MB w formularzu Server Action, plus narzut multipart
+    // i pól formularza. Właściwe limity sprawdzają akcje, parser CSV i bucket Storage.
+    serverActions: { bodySizeLimit: "4mb" },
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

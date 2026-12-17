@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AlertIcon, BoltIcon, CheckIcon, ChevronRightIcon, FuelIcon, KeyIcon, UsersIcon } from "@/components/ui/icons";
+import { AlertIcon, BoltIcon, CarIcon, CheckIcon, ChevronRightIcon, FuelIcon, KeyIcon, UsersIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
@@ -26,6 +26,7 @@ const FILTERS = [
 
 // Skróty admina do ekranów bez miejsca w dolnym pasku (najwyżej 5 pozycji).
 const ADMIN_TOOLS = [
+  { href: "/auta", label: "Auta", hint: "dane, zdjęcia, wyłączanie", Icon: CarIcon },
   { href: "/zwroty", label: "Auta wydane", hint: "zwrot przez admina", Icon: KeyIcon },
   { href: "/tessie", label: "Tesla", hint: "synchronizacja z Tessie", Icon: BoltIcon },
   { href: "/uzytkownicy", label: "Użytkownicy", hint: "role i zaproszenia", Icon: UsersIcon },

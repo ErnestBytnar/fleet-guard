@@ -7,13 +7,14 @@ import { inputClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { conflicts } from "@/lib/reservations/availability";
 import { buildPeriod, DURATIONS, PURPOSE_MAX, type DurationKey } from "@/lib/reservations/input";
+import { BODY_LABELS } from "@/lib/vehicles/input";
 import type { BookableVehicle } from "@/lib/reservations/queries";
 import { formatRange, warsawWallTime, type LocalDate, type LocalTime } from "@/lib/time";
 import { createReservation } from "./actions";
 import { ParkingMap } from "./parking-map";
 import { Nums } from "@/components/ui/nums";
 
-export type VehicleOption = BookableVehicle & { status: { tone: "ok" | "warn" | "busy"; label: string } };
+export type VehicleOption = BookableVehicle & { photoUrl?: string; status: { tone: "ok" | "warn" | "busy"; label: string } };
 type BusyIso = { vehicleId: string; start: string; end: string };
 type Duration = DurationKey | "custom";
 
@@ -106,6 +107,10 @@ export function ReservationForm({
                   className="sr-only"
                   required
                 />
+                {v.photoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- podpisany adres z prywatnego bucketu (D-044)
+                  <img src={v.photoUrl} alt="" loading="lazy" className="-mx-1 -mt-1 aspect-[16/9] w-[calc(100%+0.5rem)] rounded-lg bg-raised object-cover" />
+                )}
                 <span className="flex items-center justify-between">
                   <span className={`grid size-8 place-items-center rounded-lg ${active ? "bg-accent text-on-accent" : "bg-raised text-muted"}`}>
                     {v.kind === "ev" ? <BoltIcon className="size-4.5" /> : <FuelIcon className="size-4.5" />}
@@ -113,6 +118,7 @@ export function ReservationForm({
                   <span className="font-mono text-xs text-faint">{v.plate}</span>
                 </span>
                 <span className="font-medium leading-tight">{v.name}</span>
+                {v.bodyType && <span className="-mt-1.5 text-xs text-faint">{BODY_LABELS[v.bodyType]}</span>}
                 <span className="flex items-center gap-1.5 text-xs text-muted">
                   <span className={`size-1.5 rounded-full ${STATUS_DOT[v.status.tone]}`} aria-hidden />
                   <span>

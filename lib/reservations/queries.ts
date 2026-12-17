@@ -69,22 +69,30 @@ const VehicleRow = Vehicle.extend({
   parking_lat: coordinate.nullable(),
   parking_lng: coordinate.nullable(),
   parking_label: z.string().nullable(),
+  body_type: z.enum(["sedan", "kombi", "hatchback", "suv", "van"]).nullable(),
+  photo_path: z.string().nullable(),
 });
 export type Parking = { lat: number; lng: number; label: string };
-export type BookableVehicle = Vehicle & { parking: Parking | null };
+export type BookableVehicle = Vehicle & {
+  parking: Parking | null;
+  bodyType: "sedan" | "kombi" | "hatchback" | "suv" | "van" | null;
+  photoPath: string | null; // D-044: obiekt w prywatnym buckecie; adres podpisuje strona
+};
 
 export async function listVehicles(supabase: Supabase): Promise<BookableVehicle[]> {
   const { data, error } = await supabase
     .from("vehicles")
-    .select("id, name, plate, kind, parking_lat, parking_lng, parking_label")
+    .select("id, name, plate, kind, parking_lat, parking_lng, parking_label, body_type, photo_path")
     .eq("is_active", true)
     .order("kind", { ascending: true })
     .order("name", { ascending: true });
   if (error) fail("vehicles", error);
   const parsed = z.array(VehicleRow).safeParse(data);
   if (!parsed.success) fail("vehicles", null);
-  return parsed.data.map(({ parking_lat, parking_lng, parking_label, ...vehicle }) => ({
+  return parsed.data.map(({ parking_lat, parking_lng, parking_label, body_type, photo_path, ...vehicle }) => ({
     ...vehicle,
+    bodyType: body_type,
+    photoPath: photo_path,
     parking:
       parking_lat !== null && parking_lng !== null && parking_label !== null
         ? { lat: parking_lat, lng: parking_lng, label: parking_label }

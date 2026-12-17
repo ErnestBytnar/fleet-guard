@@ -7,6 +7,7 @@ import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { vehicleNow } from "@/lib/reservations/availability";
 import { getBusyPeriods, listMyReservations, listPurposes, listVehicles } from "@/lib/reservations/queries";
 import { createClient } from "@/lib/supabase/server";
+import { signedPhotoUrls } from "@/lib/vehicles/queries";
 import { addDays, dayBounds, formatMoment, formatRange, formatTime, nextQuarterHour, warsawDate } from "@/lib/time";
 import { ReservationForm, type VehicleOption } from "./reservation-form";
 import { Nums } from "@/components/ui/nums";
@@ -45,10 +46,13 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
     listMyReservations(supabase, viewer.id, "active"),
   ]);
 
+  // D-044: zdjęcia aut z prywatnego bucketu przez podpisane adresy (1 h).
+  const photos = await signedPhotoUrls(supabase, vehicles.map((v) => v.photoPath));
   const options: VehicleOption[] = vehicles.map((v) => {
     const state = vehicleNow(busy, v.id, now);
     return {
       ...v,
+      photoUrl: v.photoPath ? photos.get(v.photoPath) : undefined,
       status:
         state.kind === "free"
           ? { tone: "ok", label: "Wolne" }

@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   FG026: "Kod już użyty: auto z tej rezerwacji zostało wydane.",
   FG027: "Kod jest nieważny. Poproś o pokazanie aktualnego kodu.",
   FG030: "Wiersz pliku ma błędne dane. Sprawdź plik i wgraj go ponownie.",
+  FG031: "Auto ma przyszłą albo trwającą rezerwację albo jest wydane. Najpierw zakończ albo anuluj rezerwacje.",
   "22023": "Sprawdź wpisane wartości.",
   "23505": "Auto nie zostało jeszcze zwrócone po poprzedniej rezerwacji. Skontaktuj się z administratorem floty.",
   "23P01": "Auto jest zajęte w tym czasie.",

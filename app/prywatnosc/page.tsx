@@ -123,6 +123,10 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p className="text-sm text-muted">Pracownik nie widzi alertów, także dotyczących jego rezerwacji: o dostęp do nich możesz poprosić (niżej).</p>
+        <p className="text-sm text-muted">
+          Raport kosztów przejazdów (administrator i księgowość) pokazuje dla każdej osoby i auta liczbę użyć, kilometry i szacowany
+          koszt: km × norma spalania auta × cena. Służy do rozliczenia kosztów; nie ocenia stylu jazdy ani spalania osoby.
+        </p>
       </section>
 
       <section className={`${cardClass} flex flex-col gap-2 p-5`} aria-labelledby="how-long">
