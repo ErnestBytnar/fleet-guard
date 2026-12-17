@@ -12,6 +12,7 @@ import { CHECKOUT_EARLY_MS, isStarted, PHASE_LABELS, PHASE_TONES, phaseActions, 
 import { createClient } from "@/lib/supabase/server";
 import { formatMoment, formatRange, formatTime } from "@/lib/time";
 import { CancelForm, OdometerForm } from "./action-forms";
+import { HandoverQr } from "./handover-qr";
 import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Rezerwacja · Fleet Guard" };
@@ -124,6 +125,10 @@ export default async function ReservationPage({
         <section className={`${cardClass} p-5`}>
           <h2 className="mb-4 font-semibold">Odbiór auta</h2>
           <OdometerForm reservationId={reservation.id} mode="check_out" requireKm={vehicle.kind === "ice"} />
+          <div className="mt-5 border-t border-line pt-5">
+            <p className="mb-3 text-sm text-muted">Auto wydaje administrator? Pokaż mu kod, licznik wpisze on.</p>
+            <HandoverQr reservationId={reservation.id} />
+          </div>
         </section>
       )}
 

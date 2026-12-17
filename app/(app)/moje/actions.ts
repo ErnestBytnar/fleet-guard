@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
+import { handoverQrDataUrl } from "@/lib/handover/qr";
 import { dbErrorMessage } from "@/lib/reservations/errors";
 import { OdometerInput } from "@/lib/reservations/input";
 import { runRules } from "@/lib/rules/engine";
@@ -59,6 +60,23 @@ export async function checkOut(_prev: ActionState, formData: FormData): Promise<
 
 export async function checkIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return odometerAction("check_in", formData);
+}
+
+// Kod QR do wydania przez admina (D-043). Baza tworzy token tylko dla osoby z rezerwacji i tylko w oknie odbioru;
+// nowy kod unieważnia poprzedni. Token nie trafia do logów.
+export type QrState = { error: string } | { qr: string } | null;
+
+export async function showHandoverQr(_prev: QrState, formData: FormData): Promise<QrState> {
+  const checked = await guard(formData.get("reservationId"));
+  if (!checked || "error" in checked) return checked;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("issue_handover_token", { p_reservation_id: checked.id });
+  const token = z.string().regex(/^[0-9a-f]{64}$/).safeParse(data);
+  if (error || !token.success) {
+    console.warn("reservations: issue_handover_token failed", { code: error?.code ?? "parse" });
+    return { error: dbErrorMessage(error?.code) };
+  }
+  return { qr: await handoverQrDataUrl(token.data) };
 }
 
 export async function cancelReservation(_prev: ActionState, formData: FormData): Promise<ActionState> {

@@ -31,6 +31,8 @@ const MESSAGES: Record<string, string> = {
   FG025: "Stan licznika jest wyższy niż odczyt zapisany później. Skontaktuj się z administratorem floty.",
   // FG030: wiersz importu CSV odrzucony; funkcja łapie go sama i zwraca w raporcie z numerem linii, więc tu tylko
   // na wypadek, gdyby wyjątek kiedyś wyszedł poza nią.
+  FG026: "Kod już użyty: auto z tej rezerwacji zostało wydane.",
+  FG027: "Kod jest nieważny. Poproś o pokazanie aktualnego kodu.",
   FG030: "Wiersz pliku ma błędne dane. Sprawdź plik i wgraj go ponownie.",
   "22023": "Sprawdź wpisane wartości.",
   "23505": "Auto nie zostało jeszcze zwrócone po poprzedniej rezerwacji. Skontaktuj się z administratorem floty.",
