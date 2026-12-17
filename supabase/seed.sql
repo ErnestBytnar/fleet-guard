@@ -16,6 +16,13 @@ insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l
 
 insert into public.fuel_cards (vehicle_id, last4) values ('10000000-0000-4000-8000-000000000001', '4417');
 
+-- Dane do /auta i raportu kosztów (D-044): typ nadwozia, cena paliwa lub energii, zużycie Tesli [Z]. Norma spalania
+-- aut spalinowych bez zmian (czytają ją R-01 i R-03; Octavia 6,5 l z zadania).
+update public.vehicles set body_type = 'kombi',     fuel_price_pln = 6.10 where plate = 'RZ 1234A';
+update public.vehicles set body_type = 'sedan',     fuel_price_pln = 6.10 where plate = 'RZ 2345B';
+update public.vehicles set body_type = 'hatchback', fuel_price_pln = 6.10 where plate = 'RZ 3456C';
+update public.vehicles set body_type = 'sedan',     fuel_price_pln = 0.80, energy_kwh_100km = 15.0 where plate = 'RZ 7777E';
+
 -- Miejsce postoju aut (D-042) [Z]: parking firmy w Rzeszowie, te same współrzędne co ładowarka firmowa w atrapie
 -- Tessie (lib/tessie/mock-data.ts). To stałe miejsce odbioru auta, nie położenie z Tessie.
 update public.vehicles set parking_lat = 50.0413, parking_lng = 21.999, parking_label = 'Parking firmy, Rzeszów'
