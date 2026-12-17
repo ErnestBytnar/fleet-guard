@@ -16,6 +16,17 @@ insert into public.vehicles (id, plate, name, kind, tank_capacity_l, fuel_norm_l
 
 insert into public.fuel_cards (vehicle_id, last4) values ('10000000-0000-4000-8000-000000000001', '4417');
 
+-- Miejsce postoju aut (D-042) [Z]: parking firmy w Rzeszowie, te same współrzędne co ładowarka firmowa w atrapie
+-- Tessie (lib/tessie/mock-data.ts). To stałe miejsce odbioru auta, nie położenie z Tessie.
+update public.vehicles set parking_lat = 50.0413, parking_lng = 21.999, parking_label = 'Parking firmy, Rzeszów'
+ where kind = 'ice';
+update public.vehicles set parking_lat = 50.0413, parking_lng = 21.999, parking_label = 'Parking firmy, Rzeszów (przy ładowarce)'
+ where kind = 'ev';
+
+-- Lista celów rezerwacji (D-042): cele z tabeli rezerwacji w treści zadania.
+insert into public.reservation_purposes (name) values
+  ('Klient w Tarnowie'), ('Klient w Rzeszowie'), ('Oddział firmy'), ('Urząd w Rzeszowie');
+
 -- =====================================================================================================================
 -- Dane z tabel treści zadania (F6). Te same identyfikatory i wartości co tests/golden/task-data.ts: test golden
 -- liczy alerty z danych w pamięci, a test API (tests/api/rules-engine.test.ts) z tej bazy; oba muszą dać to samo.

@@ -7,6 +7,7 @@
 -- (Toyota Corolla RZ 2345B, Skoda Fabia RZ 3456C) to te same dane wymyślone co w lokalnym seedzie [Z]: nazwa,
 -- numer, bak i norma. Po poznaniu prawdziwych danych firmy admin poprawia je w panelu (zmiana jest w dzienniku).
 -- VIN Tesli dochodzi z integracją Tessie (F7). Id nadaje baza (gen_random_uuid, UUID v4).
+-- Wymaga migracji D-042 (miejsce postoju, lista celów).
 
 begin;
 
@@ -24,8 +25,20 @@ insert into public.fuel_cards (vehicle_id, last4)
 select v.id, '4417' from public.vehicles v where v.plate = 'RZ 1234A'
 on conflict (vehicle_id, last4) do nothing;
 
+-- Miejsce postoju (D-042) [Z]: parking firmy w Rzeszowie. Ustawiamy tylko, gdy admin nie wpisał jeszcze swojego,
+-- więc drugie uruchomienie niczego nie nadpisuje. Prawdziwe współrzędne parkingu admin poprawia później.
+update public.vehicles set parking_lat = 50.0413, parking_lng = 21.999, parking_label = 'Parking firmy, Rzeszów'
+ where plate in ('RZ 1234A', 'RZ 2345B', 'RZ 3456C') and parking_lat is null;
+update public.vehicles set parking_lat = 50.0413, parking_lng = 21.999, parking_label = 'Parking firmy, Rzeszów (przy ładowarce)'
+ where plate = 'RZ 7777E' and parking_lat is null;
+
+-- Lista celów rezerwacji (D-042): cele z treści zadania. Duplikat (bez względu na wielkość liter) pomijamy.
+insert into public.reservation_purposes (name) values
+  ('Klient w Tarnowie'), ('Klient w Rzeszowie'), ('Oddział firmy'), ('Urząd w Rzeszowie')
+on conflict ((lower(name))) do nothing;
+
 -- Kontrola: oczekiwane 4 auta (3 spalinowe, Tesla) i karta Octavii.
-select v.plate, v.name, v.kind, v.tank_capacity_l, v.fuel_norm_l_100km, v.is_active,
+select v.plate, v.name, v.kind, v.tank_capacity_l, v.fuel_norm_l_100km, v.is_active, v.parking_label,
        (select string_agg(c.last4, ', ') from public.fuel_cards c where c.vehicle_id = v.id) as cards
   from public.vehicles v
  order by v.kind, v.name;
