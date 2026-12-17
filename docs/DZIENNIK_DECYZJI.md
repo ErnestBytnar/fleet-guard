@@ -26,6 +26,23 @@
 
 ## Wpisy
 
+### D-045: Rodzaje raportu kosztów (wg osoby, wg auta, szczegóły użyć)
+- Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
+- Kontekst: polecenie: w /raporty wybór rodzaju raportu kosztów z istniejących danych, okres od–do, tabela i CSV
+  z wierszem SUMA; bez migracji i bez nowych danych.
+- Rozważane opcje: suma kosztu liczona z zsumowanych km w grupie (jak w D-044) albo koszt na użycie i suma użyć.
+- Decyzja: cztery widoki z tych samych danych: osoba i auto (D-044, domyślny), wg osoby, wg auta (szacunek wobec
+  tankowań kartą i różnica karta − szacunek), szczegóły użyć (licznik od–do: spalinowe z odczytów wydania i zwrotu,
+  Tesla z przejazdów przypisanych do rezerwacji). Jeden opis kolumn dla tabeli i CSV (UTF-8 z BOM, średnik, przecinek
+  dziesiętny, ochrona przed formułami), wiersz SUMA, nazwa pliku z rodzajem i okresem. Koszt liczony na użycie
+  i zaokrąglany do grosza, widoki sumują koszty użyć.
+- Dlaczego: ta sama suma w każdym widoku; tabela i CSV nie mogą się rozjechać; bez migracji.
+- Koszt / ryzyko: „Osoba i auto” może różnić się o grosz od wersji z D-044. Różnica karta − szacunek porównuje
+  tankowania według chwili transakcji z użyciami według chwili wydania, więc na granicy okresu może się przesunąć;
+  Tesla nie ma tankowań kartą (różnica ujemna). Widok „wg auta” obejmuje też auta z tankowaniem bez użycia.
+- Skąd pomysł: rodzaje raportów z polecenia; koszt na użycie i wspólny opis kolumn propozycja AI.
+- Ślad: commit `a0f9ef4` (`lib/reports/costs.ts`, `lib/reports/exports.ts`, `/raporty`); test:golden 9 alertów.
+
 ### D-044: Zarządzanie autami (/auta), zdjęcia w prywatnym buckecie, raport kosztów osoba × auto
 - Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
 - Kontekst: polecenie: ekran /auta dla admina (dane, zdjęcie, wyłączanie zamiast usuwania), zdjęcie i nadwozie
