@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass, inputClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { listImports, listTransactions } from "@/lib/fuel/queries";
-import { costPeriod, costReport } from "@/lib/reports/costs";
+import { COST_VIEW_LABELS, COST_VIEWS, costPeriod, costView, loadCostData, type CostCell, type CostView, type CostViewKind } from "@/lib/reports/costs";
 import { EXPORT_KINDS } from "@/lib/reports/exports";
 import { createClient } from "@/lib/supabase/server";
 import { addMonths, formatDateTime, isLocalMonth, monthBounds, warsawMonth } from "@/lib/time";
@@ -21,6 +21,7 @@ const Query = z.object({
   miesiac: z.string().refine(isLocalMonth).optional().catch(undefined),
   od: z.string().optional().catch(undefined),
   do: z.string().optional().catch(undefined),
+  widok: z.enum(COST_VIEWS).optional().catch(undefined),
 });
 
 const MONTH_NAMES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
@@ -44,7 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [transactions, imports, costs] = await Promise.all([
     listTransactions(supabase, from, to),
     listImports(supabase, 3),
-    "error" in period ? Promise.resolve(null) : costReport(supabase, period.start, period.end),
+    "error" in period ? Promise.resolve(null) : loadCostData(supabase, period.start, period.end),
   ]);
   const totalLiters = transactions.reduce((s, t) => s + t.liters, 0);
   const totalAmount = transactions.reduce((s, t) => s + t.amountPln, 0);
@@ -174,7 +175,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <CostsSection period={period} costs={costs} month={query.miesiac} />
+      <CostsSection period={period} view={costs ? costView(query.widok ?? "osoba-auto", costs) : null} kind={query.widok ?? "osoba-auto"} month={query.miesiac} />
 
       {imports.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -193,28 +194,46 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   );
 }
 
-// Raport kosztów (D-044): osoba × auto w okresie od–do, suma okresu, eksport CSV. Formularz GET działa bez JS.
+// Raporty kosztów (D-044, D-045): rodzaj raportu i okres od–do (formularz GET, działa bez JS), tabela z wierszem SUMA
+// i eksport CSV tego samego widoku.
+function cellText(cell: CostCell): string {
+  if (cell.kind === "text") return cell.value ?? "";
+  if (cell.kind === "date") return formatDateTime(cell.value);
+  if (cell.value == null) return "—";
+  return `${nf(cell.decimals).format(cell.value)}${cell.unit ? ` ${cell.unit}` : ""}`;
+}
+
 function CostsSection({
   period,
-  costs,
+  view,
+  kind,
   month,
 }: {
   period: ReturnType<typeof costPeriod>;
-  costs: Awaited<ReturnType<typeof costReport>> | null;
+  view: CostView | null;
+  kind: CostViewKind;
   month?: string;
 }) {
   const from = "error" in period ? "" : period.from;
   const to = "error" in period ? "" : period.to;
-  const unit = (kind: "ice" | "ev") => (kind === "ice" ? "l" : "kWh");
-  const money = (value: number | null) => (value == null ? "—" : `${nf(2).format(value)} zł`);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="costs-title">
       <div>
         <h2 id="costs-title" className="text-sm font-medium text-muted">Koszty przejazdów</h2>
         <p className="text-xs text-faint">Szacunek: km × spalanie auta na 100 km × cena. Rozliczenie kosztów, nie ocena jazdy.</p>
       </div>
-      <form method="get" action="/raporty" className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <form method="get" action="/raporty" className="grid grid-cols-2 gap-3 sm:grid-cols-[1.3fr_1fr_1fr_auto] sm:items-end">
         {month && <input type="hidden" name="miesiac" value={month} />}
+        <label className="col-span-2 flex flex-col gap-1.5 text-xs text-muted sm:col-span-1">
+          Rodzaj raportu
+          <select name="widok" defaultValue={kind} className={inputClass}>
+            {COST_VIEWS.map((v) => (
+              <option key={v} value={v}>
+                {COST_VIEW_LABELS[v]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted">
           Od
           <input type="date" name="od" defaultValue={from} required className={`${inputClass} tabular`} />
@@ -230,81 +249,51 @@ function CostsSection({
 
       {"error" in period ? (
         <Notice tone="warning" title={period.error} />
-      ) : !costs || costs.rows.length === 0 ? (
-        <p className="text-sm text-muted">Brak wydań aut w tym okresie.</p>
+      ) : !view || (view.rows.length === 0) ? (
+        <p className="text-sm text-muted">Brak danych w tym okresie.</p>
       ) : (
         <>
-          <ul className={`${cardClass} divide-y divide-line md:hidden`}>
-            {costs.rows.map((r) => (
-              <li key={`${r.person}|${r.plate}`} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
-                <span className="flex justify-between gap-3">
-                  <span className="truncate font-medium">{r.person}</span>
-                  <span className="tabular shrink-0">{money(r.cost)}</span>
-                </span>
-                <span className="text-muted">
-                  {r.vehicleName} · <span className="tabular">{r.uses}</span> {r.uses === 1 ? "użycie" : "użyć"} ·{" "}
-                  <span className="tabular">{nf(1).format(r.km)} km</span>
-                  {r.openUses > 0 && <span className="text-warn"> · {r.openUses} bez zwrotu</span>}
-                </span>
-              </li>
-            ))}
-            <li className="flex justify-between gap-3 bg-raised px-4 py-3 text-sm font-semibold">
-              <span>
-                Suma · <span className="tabular">{nf(1).format(costs.totalKm)} km</span>
-              </span>
-              <span className="tabular">{money(costs.totalCost)}</span>
-            </li>
-          </ul>
-          <div className={`${cardClass} hidden overflow-x-auto md:block`}>
+          <div className={`${cardClass} overflow-x-auto`}>
             <table className="w-full text-left text-sm">
               <thead className="bg-raised text-xs text-muted">
                 <tr>
-                  {["Osoba", "Auto", "Użycia", "Km", "Spalanie", "Cena", "Koszt"].map((h) => (
-                    <th key={h} scope="col" className="px-3 py-2 font-medium">
+                  {view.header.map((h, i) => (
+                    <th key={h} scope="col" className={`px-3 py-2 font-medium ${view.numeric[i] ? "text-right" : ""}`}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {costs.rows.map((r) => (
-                  <tr key={`${r.person}|${r.plate}`}>
-                    <td className="px-3 py-2">{r.person}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {r.vehicleName} <span className="font-mono text-xs text-faint">{r.plate}</span>
-                    </td>
-                    <td className="tabular px-3 py-2 text-right">
-                      {r.uses}
-                      {r.openUses > 0 && <span className="text-warn"> ({r.openUses} bez zwrotu)</span>}
-                    </td>
-                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">{nf(1).format(r.km)}</td>
-                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">
-                      {r.consumption == null ? "—" : `${nf(2).format(r.consumption)} ${unit(r.kind)}`}
-                    </td>
-                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">
-                      {r.price == null ? "—" : `${nf(2).format(r.price)} zł/${unit(r.kind)}`}
-                    </td>
-                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">{money(r.cost)}</td>
+                {view.rows.map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, i) => (
+                      <td key={i} className={`px-3 py-2 whitespace-nowrap ${view.numeric[i] ? "tabular text-right" : ""}`}>
+                        {cellText(cell)}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
               <tfoot className="bg-raised font-semibold">
                 <tr>
-                  <td className="px-3 py-2" colSpan={2}>
-                    Suma okresu
-                  </td>
-                  <td className="tabular px-3 py-2 text-right">{costs.totalUses}</td>
-                  <td className="tabular px-3 py-2 text-right whitespace-nowrap">{nf(1).format(costs.totalKm)}</td>
-                  <td colSpan={2} />
-                  <td className="tabular px-3 py-2 text-right whitespace-nowrap">{money(costs.totalCost)}</td>
+                  {view.total.map((cell, i) => (
+                    <td key={i} className={`px-3 py-2 whitespace-nowrap ${view.numeric[i] ? "tabular text-right" : ""}`}>
+                      {cell.kind === "num" && cell.value == null ? "" : cellText(cell)}
+                    </td>
+                  ))}
                 </tr>
               </tfoot>
             </table>
           </div>
-          {costs.missingData && <p className="text-xs text-warn">Część aut nie ma spalania albo ceny; ich koszt nie wchodzi do sumy (uzupełnij na /auta).</p>}
-          <p className="text-xs text-faint">Użycia bez zwrotu liczą się bez km. Ceny bieżące, bez historii zmian.</p>
-          <a href={`/raporty/eksport?rodzaj=koszty&od=${from}&do=${to}`} className={buttonClass({ variant: "secondary" })} download>
-            <DownloadIcon className="size-4" /> Koszty CSV
+          {view.notes.map((note) => (
+            <p key={note} className="text-xs text-faint">
+              {note}
+            </p>
+          ))}
+          <p className="text-xs text-faint">Ceny bieżące, bez historii zmian. Tabelę na telefonie przewiniesz w bok.</p>
+          <a href={`/raporty/eksport?rodzaj=koszty&widok=${kind}&od=${from}&do=${to}`} className={buttonClass({ variant: "secondary" })} download>
+            <DownloadIcon className="size-4" /> CSV: {COST_VIEW_LABELS[kind]}
           </a>
         </>
       )}

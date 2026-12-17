@@ -3,8 +3,8 @@ import { listAlerts } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
 import { csvResponse } from "@/lib/csv/export";
 import { listReservations, listTransactions } from "@/lib/fuel/queries";
-import { costPeriod, costReport } from "@/lib/reports/costs";
-import { alertsCsv, costsCsv, EXPORT_KINDS, reservationsCsv, transactionsCsv } from "@/lib/reports/exports";
+import { COST_VIEWS, costPeriod, costView, loadCostData } from "@/lib/reports/costs";
+import { alertsCsv, costViewCsv, EXPORT_KINDS, reservationsCsv, transactionsCsv } from "@/lib/reports/exports";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMonth, monthBounds } from "@/lib/time";
 
@@ -21,14 +21,16 @@ export async function GET(request: Request): Promise<Response> {
     return new Response("Brak uprawnień do eksportu.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   const params = Object.fromEntries(new URL(request.url).searchParams);
-  // D-044: koszty za okres od–do (daty lokalne), nie za miesiąc.
+  // D-044, D-045: koszty za okres od–do (daty lokalne), nie za miesiąc; widok: osoba-auto, osoba, auto, uzycia.
   if (params.rodzaj === "koszty") {
     const period = costPeriod(params.od, params.do, new Date());
+    const view = z.enum(COST_VIEWS).catch("osoba-auto").parse(params.widok);
     if ("error" in period) {
       return new Response("Niepoprawne parametry eksportu.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     const supabase = await createClient();
-    return csvResponse(`fleet-guard-koszty-${period.from}-${period.to}.csv`, costsCsv(await costReport(supabase, period.start, period.end)));
+    const data = await loadCostData(supabase, period.start, period.end);
+    return csvResponse(`fleet-guard-koszty-${view}-${period.from}-${period.to}.csv`, costViewCsv(costView(view, data)));
   }
   const query = Query.safeParse(params);
   if (!query.success) {

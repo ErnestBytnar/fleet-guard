@@ -2,78 +2,176 @@ import { z } from "zod";
 import type { createClient } from "@/lib/supabase/server";
 import { addDays, dayBounds, warsawDate } from "@/lib/time";
 
-// Raport kosztów przejazdów (D-044): osoba × auto w okresie od–do (daty lokalne, Europe/Warsaw). Szacunek:
-// km × spalanie/100 × cena; spalanie i cena to bieżące dane auta (bez historii cen). Km: auto spalinowe z licznika
-// przy wydaniu i zwrocie (różnica odczytów użycia), Tesla z przejazdów przypisanych do rezerwacji (Tessie).
-// Użycie należy do okresu po chwili wydania. Sesja użytkownika: dane czytają tylko admin i księgowość (RLS).
+// Raporty kosztów przejazdów (D-044, D-045) za okres od–do (daty lokalne, Europe/Warsaw). Szacunek na użycie:
+// km × spalanie/100 × cena, zaokrąglony do grosza; widoki sumują koszty użyć, więc suma jest ta sama w każdym.
+// Spalanie i cena to bieżące dane auta (bez historii cen). Km: auto spalinowe z licznika przy wydaniu i zwrocie,
+// Tesla z przejazdów przypisanych do rezerwacji (Tessie). Użycie należy do okresu po chwili wydania; tankowania
+// kartą po chwili transakcji. Sesja użytkownika: dane czytają tylko admin i księgowość (RLS).
 // To rozliczenie kosztów, nie ocena jazdy: koszt wynika z normy auta, a nie ze spalania osoby (D-044).
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export type CostUsage = {
-  userId: string;
-  person: string;
-  vehicle: { id: string; name: string; plate: string; kind: "ice" | "ev"; consumption: number | null; price: number | null };
-  km: number | null; // null: auto jeszcze nie wróciło (brak odczytu przy zwrocie)
-};
-
-export type CostRow = {
-  person: string;
-  vehicleName: string;
+export type CostVehicle = {
+  id: string;
+  name: string;
   plate: string;
   kind: "ice" | "ev";
-  uses: number;
-  openUses: number;
-  km: number;
-  consumption: number | null;
-  price: number | null;
-  cost: number | null; // null: auto bez spalania albo ceny
+  consumption: number | null; // l/100 km albo kWh/100 km
+  price: number | null; // zł/l albo zł/kWh
 };
 
-export type CostReport = { rows: CostRow[]; totalUses: number; totalKm: number; totalCost: number; missingData: boolean };
+export type CostUsage = {
+  usageId: string;
+  checkedOutAt: Date;
+  userId: string;
+  person: string;
+  vehicle: CostVehicle;
+  odoFrom: number | null;
+  odoTo: number | null;
+  km: number | null; // null: auto jeszcze nie wróciło
+  cost: number | null; // null: brak km, spalania albo ceny
+};
+
+export type CostData = { usages: CostUsage[]; vehicles: CostVehicle[]; cardPlnByVehicle: Map<string, number> };
 
 // Zaokrąglenie do grosza „połowa w górę” bez błędu binarnego (75,335 → 75,34, a nie 75,33).
 export function roundMoney(value: number): number {
   return Math.round(Number((value * 100).toPrecision(12))) / 100;
 }
+const roundKm = (value: number) => Math.round(Number((value * 10).toPrecision(12))) / 10;
 
-export function costOf(km: number, consumption: number | null, price: number | null): number | null {
-  return consumption == null || price == null ? null : roundMoney((km * consumption * price) / 100);
+export function costOf(km: number | null, consumption: number | null, price: number | null): number | null {
+  return km == null || consumption == null || price == null ? null : roundMoney((km * consumption * price) / 100);
 }
 
-// Czysta funkcja: zsumowanie użyć z różnych dni na osobę i auto, suma okresu.
-export function aggregateCosts(usages: CostUsage[]): CostReport {
-  const groups = new Map<string, CostRow>();
-  for (const u of usages) {
-    const key = `${u.userId}|${u.vehicle.id}`;
-    const row = groups.get(key) ?? {
-      person: u.person,
-      vehicleName: u.vehicle.name,
-      plate: u.vehicle.plate,
-      kind: u.vehicle.kind,
-      uses: 0,
-      openUses: 0,
-      km: 0,
-      consumption: u.vehicle.consumption,
-      price: u.vehicle.price,
-      cost: null,
+// ---------------------------------------------------------------------------------------------------------------------
+// Widoki: jeden opis kolumn dla tabeli i CSV
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const COST_VIEWS = ["osoba-auto", "osoba", "auto", "uzycia"] as const;
+export type CostViewKind = (typeof COST_VIEWS)[number];
+export const COST_VIEW_LABELS: Record<CostViewKind, string> = {
+  "osoba-auto": "Osoba i auto",
+  osoba: "Wg osoby",
+  auto: "Wg auta",
+  uzycia: "Szczegóły użyć",
+};
+
+export type CostCell =
+  | { kind: "text"; value: string | null }
+  | { kind: "num"; value: number | null; decimals: number; unit?: string }
+  | { kind: "date"; value: Date };
+export type CostView = { kind: CostViewKind; header: string[]; numeric: boolean[]; rows: CostCell[][]; total: CostCell[]; notes: string[] };
+
+const text = (value: string | null): CostCell => ({ kind: "text", value });
+const n = (value: number | null, decimals: number, unit?: string): CostCell => ({ kind: "num", value, decimals, unit });
+const sum = (values: (number | null)[]) => values.reduce<number>((s, v) => s + (v ?? 0), 0);
+const unitOf = (v: CostVehicle) => (v.kind === "ice" ? "l" : "kWh");
+const byPl = (a: string, b: string) => a.localeCompare(b, "pl");
+
+function groupBy<K>(usages: CostUsage[], key: (u: CostUsage) => K): Map<K, CostUsage[]> {
+  const groups = new Map<K, CostUsage[]>();
+  for (const u of usages) groups.set(key(u), [...(groups.get(key(u)) ?? []), u]);
+  return groups;
+}
+
+function notesFor(usages: CostUsage[]): string[] {
+  const notes: string[] = [];
+  if (usages.some((u) => u.km == null)) notes.push("Użycia bez zwrotu auta liczą się bez km i kosztu.");
+  if (usages.some((u) => u.km != null && u.cost == null)) notes.push("Część aut nie ma spalania albo ceny: ich koszt nie wchodzi do sumy (uzupełnij na /auta).");
+  return notes;
+}
+
+export function costView(kind: CostViewKind, data: CostData): CostView {
+  const { usages } = data;
+  const totalKm = roundKm(sum(usages.map((u) => u.km)));
+  const totalCost = roundMoney(sum(usages.map((u) => u.cost)));
+  const notes = notesFor(usages);
+
+  if (kind === "osoba") {
+    const rows = [...groupBy(usages, (u) => u.userId).values()]
+      .map((g) => ({ person: g[0]!.person, uses: g.length, km: roundKm(sum(g.map((u) => u.km))), cost: roundMoney(sum(g.map((u) => u.cost))) }))
+      .sort((a, b) => byPl(a.person, b.person));
+    return {
+      kind,
+      header: ["Osoba", "Liczba użyć", "Km", "Szacowany koszt zł"],
+      numeric: [false, true, true, true],
+      rows: rows.map((r) => [text(r.person), n(r.uses, 0), n(r.km, 1), n(r.cost, 2)]),
+      total: [text("SUMA"), n(usages.length, 0), n(totalKm, 1), n(totalCost, 2)],
+      notes,
     };
-    row.uses += 1;
-    if (u.km == null) row.openUses += 1;
-    else row.km += u.km;
-    groups.set(key, row);
   }
-  const rows = [...groups.values()]
-    .map((row) => ({ ...row, km: Math.round(row.km * 10) / 10, cost: costOf(row.km, row.consumption, row.price) }))
-    .sort((a, b) => a.person.localeCompare(b.person, "pl") || a.vehicleName.localeCompare(b.vehicleName, "pl"));
+
+  if (kind === "auto") {
+    // Wszystkie auta z użyciem albo tankowaniem w okresie: tankowanie bez użycia też jest kosztem.
+    const groups = groupBy(usages, (u) => u.vehicle.id);
+    const rows = data.vehicles
+      .filter((v) => groups.has(v.id) || data.cardPlnByVehicle.has(v.id))
+      .map((v) => {
+        const g = groups.get(v.id) ?? [];
+        const cost = roundMoney(sum(g.map((u) => u.cost)));
+        const card = roundMoney(data.cardPlnByVehicle.get(v.id) ?? 0);
+        return { v, uses: g.length, km: roundKm(sum(g.map((u) => u.km))), cost, card, diff: roundMoney(card - cost) };
+      })
+      .sort((a, b) => byPl(a.v.name, b.v.name));
+    const totalCard = roundMoney(sum(rows.map((r) => r.card)));
+    return {
+      kind,
+      header: ["Auto", "Nr rejestracyjny", "Liczba użyć", "Km", "Szacowany koszt zł", "Tankowania kartą zł", "Różnica zł (karta − szacunek)"],
+      numeric: [false, false, true, true, true, true, true],
+      rows: rows.map((r) => [text(r.v.name), text(r.v.plate), n(r.uses, 0), n(r.km, 1), n(r.cost, 2), n(r.card, 2), n(r.diff, 2)]),
+      total: [text("SUMA"), text(null), n(usages.length, 0), n(totalKm, 1), n(totalCost, 2), n(totalCard, 2), n(roundMoney(totalCard - totalCost), 2)],
+      notes: [...notes, "Tankowania kartą według chwili transakcji w okresie; Tesla ładuje się bez karty paliwowej."],
+    };
+  }
+
+  if (kind === "uzycia") {
+    const rows = [...usages].sort((a, b) => a.checkedOutAt.getTime() - b.checkedOutAt.getTime());
+    return {
+      kind,
+      header: ["Data wydania", "Osoba", "Auto", "Nr rejestracyjny", "Licznik od", "Licznik do", "Km", "Szacowany koszt zł"],
+      numeric: [false, false, false, false, true, true, true, true],
+      rows: rows.map((u) => [
+        { kind: "date", value: u.checkedOutAt },
+        text(u.person),
+        text(u.vehicle.name),
+        text(u.vehicle.plate),
+        n(u.odoFrom, 1),
+        n(u.odoTo, 1),
+        n(u.km, 1),
+        n(u.cost, 2),
+      ]),
+      total: [text("SUMA"), text(null), text(null), text(null), n(null, 1), n(null, 1), n(totalKm, 1), n(totalCost, 2)],
+      notes,
+    };
+  }
+
+  // osoba-auto (D-044)
+  const rows = [...groupBy(usages, (u) => `${u.userId}|${u.vehicle.id}`).values()]
+    .map((g) => ({ person: g[0]!.person, v: g[0]!.vehicle, uses: g.length, km: roundKm(sum(g.map((u) => u.km))), cost: roundMoney(sum(g.map((u) => u.cost))) }))
+    .sort((a, b) => byPl(a.person, b.person) || byPl(a.v.name, b.v.name));
   return {
-    rows,
-    totalUses: rows.reduce((s, r) => s + r.uses, 0),
-    totalKm: Math.round(rows.reduce((s, r) => s + r.km, 0) * 10) / 10,
-    totalCost: roundMoney(rows.reduce((s, r) => s + (r.cost ?? 0), 0)), // suma zaokrąglonych wierszy: zgadza się z tabelą
-    missingData: rows.some((r) => r.cost == null && r.km > 0),
+    kind,
+    header: ["Osoba", "Auto", "Nr rejestracyjny", "Liczba użyć", "Km", "Spalanie na 100 km", "Cena zł za jednostkę", "Szacowany koszt zł"],
+    numeric: [false, false, false, true, true, true, true, true],
+    rows: rows.map((r) => [
+      text(r.person),
+      text(r.v.name),
+      text(r.v.plate),
+      n(r.uses, 0),
+      n(r.km, 1),
+      n(r.v.consumption, 2, unitOf(r.v)),
+      n(r.v.price, 2, `zł/${unitOf(r.v)}`),
+      n(r.cost, 2),
+    ]),
+    total: [text("SUMA"), text(null), text(null), n(usages.length, 0), n(totalKm, 1), n(null, 2), n(null, 2), n(totalCost, 2)],
+    notes,
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Okres
+// ---------------------------------------------------------------------------------------------------------------------
 
 // Okres z parametrów URL: domyślnie od początku bieżącego miesiąca do dziś; najwyżej 366 dni.
 const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -97,31 +195,33 @@ export function costPeriod(fromRaw: unknown, toRaw: unknown, now: Date): CostPer
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Dane z bazy
+// ---------------------------------------------------------------------------------------------------------------------
+
 const num = z.union([z.number(), z.string()]).transform(Number);
+const VehicleRow = z.object({
+  id: z.guid(),
+  name: z.string(),
+  plate: z.string(),
+  kind: z.enum(["ice", "ev"]),
+  fuel_norm_l_100km: num.nullable(),
+  energy_kwh_100km: num.nullable(),
+  fuel_price_pln: num.nullable(),
+});
 const person = z
   .object({ display_name: z.string().nullable(), email: z.string() })
   .nullable()
-  .transform((p) => (p ? (p.display_name?.trim() || p.email) : "konto usunięte"));
+  .transform((p) => (p ? p.display_name?.trim() || p.email : "konto usunięte"));
 const UsageRow = z.object({
   id: z.guid(),
-  reservation: z.object({
-    id: z.guid(),
-    user_id: z.guid(),
-    person,
-    vehicle: z.object({
-      id: z.guid(),
-      name: z.string(),
-      plate: z.string(),
-      kind: z.enum(["ice", "ev"]),
-      fuel_norm_l_100km: num.nullable(),
-      energy_kwh_100km: num.nullable(),
-      fuel_price_pln: num.nullable(),
-    }),
-  }),
-  readings: z.array(z.object({ km: num, voided_at: z.string().nullable() })),
+  checked_out_at: z.string(),
   checked_in_at: z.string().nullable(),
+  readings: z.array(z.object({ km: num, voided_at: z.string().nullable() })),
+  reservation: z.object({ id: z.guid(), user_id: z.guid(), person, vehicle_id: z.guid() }),
 });
-const DriveRow = z.object({ reservation_id: z.guid(), distance_km: num });
+const DriveRow = z.object({ reservation_id: z.guid(), distance_km: num, odometer_start_km: num.nullable(), odometer_end_km: num.nullable() });
+const CardRow = z.object({ vehicle_id: z.guid(), amount_pln: num });
 
 const PAGE = 1000;
 const MAX_ROWS = 50_000;
@@ -131,70 +231,110 @@ function fail(what: string, error: { code?: string } | null): never {
   throw new Error(`Nie udało się pobrać danych (${what}).`);
 }
 
-export async function loadCostUsages(supabase: Supabase, start: Date, end: Date): Promise<CostUsage[]> {
-  const rows: z.infer<typeof UsageRow>[] = [];
+async function paged<T>(what: string, schema: z.ZodType<T>, query: (a: number, b: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
   for (let offset = 0; ; offset += PAGE) {
-    if (offset >= MAX_ROWS) fail("usages: ponad limit raportu", null);
-    const { data, error } = await supabase
-      .from("vehicle_usages")
-      .select(
-        "id, checked_in_at, readings:odometer_readings(km, voided_at), " +
-          "reservation:reservations!inner(id, user_id, person:profiles!reservations_user_id_fkey(display_name, email), " +
-          "vehicle:vehicles!inner(id, name, plate, kind, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln))",
-      )
-      .gte("checked_out_at", start.toISOString())
-      .lt("checked_out_at", end.toISOString())
-      .order("checked_out_at")
-      .order("id")
-      .range(offset, offset + PAGE - 1);
-    if (error) fail("usages", error);
-    const parsed = z.array(UsageRow).safeParse(data);
-    if (!parsed.success) fail("usages", null);
-    rows.push(...parsed.data);
-    if (parsed.data.length < PAGE) break;
+    if (offset >= MAX_ROWS) fail(`${what}: ponad limit raportu`, null);
+    const { data, error } = await query(offset, offset + PAGE - 1);
+    if (error) fail(what, error);
+    const parsed = z.array(schema).safeParse(data);
+    if (!parsed.success) fail(what, null);
+    out.push(...parsed.data);
+    if (parsed.data.length < PAGE) return out;
   }
+}
 
-  // Tesla: km z przejazdów przypisanych do rezerwacji (tesla_drives.reservation_id, synchronizacja Tessie).
-  const evReservations = rows.filter((r) => r.reservation.vehicle.kind === "ev").map((r) => r.reservation.id);
-  const driveKm = new Map<string, number>();
+export async function loadCostData(supabase: Supabase, start: Date, end: Date): Promise<CostData> {
+  const [vehicleRows, usageRows, cardRows] = await Promise.all([
+    paged("vehicles", VehicleRow, (a, b) =>
+      supabase.from("vehicles").select("id, name, plate, kind, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln").order("id").range(a, b),
+    ),
+    paged("usages", UsageRow, (a, b) =>
+      supabase
+        .from("vehicle_usages")
+        .select(
+          "id, checked_out_at, checked_in_at, readings:odometer_readings(km, voided_at), " +
+            "reservation:reservations!inner(id, user_id, vehicle_id, person:profiles!reservations_user_id_fkey(display_name, email))",
+        )
+        .gte("checked_out_at", start.toISOString())
+        .lt("checked_out_at", end.toISOString())
+        .order("checked_out_at")
+        .order("id")
+        .range(a, b),
+    ),
+    paged("fuel transactions", CardRow, (a, b) =>
+      supabase
+        .from("fuel_transactions")
+        .select("vehicle_id, amount_pln")
+        .gte("occurred_at", start.toISOString())
+        .lt("occurred_at", end.toISOString())
+        .order("id")
+        .range(a, b),
+    ),
+  ]);
+
+  const vehicles: CostVehicle[] = vehicleRows.map((v) => ({
+    id: v.id,
+    name: v.name,
+    plate: v.plate,
+    kind: v.kind,
+    consumption: v.kind === "ice" ? v.fuel_norm_l_100km : v.energy_kwh_100km,
+    price: v.fuel_price_pln,
+  }));
+  const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+
+  // Tesla: km i licznik z przejazdów przypisanych do rezerwacji (tesla_drives.reservation_id).
+  const evReservations = usageRows.filter((u) => vehicleById.get(u.reservation.vehicle_id)?.kind === "ev").map((u) => u.reservation.id);
+  const drives = new Map<string, z.infer<typeof DriveRow>[]>();
   for (let i = 0; i < evReservations.length; i += 200) {
     const { data, error } = await supabase
       .from("tesla_drives")
-      .select("reservation_id, distance_km")
+      .select("reservation_id, distance_km, odometer_start_km, odometer_end_km")
       .in("reservation_id", evReservations.slice(i, i + 200))
       .limit(MAX_ROWS);
     if (error) fail("drives", error);
     const parsed = z.array(DriveRow).safeParse(data);
     if (!parsed.success) fail("drives", null);
-    for (const d of parsed.data) driveKm.set(d.reservation_id, (driveKm.get(d.reservation_id) ?? 0) + d.distance_km);
+    for (const d of parsed.data) drives.set(d.reservation_id, [...(drives.get(d.reservation_id) ?? []), d]);
   }
 
-  return rows.map((r) => {
-    const v = r.reservation.vehicle;
-    let km: number | null;
-    if (v.kind === "ev") {
-      km = r.checked_in_at || driveKm.has(r.reservation.id) ? (driveKm.get(r.reservation.id) ?? 0) : null;
-    } else {
-      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy): różnica skrajnych.
-      const kms = r.readings.filter((x) => !x.voided_at).map((x) => x.km);
-      km = r.checked_in_at && kms.length >= 2 ? Math.max(...kms) - Math.min(...kms) : null;
-    }
-    return {
-      userId: r.reservation.user_id,
-      person: r.reservation.person,
-      vehicle: {
-        id: v.id,
-        name: v.name,
-        plate: v.plate,
-        kind: v.kind,
-        consumption: v.kind === "ice" ? v.fuel_norm_l_100km : v.energy_kwh_100km,
-        price: v.fuel_price_pln,
-      },
-      km,
-    };
-  });
-}
+  const cardPlnByVehicle = new Map<string, number>();
+  for (const t of cardRows) cardPlnByVehicle.set(t.vehicle_id, (cardPlnByVehicle.get(t.vehicle_id) ?? 0) + t.amount_pln);
 
-export async function costReport(supabase: Supabase, start: Date, end: Date): Promise<CostReport> {
-  return aggregateCosts(await loadCostUsages(supabase, start, end));
+  const usages = usageRows.flatMap((u): CostUsage[] => {
+    const vehicle = vehicleById.get(u.reservation.vehicle_id);
+    if (!vehicle) return [];
+    let odoFrom: number | null = null;
+    let odoTo: number | null = null;
+    let km: number | null = null;
+    if (vehicle.kind === "ev") {
+      const ds = drives.get(u.reservation.id) ?? [];
+      const starts = ds.map((d) => d.odometer_start_km).filter((x): x is number => x != null);
+      const ends = ds.map((d) => d.odometer_end_km).filter((x): x is number => x != null);
+      odoFrom = starts.length ? Math.min(...starts) : null;
+      odoTo = ends.length ? Math.max(...ends) : null;
+      km = u.checked_in_at || ds.length ? roundKm(sum(ds.map((d) => d.distance_km))) : null;
+    } else {
+      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy).
+      const kms = u.readings.filter((r) => !r.voided_at).map((r) => r.km);
+      odoFrom = kms.length ? Math.min(...kms) : null;
+      odoTo = u.checked_in_at && kms.length >= 2 ? Math.max(...kms) : null;
+      km = odoFrom != null && odoTo != null ? roundKm(odoTo - odoFrom) : null;
+    }
+    return [
+      {
+        usageId: u.id,
+        checkedOutAt: new Date(u.checked_out_at),
+        userId: u.reservation.user_id,
+        person: u.reservation.person,
+        vehicle,
+        odoFrom,
+        odoTo,
+        km,
+        cost: costOf(km, vehicle.consumption, vehicle.price),
+      },
+    ];
+  });
+
+  return { usages, vehicles, cardPlnByVehicle };
 }
