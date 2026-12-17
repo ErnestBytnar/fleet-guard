@@ -26,6 +26,33 @@
 
 ## Wpisy
 
+### D-044: Zarządzanie autami (/auta), zdjęcia w prywatnym buckecie, raport kosztów osoba × auto
+- Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
+- Kontekst: polecenie: ekran /auta dla admina (dane, zdjęcie, wyłączanie zamiast usuwania), zdjęcie i nadwozie
+  w formularzu rezerwacji, raport kosztów osoba × auto za okres z sumą i CSV. Raport „na osobę” odchodzi od analizy
+  (§ „Celowo nie budujemy”: statystyki „na osobę”, profilowanie). „Spalanie na 100 km” auta spalinowego to już
+  `fuel_norm_l_100km`, z której liczą R-01 i R-03.
+- Rozważane opcje: raport osoba × auto albo tylko na auto; spalanie do kosztów w tej samej kolumnie co norma reguł
+  albo w osobnej.
+- Decyzja: raport osoba × auto (admin i księgowość), opisany na /prywatnosc jako rozliczenie kosztów, nie ocena
+  jazdy; jedna kolumna spalania (spalinowe: norma reguł; elektryczne: nowa `energy_kwh_100km`). Nowe kolumny
+  `vehicles`: `body_type` (enum), `fuel_price_pln` (> 0), `photo_path` (format `<auto>/<uuid>.<ext>`); admin może
+  zmienić numer rejestracyjny, rodzaju napędu nie zmienia nikt. Dezaktywacja odrzucona przy przyszłej albo trwającej
+  rezerwacji lub wydanym aucie (trigger, FG031); rezerwację wyłączonego auta odrzuca już RLS (D5 z F3). Zdjęcia:
+  prywatny bucket `vehicle-photos` (3 MB, JPG/PNG/WebP), odczyt przez podpisane URL (1 h) dla aktywnych członków,
+  zapis i usuwanie tylko admin; akcja rozpoznaje typ po nagłówku pliku. Koszt: km × spalanie/100 × cena, zaokrąglony
+  do grosza na wiersz, suma z wierszy; km spalinowych z odczytów wydania i zwrotu, Tesli z `tesla_drives.reservation_id`;
+  użycie w okresie po chwili wydania.
+- Dlaczego: koszt wynika z kilometrów i normy auta, a nie z zachowania osoby, a rozliczenie kosztów na pracownika to
+  cel biznesowy; jedna liczba spalania zamiast dwóch, które mogą się rozjechać (golden bez zmian: Octavia 6,5 l).
+- Koszt / ryzyko: edycja spalania auta spalinowego na /auta zmienia progi R-01 i R-03 dla tego auta (dane, nie stałe
+  reguł; zmiana w dzienniku). Ceny bez historii: zmiana ceny przelicza też raport za przeszłe okresy. Raport na osobę
+  to dane osobowe w zestawieniu (dostęp: admin i księgowość). Link do /auta jest w skrótach admina na stronie alertów
+  (dolny pasek ma już 5 pozycji).
+- Skąd pomysł: funkcja z polecenia; warianty raportu i spalania propozycja AI przyjęta; rozpoznawanie typu po
+  nagłówku i bucket w migracji (warunkowo, bez Storage w CI) propozycja AI.
+- Ślad: migracja `20261217133643_d044_vehicle_admin_photos_costs`; pgTAP `vehicles_admin_d044`; golden 9 alertów.
+
 ### D-043: Wydanie auta przez kod QR (dodatkowa droga, wydaje admin)
 - Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
 - Kontekst: polecenie: w „Moje” kod QR z linkiem `/wydanie/<token>`, który admin skanuje i wydaje auto tą samą

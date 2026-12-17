@@ -41,8 +41,9 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem; przy odbiorze także kod QR do wydania przez admina (D-043) (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
 | `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
 | `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
-| `/raporty` | admin, księgowość | miesiąc, podsumowanie, transakcje z osobą z rezerwacji albo „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów |
+| `/raporty` | admin, księgowość | miesiąc, podsumowanie, transakcje z osobą z rezerwacji albo „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów; koszty przejazdów osoba × auto za okres od–do z sumą i CSV (D-044) |
 | `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
+| `/auta` | admin | lista aut ze zdjęciem; dodawanie i edycja (numer, marka i model, nadwozie, rodzaj, bak, spalanie, cena, zdjęcie w prywatnym buckecie); wyłączanie zamiast usuwania, odrzucone przy przyszłej rezerwacji (D-044). Skrót na stronie alertów |
 | `/wydanie/<token>` | admin | ekran po zeskanowaniu kodu QR z „Moje” (D-043): osoba, auto, okres, stan licznika i „Wydaj auto” (ta sama logika co samodzielny odbiór); kod jednorazowy, użyty pokazuje „Kod już użyty” |
 | `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
 | `/tessie` | admin | „Synchronizuj teraz” i historia synchronizacji |
@@ -306,6 +307,11 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
+- **Raport kosztów osoba × auto** (D-044; analiza: „Celowo nie budujemy: rankingów i statystyk na osobę”).
+  - Co zmieniłem: w /raporty (admin i księgowość) koszt przejazdów na osobę i auto za okres: km × norma spalania auta
+    × cena, z sumą okresu i eksportem CSV. Opis na /prywatnosc.
+  - Dlaczego: rozliczenie kosztów przejazdów na pracownika. Koszt wynika z kilometrów i normy auta, a nie ze
+    spalania osoby, więc raport nie ocenia stylu jazdy. Koszt: zestawienie danych osobowych dla dwóch ról.
 - **Mapa miejsca postoju i wspólna lista celów** (D-042; analiza: „Celowo nie budujemy: lokalizacji i map”, cel jako
   wolny tekst).
   - Co zmieniłem: cel wybiera się z listy wspólnej dla wszystkich (kilka naraz, zapis po przecinku w tej samej

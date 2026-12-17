@@ -219,3 +219,23 @@ Jedna migracja, zgodna wstecz (`check_out` ma tę samą sygnaturę, uprawnienia 
    z osobą, autem i okresem → licznik → „Wydaj auto”; ponowne zeskanowanie → „Kod już użyty”; pracownik otwierający
    link → „Ten kod skanuje administrator floty”.
 
+## Wdrożenie D-044 (/auta, zdjęcia aut, raport kosztów)
+
+Jedna migracja, zgodna wstecz (stara wersja aplikacji nie czyta nowych kolumn; nowy trigger odrzuca tylko
+wyłączenie auta z przyszłą albo trwającą rezerwacją):
+- `20261217133643_d044_vehicle_admin_photos_costs`: typ `vehicle_body_type`; kolumny `body_type`, `energy_kwh_100km`,
+  `fuel_price_pln`, `photo_path` w `vehicles` (INSERT i UPDATE dla `authenticated`, w tym UPDATE `plate`; zapis tylko
+  polityką admina); trigger `vehicles_deactivation_guard` (FG031); prywatny bucket `vehicle-photos` (3 MB,
+  JPG/PNG/WebP) i trzy polityki na `storage.objects` (odczyt: aktywny członek; zapis i usuwanie: admin).
+
+1. Lokalnie: `pnpm lint`, `pnpm typecheck`, `pnpm test:db`, `pnpm test:golden` (9 alertów).
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: dokładnie ta jedna migracja; potem bez `--dry-run`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+   wiersze `ok = true`, w tym „publiczne buckety Storage” = 0 (bucket `vehicle-photos` jest prywatny).
+4. SQL Editor: ponownie `supabase/prod-vehicles.sql` (idempotentny): uzupełnia puste typ nadwozia, cenę i zużycie
+   Tesli; kontrola pokazuje kolumny `body_type`, `energy_kwh_100km`, `fuel_price_pln`.
+5. `git push` na `main`.
+6. Sprawdzenie: Alerty → skrót „Auta” → edycja auta ze zdjęciem (JPG do 3 MB) → miniatura na liście i w formularzu
+   rezerwacji; „Wyłącz auto” przy aucie z przyszłą rezerwacją → komunikat; Raporty → „Koszty przejazdów” → okres →
+   tabela z sumą → „Koszty CSV”.
+
