@@ -83,9 +83,10 @@ function formFields(html, marker) {
   return fields;
 }
 
-async function submit(user, path, html, marker, values, files = {}) {
+async function submit(user, path, html, marker, values, files = {}, extra = []) {
   const fields = formFields(html, marker);
   for (const [k, v] of Object.entries(values)) fields.append(k, v);
+  for (const [k, v] of extra) fields.append(k, v); // pola z wieloma wartościami (np. kilka celów)
   for (const [k, f] of Object.entries(files)) fields.append(k, new Blob([f.content], { type: "text/csv" }), f.name);
   const t0 = performance.now();
   try {
@@ -219,6 +220,25 @@ try {
     vehicleId: tesla.id, start: "later", startDate: tomorrow, startTime: "08:00", duration: "4h", purpose: `Cel Jana ${run}`,
   });
   check(r2.status === 303, "Jan: Tesla jutro 08:00–12:00", r2);
+
+  // 6a. D-042: mapa miejsca postoju wybranego auta; cel wymagany; kilka celów i „Inne” (trafia na wspólną listę)
+  const otherPurpose = `Szkolenie e2e ${run}`;
+  const pm = await get(jan, `/rezerwuj?auto=${tesla.id}`);
+  check(pm.html.includes("Gdzie odebrać auto") && pm.html.includes("openstreetmap.org/export/embed.html"), "mapa miejsca postoju wybranego auta");
+  const noPurpose = await submit(jan, "/rezerwuj", pm.html, 'name="purpose"', {
+    vehicleId: tesla.id, start: "later", startDate: tomorrow, startTime: "14:00", duration: "2h",
+  });
+  check(noPurpose.status === 200 && text(noPurpose.html).includes("Wybierz cel wyjazdu"), "rezerwacja bez celu odrzucona", noPurpose);
+  const multi = await submit(jan, "/rezerwuj", pm.html, 'name="purpose"', {
+    vehicleId: tesla.id, start: "later", startDate: tomorrow, startTime: "14:00", duration: "2h",
+    purpose: "Oddział firmy", purposeOther: "1", purposeOtherText: `  ${otherPurpose.toUpperCase()}  `,
+  }, {}, [["purpose", "Klient w Tarnowie"]]);
+  check(multi.status === 303, "Jan: Tesla jutro 14:00, dwa cele i „Inne”", multi);
+  const saved = sql(`select purpose from public.reservations where user_id = '${jan.id}'
+                      and lower(period) = ('${tomorrow}'::date + time '14:00') at time zone 'Europe/Warsaw'`)[0];
+  check(saved?.purpose === `Oddział firmy, Klient w Tarnowie, ${otherPurpose.toUpperCase()}`, "cele zapisane po przecinku");
+  check(sql(`select count(*)::int as n from public.reservation_purposes where lower(name) = lower('${otherPurpose}')`)[0].n === 1, "„Inne” dopisane do wspólnej listy");
+  sql(`delete from public.reservation_purposes where name like 'SZKOLENIE E2E %'`);
   const pe = await get(ewa, "/rezerwuj");
   const clash = await submit(ewa, "/rezerwuj", pe.html, 'name="purpose"', {
     vehicleId: tesla.id, start: "later", startDate: tomorrow, startTime: "10:00", duration: "2h", purpose: "Urząd",
