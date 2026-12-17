@@ -178,3 +178,26 @@ Bez migracji: dwa skrypty do SQL Editora, opis w README („Dane demonstracyjne 
   bo migracje są zgodne wstecz.
 - **Baza:** migracji nie cofamy edycją ani `db reset` na produkcji. Błąd naprawia nowa migracja (najpierw test
   lokalnie), wysłana według kroków wyżej.
+
+## Wdrożenie D-042 (lista celów, miejsce postoju)
+
+Jedna migracja, zgodna wstecz (stara wersja aplikacji nie czyta nowych kolumn ani tabeli):
+- `20261217122823_d042_reservation_purposes_vehicle_parking`: tabela `reservation_purposes` z RLS (czyta członek,
+  dopisuje pracownik i admin, usuwa admin; trigger normalizacji i dziennika); kolumny `parking_lat`, `parking_lng`,
+  `parking_label` w `vehicles` (INSERT i UPDATE dla `authenticated`, zapis tylko polityką admina).
+
+1. Lokalnie zielono (krok 1 na górze) oraz `pnpm test:golden` (9 alertów).
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie tę jedną migrację;
+   potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+   wiersze `ok = true` (bez nowych wierszy; „tabele public bez RLS” = 0).
+4. SQL Editor: ponownie `supabase/prod-vehicles.sql` (idempotentny): ustawia parking firmy autom bez miejsca postoju
+   i dodaje cele z zadania; kontrola pokazuje kolumnę `parking_label`. Prawdziwe współrzędne parkingu: UPDATE
+   `parking_lat`, `parking_lng`, `parking_label` (zmiana w dzienniku).
+5. `git push` na `main`.
+6. Sprawdzenie aplikacji: `/rezerwuj` → wybór auta pokazuje mapę „Gdzie odebrać auto”; „Inne” z nowym celem →
+   po zapisaniu cel jest na liście; `curl -sI <adres aplikacji>/login`: CSP z `frame-src https://www.openstreetmap.org`.
+
+Usunięcie wpisu z listy celów (moderacja; ekranu nie ma): w SQL Editorze
+`delete from public.reservation_purposes where name = '<nazwa>';` (trafia do dziennika zmian). Rezerwacje z tym
+celem zostają bez zmian.

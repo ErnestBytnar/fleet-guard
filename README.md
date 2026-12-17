@@ -37,7 +37,7 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 
 | Ekran | Kto | Co |
 |---|---|---|
-| `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel → „Zarezerwuj”. Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
+| `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel (kilka z listy i „Inne”, D-042) → „Zarezerwuj”. Pod celem mapa „Gdzie odebrać auto” (stałe miejsce postoju wybranego auta, OpenStreetMap). Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
 | `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
 | `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
 | `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
@@ -305,6 +305,13 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
+- **Mapa miejsca postoju i wspólna lista celów** (D-042; analiza: „Celowo nie budujemy: lokalizacji i map”, cel jako
+  wolny tekst).
+  - Co zmieniłem: cel wybiera się z listy wspólnej dla wszystkich (kilka naraz, zapis po przecinku w tej samej
+    kolumnie), a cel z „Inne” dopisuje się do listy (ostrzeżenie pod polem; usuwa admin). Pod celem mapa
+    OpenStreetMap ze stałym miejscem postoju wybranego auta (`vehicles.parking_*`, ustawia admin).
+  - Dlaczego: szybszy wybór celu na telefonie i jasne miejsce odbioru auta. To miejsce firmy, nie położenie auta:
+    danych lokalizacyjnych z Tessie dalej nie zapisujemy (Z-14). Koszt: przeglądarka pobiera mapę z OSM (adres IP).
 - **Zasada anulowania rezerwacji: przeszłości nie da się zmienić** (D-039, D-040, D-041; analiza Z-05: anulować
   można także rozpoczętą, nieodebraną rezerwację, a admin rezerwuje bez progów, także wstecz).
   - Co zmieniłem: przez aplikację i REST zakończonej rezerwacji nikt, także admin, nie anuluje ani nie skraca;

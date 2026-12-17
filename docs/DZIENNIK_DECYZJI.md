@@ -26,6 +26,37 @@
 
 ## Wpisy
 
+### D-042: Cel rezerwacji z listy (wielokrotny wybór, „Inne”) i mapa miejsca postoju auta
+- Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
+- Kontekst: polecenie: cel jako lista wielokrotnego wyboru z „Inne” dopisywanym do wspólnej listy i widżet mapy
+  „Gdzie odebrać auto” pod celem. Mapa odchodzi od analizy (§ „Celowo nie budujemy: lokalizacji i map (RODO)”,
+  SECURITY.md „Co świadomie pominąłem”). Cel wpisany w „Inne” był dotąd widoczny tylko dla autora, admina
+  i księgowości, a na liście zobaczą go wszyscy.
+- Rozważane opcje: mapa: A) iframe OSM i link do pełnej mapy, B) tylko link (bez zapytań do OSM do kliknięcia),
+  C) bez mapy. „Inne”: A) ostrzeżenie pod polem i usuwanie wpisu przez admina, B) tylko ostrzeżenie, C) bez obu.
+  Zapis na listę: polityka INSERT dla sesji użytkownika (polecenie) albo trigger na rezerwacjach.
+- Decyzja: mapa A (iframe `loading=lazy`, bez Referer, bez dotyku, całość otwiera pełną mapę OSM); „Inne” A;
+  zapis przez akcję serwera sesją użytkownika po zapisaniu rezerwacji, z ograniczeniami w bazie. Tabela
+  `reservation_purposes` (RLS: czyta aktywny członek, dopisuje pracownik i admin, usuwa admin, nikt nie zmienia;
+  `created_by` nadaje baza, niewidoczne przez API; w dzienniku zmian). Nazwa: spacje normalizuje trigger, 3–80
+  znaków, bez przecinka i znaków sterujących, unikalna po `lower(name)`. Wybrane cele łączone „, ” w istniejącej
+  kolumnie `reservations.purpose` (≤ 200 znaków), więc reguły i raporty bez zmian. `vehicles`: `parking_lat`,
+  `parking_lng`, `parking_label` (wszystkie albo żadne), zmienia admin; seed i `prod-vehicles.sql`: parking firmy
+  w Rzeszowie [Z]. CSP: `frame-src https://www.openstreetmap.org`.
+- Dlaczego: stałe miejsce postoju auta firmy to nie dane osobowe ani położenie auta: z Tessie dalej nie zapisujemy
+  współrzędnych (Z-14 bez zmian, meta-testy tabel Tesli bez zmian). Ramka bez dotyku, bo na telefonie przeciąganie
+  przesuwałoby mapę zamiast strony. Zapis przez sesję użytkownika jak w poleceniu; granicą jest baza (RLS,
+  ograniczenia), nie akcja. Przecinek zakazany w nazwie, bo rozdziela cele w jednej kolumnie.
+- Koszt / ryzyko: przeglądarka pracownika przy wyborze auta pobiera mapę z openstreetmap.org (adres IP trafia do
+  OSM). Lista celów może rosnąć i zawierać wpisy, których autor nie powinien upubliczniać: łagodzi ostrzeżenie pod
+  polem i usuwanie przez admina (na razie SQL-em, bez ekranu). Pracownik może dopisać cel przez REST bez rezerwacji;
+  autor jest zapisany w `created_by` i w dzienniku. Wpis z „Inne” trafia do celu rezerwacji tak, jak go wpisano
+  (bez ujednolicenia z istniejącą pozycją listy).
+- Skąd pomysł: funkcja i zakres z polecenia; warianty mapy i „Inne” (ostrzeżenie, moderacja) propozycja AI przyjęta;
+  ramka bez dotyku, normalizacja w triggerze i zakaz przecinka propozycja AI.
+- Ślad: migracja `20261217122823_d042_reservation_purposes_vehicle_parking`; pgTAP `reservation_purposes_d042`;
+  unit `reservations/input` (composePurpose), `security/headers` (frame-src); e2e krok 6a.
+
 ### D-041: Rozpoczętą rezerwację tylko skracać; zwolnionej nie da się odebrać
 - Data: 2026-12-15 | Faza: 8 (po audycie) | Status: PRZYJĘTA
 - Kontekst: przegląd regresji D-040, potwierdzone na lokalnej bazie: 1) w oknie 30 min przed początkiem i w trakcie
