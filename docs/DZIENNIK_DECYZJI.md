@@ -26,6 +26,27 @@
 
 ## Wpisy
 
+### D-043: Wydanie auta przez kod QR (dodatkowa droga, wydaje admin)
+- Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
+- Kontekst: polecenie: w „Moje” kod QR z linkiem `/wydanie/<token>`, który admin skanuje i wydaje auto tą samą
+  logiką co dziś. Obecne `check_out` wydaje auto tylko osobie z rezerwacji, a auto spalinowe wymaga stanu licznika.
+- Rozważane opcje: QR jako jedyna droga albo dodatkowa; licznik wpisuje admin albo pracownik przed pokazaniem kodu;
+  token jawny (czyta tylko właściciel) albo tylko skrót SHA-256 z nowym kodem przy każdym pokazaniu.
+- Decyzja: QR jako dodatkowa droga (samodzielny odbiór bez zmian); licznik wpisuje admin na ekranie wydania; w bazie
+  tylko skrót tokenu (`private.handover_tokens`, bez dostępu ról API), nowy kod unieważnia poprzedni. Logika wydania
+  wyjęta do `private.check_out_core` i wspólna dla `check_out` i `check_out_by_token`; każde wydanie zużywa kod.
+  Funkcje `/rpc`: `issue_handover_token` (osoba z rezerwacji, tylko w oknie odbioru), `handover_preview`
+  i `check_out_by_token` (tylko admin). Kod powstaje po dotknięciu „Pokaż kod do wydania”, nie przy renderze strony.
+- Dlaczego: bez zmiany procesu z analizy (pracownik dalej odbiera sam w 30 s); wyciek tabeli nie daje działającego
+  kodu; jedna logika wydania zamiast kopii; kod nie unieważnia się w trakcie skanowania przez odświeżenie strony.
+- Koszt / ryzyko: token jest w ścieżce URL (historia przeglądarki, logi serwera i Vercela), ale jest jednorazowy,
+  ważny tylko w oknie odbioru i zastępowany nowym; strona wysyła `Referrer-Policy: no-referrer`. W `checked_out_by`
+  i w dzienniku autorem wydania jest admin. Niezalogowany admin po zeskanowaniu trafia na logowanie bez powrotu do
+  kodu (trzeba zeskanować ponownie). Nowa zależność: `qrcode`.
+- Skąd pomysł: funkcja z polecenia; warianty (dodatkowa droga, licznik u admina, skrót tokenu) propozycja AI przyjęta;
+  kod po dotknięciu i wspólna funkcja `check_out_core` propozycja AI.
+- Ślad: migracja `20261217124613_d043_handover_qr`; pgTAP `handover_qr_d043`, `meta_security` (lista dozwolonych).
+
 ### D-042: Cel rezerwacji z listy (wielokrotny wybór, „Inne”) i mapa miejsca postoju auta
 - Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
 - Kontekst: polecenie: cel jako lista wielokrotnego wyboru z „Inne” dopisywanym do wspólnej listy i widżet mapy

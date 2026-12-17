@@ -38,11 +38,12 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | Ekran | Kto | Co |
 |---|---|---|
 | `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel (kilka z listy i „Inne”, D-042) → „Zarezerwuj”. Pod celem mapa „Gdzie odebrać auto” (stałe miejsce postoju wybranego auta, OpenStreetMap). Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
-| `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
+| `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem; przy odbiorze także kod QR do wydania przez admina (D-043) (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
 | `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
 | `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
 | `/raporty` | admin, księgowość | miesiąc, podsumowanie, transakcje z osobą z rezerwacji albo „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów |
 | `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
+| `/wydanie/<token>` | admin | ekran po zeskanowaniu kodu QR z „Moje” (D-043): osoba, auto, okres, stan licznika i „Wydaj auto” (ta sama logika co samodzielny odbiór); kod jednorazowy, użyty pokazuje „Kod już użyty” |
 | `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
 | `/tessie` | admin | „Synchronizuj teraz” i historia synchronizacji |
 | `/uzytkownicy` | admin | zaproszenia z rolą (dodanie, unieważnienie, historia), zmiana roli i wyłączenie konta innej osoby (poza kontem startowym), lista domen (tylko odczyt) |

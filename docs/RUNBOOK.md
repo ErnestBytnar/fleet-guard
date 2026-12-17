@@ -201,3 +201,21 @@ Jedna migracja, zgodna wstecz (stara wersja aplikacji nie czyta nowych kolumn an
 Usunięcie wpisu z listy celów (moderacja; ekranu nie ma): w SQL Editorze
 `delete from public.reservation_purposes where name = '<nazwa>';` (trafia do dziennika zmian). Rezerwacje z tym
 celem zostają bez zmian.
+
+## Wdrożenie D-043 (wydanie auta przez kod QR)
+
+Jedna migracja, zgodna wstecz (`check_out` ma tę samą sygnaturę, uprawnienia i zachowanie; logika przeniesiona do
+`private.check_out_core`):
+- `20261217124613_d043_handover_qr`: tabela `private.handover_tokens` (RLS, bez uprawnień ról API); funkcje
+  `issue_handover_token(uuid)`, `handover_preview(text)`, `check_out_by_token(text, numeric)` (EXECUTE tylko
+  `authenticated`, rola sprawdzana w środku).
+
+1. Lokalnie: `pnpm lint`, `pnpm typecheck`, `pnpm test:db` (meta-test: trzy nowe funkcje na liście dozwolonych).
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: dokładnie ta jedna migracja; potem bez `--dry-run`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+   wiersze `ok = true`.
+4. `git push` na `main` (nowa zależność `qrcode`; Vercel instaluje ją z lockfile).
+5. Sprawdzenie: pracownik w oknie odbioru → „Pokaż kod do wydania (QR)”; admin skanuje telefonem → `/wydanie/…`
+   z osobą, autem i okresem → licznik → „Wydaj auto”; ponowne zeskanowanie → „Kod już użyty”; pracownik otwierający
+   link → „Ten kod skanuje administrator floty”.
+
