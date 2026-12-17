@@ -62,7 +62,7 @@ async function login(email) {
     },
   });
   await ssr.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
-  return { id: data.user.id, cookie: [...jar].map(([n, v]) => `${n}=${v}`).join("; ") };
+  return { id: data.user.id, cookie: [...jar].map(([n, v]) => `${n}=${v}`).join("; "), client };
 }
 
 async function get(user, path) {
@@ -137,6 +137,9 @@ function cleanup() {
   sql(`delete from public.odometer_readings where source = 'tesla_api' and usage_id is null
          and created_at in (select run_at from public.sync_runs where triggered_by in ${users})`);
   sql(`delete from public.sync_runs where triggered_by in ${users}`);
+  // D-043: kody QR rezerwacji kont demo (klucz obcy do rezerwacji i profili).
+  sql(`delete from private.handover_tokens where reservation_id in (select id from public.reservations where user_id in ${users})
+         or issued_by in ${users} or used_by in ${users}`);
   sql(`delete from public.reservations where user_id in ${users}`);
   sql(`delete from public.invitations where email like '%@demo-%.test' or invited_by in ${users} or revoked_by in ${users}`);
   sql(`delete from auth.users where email like '%@demo-%.test'`);
@@ -280,6 +283,44 @@ try {
   // 12. Import CSV (F5): admin wgrywa plik z błędem w linii 3 i formułą w nazwie stacji
   const admin = await login(`admin@${domain}`);
   sql(`update public.user_roles set role = 'admin' where user_id = '${admin.id}'`);
+
+  // 12a. D-043: wydanie przez kod QR. Ewa rezerwuje Corollę „teraz”, w „Moje” pokazuje kod; admin otwiera link,
+  // wpisuje licznik i wydaje auto; ponowne zeskanowanie: „Kod już użyty”. Pracownik i niezalogowany nie wydają.
+  const corolla = vehicles.find((v) => v.name === "Toyota Corolla");
+  const pq = await get(ewa, "/rezerwuj");
+  const rq = await submit(ewa, "/rezerwuj", pq.html, 'name="purpose"', {
+    vehicleId: corolla.id, start: "now", duration: "1h", purpose: "Oddział firmy",
+  });
+  const qrRes = /\/moje\/([0-9a-f-]{36})/.exec(rq.location ?? "")?.[1];
+  check(rq.status === 303 && qrRes, "QR: Ewa rezerwuje Corollę teraz", rq);
+  const qrDetail = await get(ewa, `/moje/${qrRes}`);
+  check(text(qrDetail.html).includes("Pokaż kod do wydania"), "QR: przycisk kodu przy rezerwacji do odebrania", qrDetail);
+  const shown = await submit(ewa, `/moje/${qrRes}`, qrDetail.html, "Pokaż kod do wydania", {});
+  check(shown.status === 200 && shown.html.includes('alt="Kod QR do wydania auta"') && shown.html.includes("data:image/svg+xml;base64,"),
+    `QR: kod SVG z serwera (${shown.ms} ms)`, shown);
+  // Token z tej samej funkcji co przycisk (obrazka QR nie dekodujemy); nowy kod unieważnia ten z obrazka.
+  const { data: qrToken, error: qrError } = await ewa.client.rpc("issue_handover_token", { p_reservation_id: qrRes });
+  check(!qrError && /^[0-9a-f]{64}$/.test(qrToken ?? ""), "QR: token 64 znaki hex");
+  const anonQr = await fetch(`${APP}/wydanie/${qrToken}`, { redirect: "manual" });
+  check(anonQr.status === 307 && anonQr.headers.get("location")?.includes("/login"), "QR: bez logowania przekierowanie do logowania");
+  const ewaQr = text((await get(ewa, `/wydanie/${qrToken}`)).html);
+  check(ewaQr.includes("Ten kod skanuje administrator floty") && !ewaQr.includes("Wydaj auto"), "QR: pracownik nie wydaje auta");
+  const adminQr = await get(admin, `/wydanie/${qrToken}`);
+  const adminQrText = text(adminQr.html);
+  check(adminQrText.includes("Do wydania") && adminQrText.includes("Toyota Corolla") && adminQrText.includes(`ewa@${domain}`) && adminQrText.includes("Wydaj auto"),
+    "QR: admin widzi osobę, auto i „Wydaj auto”", adminQr);
+  const noKm = await submit(admin, `/wydanie/${qrToken}`, adminQr.html, 'name="token"', { km: "" });
+  check(noKm.status === 200 && text(noKm.html).includes("Podaj stan licznika"), "QR: auto spalinowe bez licznika odrzucone", noKm);
+  const corollaKm = Math.ceil(Number(sql(`select coalesce(max(km), 0) as km from public.odometer_readings
+                                          where vehicle_id = '${corolla.id}' and voided_at is null`)[0].km)) + 5;
+  const handed = await submit(admin, `/wydanie/${qrToken}`, adminQr.html, 'name="token"', { km: String(corollaKm) });
+  check(handed.status === 303 && handed.location?.endsWith(`/wydanie/${qrToken}?wydano=1`), `QR: admin wydaje auto (${handed.ms} ms)`, handed);
+  check(text((await get(admin, `/wydanie/${qrToken}?wydano=1`)).html).includes("Auto wydane"), "QR: komunikat „Auto wydane”");
+  const qrDb = sql(`select r.status, u.checked_out_by from public.reservations r join public.vehicle_usages u on u.reservation_id = r.id
+                     where r.id = '${qrRes}'`)[0];
+  check(qrDb?.status === "in_use" && qrDb?.checked_out_by === admin.id, "QR: rezerwacja wydana, wydał admin");
+  check(text((await get(admin, `/wydanie/${qrToken}`)).html).includes("Kod już użyty"), "QR: ponowne zeskanowanie: „Kod już użyty”");
+  check(text((await get(admin, `/wydanie/${"0".repeat(64)}`)).html).includes("Kod jest nieważny"), "QR: nieznany kod: „Kod jest nieważny”");
   const card = String(9000 + Math.floor(Math.random() * 999));
   const when = new Date(Date.now() - 26 * 3_600_000);
   const iso = `${when.toISOString().slice(0, 16)}:00Z`;
