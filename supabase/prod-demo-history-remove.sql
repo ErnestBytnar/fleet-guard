@@ -38,6 +38,18 @@ select a.id from public.alerts a
                 and (a.dedupe_key like '%' || d.id::text || '%' or a.evidence::text like '%' || d.id::text || '%'))
     or exists (select 1 from public.alert_people p join hist_ids d on d.kind = 2 and d.id = p.user_id where p.alert_id = a.id);
 
+-- S-7: alert zamknięty przez admina (komentarz, decyzja) albo w toku nie znika po cichu razem z demo.
+do $$
+declare
+  v_count integer;
+begin
+  select count(*) into v_count from public.alerts a where a.id in (select id from hist_alerts) and a.status <> 'open';
+  if v_count > 0 then
+    raise exception 'Historia demo ma % alertów już obsłużonych (status inny niż otwarty). Sprawdź je przed usunięciem; nic nie zmieniono.', v_count;
+  end if;
+end;
+$$;
+
 delete from public.alert_people where alert_id in (select id from hist_alerts);
 delete from public.alerts where id in (select id from hist_alerts);
 

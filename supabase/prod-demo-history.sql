@@ -144,6 +144,18 @@ begin
      or exists (select 1 from public.tesla_drives d where d.external_id like 'demo-history-drive-%' and d.id::text not like 'd7000000-0000-4000-8000-%') then
     raise exception 'Tesla ma przejazdy sprzed listopada 2026 albo identyfikator przejazdu demo jest zajęty. Nic nie zmieniono.';
   end if;
+  -- S-6: prawdziwe tankowanie albo ładowanie tych aut sprzed listopada. Fikcyjna rezerwacja mogłaby je „pokryć”
+  -- i ukryć alert R-02 albo R-07/R-10 (tak samo jak przejazdy wyżej).
+  select count(*) into v_count from public.fuel_transactions t join hist_vehicles v on v.id = t.vehicle_id
+   where t.occurred_at < timestamptz '2026-10-31 00:00+01' and t.id::text not like 'd6000000-0000-4000-8000-%';
+  if v_count > 0 then
+    raise exception 'Auta mają % prawdziwych tankowań sprzed listopada 2026; historia demo mogłaby je pokryć. Nic nie zmieniono.', v_count;
+  end if;
+  select count(*) into v_count from public.tesla_charges c join hist_vehicles v on v.id = c.vehicle_id
+   where c.started_at < timestamptz '2026-10-31 00:00+01';
+  if v_count > 0 then
+    raise exception 'Tesla ma % prawdziwych ładowań sprzed listopada 2026; historia demo mogłaby je pokryć. Nic nie zmieniono.', v_count;
+  end if;
   if exists (select 1 from hist_sheet where km_out < 0) then
     raise exception 'Licznik auta jest za niski na historię dwóch miesięcy. Nic nie zmieniono.';
   end if;
