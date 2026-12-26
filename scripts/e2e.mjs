@@ -89,7 +89,7 @@ async function submit(user, path, html, marker, values, files = {}, extra = []) 
   const fields = formFields(html, marker);
   for (const [k, v] of Object.entries(values)) fields.append(k, v);
   for (const [k, v] of extra) fields.append(k, v); // pola z wieloma wartościami (np. kilka celów)
-  for (const [k, f] of Object.entries(files)) fields.append(k, new Blob([f.content], { type: "text/csv" }), f.name);
+  for (const [k, f] of Object.entries(files)) fields.append(k, new Blob([f.content], { type: f.type ?? "text/csv" }), f.name);
   const t0 = performance.now();
   try {
     const res = await fetch(APP + path, {
@@ -143,6 +143,10 @@ function cleanup() {
   sql(`delete from private.handover_tokens where reservation_id in (select id from public.reservations where user_id in ${users})
          or issued_by in ${users} or used_by in ${users}`);
   sql(`delete from public.reservations where user_id in ${users}`);
+  // Krok 16: auto dodane przez admina (numer „EE …”); karty i ceny auta, potem samo auto.
+  const e2eCars = `(select id from public.vehicles where plate like 'EE %' and name like 'E2E %')`;
+  sql(`delete from public.fuel_cards where vehicle_id in ${e2eCars}`);
+  sql(`delete from public.vehicles where id in ${e2eCars}`);
   sql(`delete from public.invitations where email like '%@demo-%.test' or invited_by in ${users} or revoked_by in ${users}`);
   sql(`delete from auth.users where email like '%@demo-%.test'`);
   sql(`delete from public.allowed_domains where domain like 'demo-%.test'`);
@@ -504,6 +508,116 @@ try {
     const r = await fetch(`${APP}/raporty/eksport?rodzaj=${rodzaj}&miesiac=${month}`, { headers: { cookie: jan.cookie } });
     check(r.status === 403, `pracownik: eksport ${rodzaj} odrzucony (${r.status})`);
   }
+
+  // 16. Admin (analiza stanu: F-2, F-3, F-6, ulepszenia 1, 3, 4, 8; D-046–D-049): nowe auto ze zdjęciem bez EXIF,
+  // karta, miejsce postoju, cena od dnia, wyłączenie zablokowane rezerwacją Jana, przeniesienie jej na inne auto
+  // z powodem, anulowanie, wyłączenie; ukrycie celu; naklejka QR; kod QR wygasły i zablokowany; powrót po logowaniu.
+  const carPlate = `EE ${run.slice(-5).toUpperCase()}`;
+  const carName = `E2E Fabia ${run}`;
+  const gpsJpeg = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    Buffer.from([0xff, 0xe1, 0x00, 0x1a]), Buffer.from("Exif\0\0GPS 50.0412 Pixel9", "latin1"),
+    Buffer.from([0xff, 0xdb, 0x00, 0x07, 0, 1, 2, 3, 4]),
+    Buffer.from([0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0xab, 0xcd, 0xff, 0xd9]),
+  ]);
+  const newCarPage = await get(admin, "/auta/nowe");
+  const created = await submit(admin, "/auta/nowe", newCarPage.html, 'name="plate"', {
+    plate: carPlate.toLowerCase(), name: carName, bodyType: "hatchback", kind: "ice", consumption: "5,4", price: "6,10", tank: "45",
+  }, { photo: { name: "auto.jpg", type: "image/jpeg", content: gpsJpeg } });
+  const carId = /\/auta\/([0-9a-f-]{36})\?zapisano=1$/.exec(created.location ?? "")?.[1];
+  check(created.status === 303 && Boolean(carId), "auta: nowe auto ze zdjęciem zapisane", created);
+  const photoPath = sql(`select photo_path from public.vehicles where id = '${carId}'`)[0]?.photo_path;
+  const photo = photoPath ? await admin.client.storage.from("vehicle-photos").download(photoPath) : { error: "brak" };
+  const photoBytes = photo.data ? Buffer.from(await photo.data.arrayBuffer()) : Buffer.alloc(0);
+  check(photoBytes.length > 0 && !photoBytes.includes("Exif") && !photoBytes.includes("50.0412"), "auta: zdjęcie w buckecie bez EXIF i współrzędnych");
+  check(sql(`select count(*)::int as n from public.vehicle_prices where vehicle_id = '${carId}'`)[0]?.n === 1, "auta: cena nowego auta w historii cen");
+  const carList = await get(admin, "/auta");
+  check(text(carList.html).includes(carName) && /niekompletne/.test(text(carList.html)), "auta: nowe auto bez karty i postoju „niekompletne”", carList);
+
+  let car = await get(admin, `/auta/${carId}`);
+  const cardAdd = await submit(admin, `/auta/${carId}`, car.html, 'name="last4"', { last4: "8123" });
+  check(cardAdd.status === 200 && sql(`select count(*)::int as n from public.fuel_cards where vehicle_id = '${carId}' and last4 = '8123' and is_active`)[0]?.n === 1, "auta: karta paliwowa dodana", cardAdd);
+  const parking = await submit(admin, `/auta/${carId}`, car.html, 'name="location"', {
+    label: "Parking e2e", location: "https://www.openstreetmap.org/?mlat=50.041187&mlon=21.999121#map=18/50.04/21.99",
+  });
+  const park = sql(`select parking_lat::text as lat, parking_label as label from public.vehicles where id = '${carId}'`)[0];
+  check(parking.status === 200 && park?.lat === "50.041187" && park?.label === "Parking e2e", "auta: miejsce postoju z linku OSM", parking);
+  const yesterday = sql(`select to_char((now() at time zone 'Europe/Warsaw')::date - 1, 'YYYY-MM-DD') as d`)[0].d;
+  const price = await submit(admin, `/auta/${carId}`, car.html, 'name="validFrom"', { price: "5,95", validFrom: yesterday });
+  check(price.status === 200 && sql(`select count(*)::int as n from public.vehicle_prices where vehicle_id = '${carId}'`)[0]?.n === 2, "auta: cena od wczoraj w historii", price);
+  const carItem = [...(await get(admin, "/auta")).html.matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)].map((m) => m[0]).find((li) => li.includes(carName)) ?? "";
+  check(carItem !== "" && !carItem.includes("niekompletne"), "auta: po karcie i postoju bez „niekompletne”");
+
+  // Jan rezerwuje nowe auto na jutro; wyłączenie auta zablokowane (FG031) z listą rezerwacji.
+  const janCarForm = await get(jan, `/rezerwuj?auto=${carId}`);
+  const janCar = await submit(jan, "/rezerwuj", janCarForm.html, 'name="purpose"', {
+    vehicleId: carId, start: "later", startDate: tomorrow, startTime: "15:00", duration: "2h", purpose: "Klient w Tarnowie",
+  });
+  const janCarRes = /\/moje\/([0-9a-f-]{36})/.exec(janCar.location ?? "")?.[1];
+  check(janCar.status === 303 && Boolean(janCarRes), "Jan: rezerwacja nowego auta na jutro", janCar);
+  car = await get(admin, `/auta/${carId}`);
+  check(/Aktywne rezerwacje \(\s*1\s*\)/.test(text(car.html)) && car.html.includes(`/rezerwacje/${janCarRes}`), "auta: lista rezerwacji blokujących wyłączenie", car);
+  const blocked = await submit(admin, `/auta/${carId}`, car.html, "Wyłącz auto", {});
+  check(blocked.status === 200 && text(blocked.html).includes("Przenieś albo anuluj"), "auta: wyłączenie z przyszłą rezerwacją odrzucone (FG031)", blocked);
+
+  // /rezerwacje: lista z filtrem auta, przeniesienie na Octavię z powodem (D-048), komunikat dla Jana.
+  const resList = await get(admin, `/rezerwacje?auto=${carId}`);
+  check(resList.status === 200 && resList.html.includes(`/rezerwacje/${janCarRes}`), "rezerwacje: lista admina z filtrem auta", resList);
+  const resPage = await get(admin, `/rezerwacje/${janCarRes}`);
+  const moveReason = `Auto e2e w serwisie ${run}`;
+  const badMove = await submit(admin, `/rezerwacje/${janCarRes}`, resPage.html, 'name="vehicleId"', {
+    vehicleId: octavia.id, startDate: tomorrow, startTime: "15:00", endDate: tomorrow, endTime: "17:00", reason: "krótko",
+  });
+  check(badMove.status === 200 && text(badMove.html).includes("co najmniej 10 znaków"), "rezerwacje: przeniesienie bez powodu odrzucone", badMove);
+  const moved = await submit(admin, `/rezerwacje/${janCarRes}`, resPage.html, 'name="vehicleId"', {
+    vehicleId: octavia.id, startDate: tomorrow, startTime: "15:00", endDate: tomorrow, endTime: "17:00", reason: moveReason,
+  });
+  const movedRow = sql(`select vehicle_id, correction_reason, corrected_by from public.reservations where id = '${janCarRes}'`)[0];
+  check(moved.status === 303 && movedRow?.vehicle_id === octavia.id && movedRow.correction_reason === moveReason && movedRow.corrected_by === admin.id,
+    "rezerwacje: admin przenosi rezerwację Jana na inne auto z powodem", moved);
+  check(text((await get(jan, `/moje/${janCarRes}`)).html).includes(moveReason), "Jan widzi powód zmiany w „Moje”");
+  const resPage2 = await get(admin, `/rezerwacje/${janCarRes}`);
+  const cancelled = await submit(admin, `/rezerwacje/${janCarRes}`, resPage2.html, "Anuluj rezerwację", { reason: "Jan na zwolnieniu lekarskim" });
+  check(cancelled.status === 303 && sql(`select status from public.reservations where id = '${janCarRes}'`)[0]?.status === "cancelled", "rezerwacje: admin anuluje z powodem", cancelled);
+  check((await get(jan, "/rezerwacje")).status === 307 && (await get(acc, `/rezerwacje/${janCarRes}`)).status === 307, "pracownik i księgowość: /rezerwacje przekierowuje");
+  car = await get(admin, `/auta/${carId}`);
+  const off2 = await submit(admin, `/auta/${carId}`, car.html, "Wyłącz auto", {});
+  check(off2.status === 303 && sql(`select is_active from public.vehicles where id = '${carId}'`)[0]?.is_active === false, "auta: wyłączenie po przeniesieniu rezerwacji", off2);
+
+  // /cele: admin ukrywa cel dopisany przez Jana; znika z formularza.
+  const hiddenPurpose = `Cel do ukrycia ${run}`;
+  const purposeId = psql(`insert into public.reservation_purposes (name) values ('${hiddenPurpose}') returning id`).split("\n")[0];
+  const cele = await get(admin, "/cele");
+  const hideForm = [...cele.html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(`value="${purposeId}"`) && f.includes('name="hidden"'));
+  const hidden = await submit(admin, "/cele", hideForm ?? "", 'name="hidden"', {});
+  check(Boolean(purposeId) && hidden.status < 400 && sql(`select hidden_at is not null as h from public.reservation_purposes where id = '${purposeId}'`)[0]?.h === true, "cele: admin ukrywa cel", hidden);
+  check(!text((await get(jan, "/rezerwuj")).html).includes(hiddenPurpose), "cele: ukryty cel znika z formularza");
+  sql(`delete from public.reservation_purposes where id = '${purposeId}'`);
+
+  // Naklejka QR (ulepszenie 8) i powrót po logowaniu (D-046).
+  const sticker = await get(admin, `/auta/${octavia.id}/naklejka`);
+  check(sticker.status === 200 && sticker.html.includes("data:image/svg+xml;base64,") && text(sticker.html).includes("Drukuj"), "naklejka: strona do druku z kodem QR", sticker);
+  const scan = await get(jan, `/auto/${octavia.id}`);
+  check(scan.status === 307 && scan.location?.endsWith(`/rezerwuj?auto=${octavia.id}`), `naklejka: bez rezerwacji formularz z tym autem (${scan.location})`);
+  const scanAcc = await get(acc, `/auto/${octavia.id}`);
+  check(scanAcc.status === 307 && scanAcc.location?.endsWith("/zajetosc"), "naklejka: księgowość do zajętości");
+  const scanAnon = await fetch(`${APP}/auto/${octavia.id}`, { redirect: "manual" });
+  check(scanAnon.status === 307 && scanAnon.headers.get("location")?.endsWith(`/login?next=${encodeURIComponent(`/auto/${octavia.id}`)}`), "bez sesji: logowanie z powrotem na stronę naklejki");
+
+  // Kod QR wygasły (15 min) i zablokowany (konto wyłączone po pokazaniu kodu), D-046.
+  // Rezerwacja „teraz” wstawiona przez właściciela bazy (bez progów formularza); Tesla jest wtedy wolna.
+  const ewaNow = psql(`insert into public.reservations (vehicle_id, user_id, period, purpose)
+                       values ('${tesla.id}', '${ewa.id}', tstzrange(now() - interval '5 minutes', now() + interval '2 hours', '[)'), 'QR e2e')
+                       returning id`).split("\n")[0];
+  const { data: ewaToken } = await ewa.client.rpc("issue_handover_token", { p_reservation_id: ewaNow });
+  sql(`update private.handover_tokens set issued_at = now() - interval '16 minutes' where reservation_id = '${ewaNow}'`);
+  check(text((await get(admin, `/wydanie/${ewaToken}`)).html).includes("Kod wygasł"), "QR: kod sprzed 16 minut „Kod wygasł”");
+  const { data: ewaToken2 } = await ewa.client.rpc("issue_handover_token", { p_reservation_id: ewaNow });
+  sql(`update public.profiles set is_active = false where id = '${ewa.id}'`);
+  check(text((await get(admin, `/wydanie/${ewaToken2}`)).html).includes("Tej osobie nie można wydać auta"), "QR: wyłączone konto „nie można wydać auta”");
+  sql(`update public.profiles set is_active = true where id = '${ewa.id}'`);
+  // Zdjęcie auta e2e: Storage nie pozwala kasować obiektów SQL-em, więc przez API (admin).
+  if (photoPath) await admin.client.storage.from("vehicle-photos").remove([photoPath]);
 
   // 11. Bez logowania
   const anon = await fetch(`${APP}/rezerwuj`, { redirect: "manual" });
