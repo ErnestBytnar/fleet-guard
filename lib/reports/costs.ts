@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { createClient } from "@/lib/supabase/server";
-import { addDays, dayBounds, warsawDate } from "@/lib/time";
+import { addDays, addMonths, dayBounds, warsawDate, warsawMonth } from "@/lib/time";
 
 // Raporty kosztów przejazdów (D-044, D-045) za okres od–do (daty lokalne, Europe/Warsaw). Szacunek na użycie:
 // km × spalanie/100 × cena, zaokrąglony do grosza; widoki sumują koszty użyć, więc suma jest ta sama w każdym.
@@ -24,7 +24,7 @@ export type CostUsage = {
   usageId: string;
   checkedOutAt: Date;
   userId: string;
-  person: string;
+  person: string; // etykieta osoby; przy powtórzonym imieniu z e-mailem (ulepszenie 11)
   vehicle: CostVehicle;
   odoFrom: number | null;
   odoTo: number | null;
@@ -194,14 +194,32 @@ export function costView(kind: CostViewKind, data: CostData): CostView {
 // Okres
 // ---------------------------------------------------------------------------------------------------------------------
 
-// Okres z parametrów URL: domyślnie od początku bieżącego miesiąca do dziś; najwyżej 366 dni.
+// Okres z parametrów URL; najwyżej 366 dni. Domyślnie (F-7): 1.–10. dnia miesiąca poprzedni pełny miesiąc (wtedy
+// księgowość zamyka miesiąc), później od początku bieżącego miesiąca do dziś.
 const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export type CostPeriod = { from: string; to: string; start: Date; end: Date };
+export const CLOSING_DAYS = 10;
+
+export function defaultPeriod(now: Date): { from: string; to: string } {
+  const today = warsawDate(now);
+  if (Number(today.slice(8, 10)) <= CLOSING_DAYS) {
+    const month = addMonths(warsawMonth(now), -1);
+    return { from: `${month}-01`, to: addDays(`${today.slice(0, 8)}01`, -1) };
+  }
+  return { from: `${today.slice(0, 8)}01`, to: today };
+}
+
+// Miesiąc jako skrót okresu od–do: pełny miesiąc, bieżący do dziś.
+export function monthPeriod(month: string, now: Date): { from: string; to: string } {
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const today = warsawDate(now);
+  return { from: `${month}-01`, to: last < today ? last : today };
+}
 
 export function costPeriod(fromRaw: unknown, toRaw: unknown, now: Date): CostPeriod | { error: string } {
-  const today = warsawDate(now);
-  const from = fromRaw === undefined || fromRaw === "" ? `${today.slice(0, 8)}01` : fromRaw;
-  const to = toRaw === undefined || toRaw === "" ? today : toRaw;
+  const fallback = defaultPeriod(now);
+  const from = fromRaw === undefined || fromRaw === "" ? fallback.from : fromRaw;
+  const to = toRaw === undefined || toRaw === "" ? fallback.to : toRaw;
   const f = LocalDate.safeParse(from);
   const t = LocalDate.safeParse(to);
   if (!f.success || !t.success) return { error: "Podaj daty okresu (od, do)." };
@@ -226,6 +244,7 @@ export type UsageSource = {
   vehicleId: string;
   userId: string;
   person: string;
+  personEmail?: string | null; // do rozróżnienia osób o tym samym imieniu
   checkedOutAt: Date;
   checkedInAt: Date | null;
   readings: { km: number; voided: boolean }[]; // odczyty licznika przy wydaniu i zwrocie tego użycia
@@ -252,6 +271,10 @@ function priceResolver(prices: PriceSource[], vehicleById: Map<string, CostVehic
 export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], drives: DriveSource[], prices: PriceSource[] = []): CostUsage[] {
   const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
   const priceAt = priceResolver(prices, vehicleById);
+  // Dwa konta z tym samym imieniem: etykieta z e-mailem, żeby wiersze raportu (grupowane po koncie) się różniły.
+  const usersByLabel = new Map<string, Set<string>>();
+  for (const u of sources) usersByLabel.set(u.person, (usersByLabel.get(u.person) ?? new Set()).add(u.userId));
+  const labelOf = (u: UsageSource) => ((usersByLabel.get(u.person)?.size ?? 0) > 1 && u.personEmail ? `${u.person} (${u.personEmail})` : u.person);
   const drivesByReservation = new Map<string, DriveSource[]>();
   for (const d of drives) drivesByReservation.set(d.reservationId, [...(drivesByReservation.get(d.reservationId) ?? []), d]);
 
@@ -283,7 +306,7 @@ export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], dri
         usageId: u.usageId,
         checkedOutAt: u.checkedOutAt,
         userId: u.userId,
-        person: u.person,
+        person: labelOf(u),
         vehicle,
         returned: u.checkedInAt !== null,
         odoFrom,
@@ -313,7 +336,7 @@ const VehicleRow = z.object({
 const person = z
   .object({ display_name: z.string().nullable(), email: z.string() })
   .nullable()
-  .transform((p) => (p ? p.display_name?.trim() || p.email : "konto usunięte"));
+  .transform((p) => ({ label: p ? p.display_name?.trim() || p.email : "konto usunięte", email: p?.email ?? null }));
 const UsageRow = z.object({
   id: z.guid(),
   checked_out_at: z.string(),
@@ -410,7 +433,8 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
     reservationId: u.reservation.id,
     vehicleId: u.reservation.vehicle_id,
     userId: u.reservation.user_id,
-    person: u.reservation.person,
+    person: u.reservation.person.label,
+    personEmail: u.reservation.person.email,
     checkedOutAt: new Date(u.checked_out_at),
     checkedInAt: u.checked_in_at ? new Date(u.checked_in_at) : null,
     readings: u.readings.map((r) => ({ km: r.km, voided: r.voided_at !== null })),

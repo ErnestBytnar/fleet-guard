@@ -5,6 +5,7 @@ import {
   costOf,
   costPeriod,
   costView,
+  monthPeriod,
   roundMoney,
   type CostData,
   type CostVehicle,
@@ -209,11 +210,44 @@ describe("widoki kosztów", () => {
   });
 });
 
+describe("osoby o tym samym imieniu (ulepszenie 11)", () => {
+  it("osobne wiersze po koncie, a przy powtórzonym imieniu e-mail w etykiecie", () => {
+    const usages = buildUsages(
+      [
+        usage({ vehicleId: octavia.id, person: "Anna Nowak", personEmail: "anna.nowak@firma.pl", readings: [{ km: 0, voided: false }, { km: 10, voided: false }] }),
+        usage({ vehicleId: octavia.id, userId: EWA, person: "Anna Nowak", personEmail: "a.nowak2@firma.pl", readings: [{ km: 10, voided: false }, { km: 30, voided: false }] }),
+        usage({ vehicleId: octavia.id, userId: "10000000-0000-4000-8000-000000000003", person: "Jan Kowalski", personEmail: "jan@firma.pl", readings: [{ km: 30, voided: false }, { km: 31, voided: false }] }),
+      ],
+      vehicles,
+      [],
+    );
+    const view = costView("osoba", { usages, vehicles, cardPlnByVehicle: new Map() });
+    expect(view.rows.map((r) => r[0])).toEqual([
+      { kind: "text", value: "Anna Nowak (a.nowak2@firma.pl)" },
+      { kind: "text", value: "Anna Nowak (anna.nowak@firma.pl)" },
+      { kind: "text", value: "Jan Kowalski" },
+    ]);
+  });
+});
+
 describe("costPeriod", () => {
   const now = new Date("2026-12-26T10:00:00Z");
 
-  it("domyślnie od 1. dnia bieżącego miesiąca do dziś (Europe/Warsaw)", () => {
+  it("domyślnie od 1. dnia bieżącego miesiąca do dziś (Europe/Warsaw), od 11. dnia", () => {
     expect(costPeriod(undefined, undefined, now)).toMatchObject({ from: "2026-12-01", to: "2026-12-26" });
+    expect(costPeriod(undefined, undefined, new Date("2026-12-11T10:00:00Z"))).toMatchObject({ from: "2026-12-01", to: "2026-12-11" });
+  });
+
+  it("1.–10. dnia domyślnie poprzedni pełny miesiąc (zamknięcie miesiąca, F-7)", () => {
+    expect(costPeriod(undefined, undefined, new Date("2026-12-10T10:00:00Z"))).toMatchObject({ from: "2026-11-01", to: "2026-11-30" });
+    // 1 stycznia 00:30 w Warszawie (31.12 23:30 UTC): grudzień poprzedniego roku.
+    expect(costPeriod(undefined, undefined, new Date("2026-12-31T23:30:00Z"))).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("miesiąc jako skrót: pełny miesiąc, bieżący do dziś", () => {
+    expect(monthPeriod("2026-11", now)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(monthPeriod("2026-02", now)).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(monthPeriod("2026-12", now)).toEqual({ from: "2026-12-01", to: "2026-12-26" });
   });
 
   it("granice doby lokalnej", () => {

@@ -4,7 +4,8 @@
 // alerty z zamknięciem, eksport CSV, synchronizację Tessie (atrapa, TESSIE_MODE=mock) i brak sesji.
 // E2E_CRON_SECRET (opcjonalnie) = CRON_SECRET serwera: sprawdza też cron z poprawnym sekretem.
 //
-// Wymaga: `pnpm supabase start` (seed z autami) i `pnpm dev` (http://127.0.0.1:3000).
+// Wymaga: `pnpm supabase start` (seed z autami) i `pnpm dev` (http://127.0.0.1:3000; inny adres: E2E_APP_URL,
+// tylko 127.0.0.1).
 // Wyłącznie LOKALNY stos: API musi być pod 127.0.0.1, a SQL idzie przez psql w kontenerze lokalnej bazy
 // (`docker exec`), nie przez `supabase db query`. Skrypt zakłada konta `*@demo-*.test` i usuwa je na początku
 // i na końcu. Klucza publishable z `supabase status` nie wypisuje.
@@ -15,7 +16,8 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const APP = "http://127.0.0.1:3000";
+const APP = process.env.E2E_APP_URL ?? "http://127.0.0.1:3000";
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(APP)) throw new Error("E2E_APP_URL: tylko http://127.0.0.1:<port>; przerywam.");
 const LOCAL_API_URL = "http://127.0.0.1:54321";
 
 const projectId = /"project_id"\s*:\s*"([^"]+)"/.exec(readFileSync(`${ROOT}supabase/config.jsonc`, "utf8"))?.[1];
@@ -336,7 +338,16 @@ try {
   const ut = text(up.html);
   check(up.status === 200 && ut.includes("Raport importu") && /Nowe 2 Już były 0 Odrzucone 1/.test(ut), `import: 2 nowe, 1 odrzucony (${up.ms} ms)`, up);
   check(ut.includes("Linia Błąd 3 litry"), "import: błąd z numerem linii 3", up);
-  check(/Reguły: \d+ now/.test(ut), "import: reguły uruchomione, nowe alerty", up);
+  const rulesRan = /Reguły: \d+ now/.test(ut);
+  check(rulesRan, "import: reguły uruchomione, nowe alerty", up);
+  if (!rulesRan && ut.includes("reguł nie uruchomiono")) {
+    // E-1: reguły i Tessie zapisują kluczem secret serwera. Gdy serwer dev ma klucz innego stosu (np. produkcyjny
+    // albo sprzed `supabase stop`), import przechodzi (sesja użytkownika), a reguły nie.
+    console.log(
+      "     Wskazówka: serwer aplikacji ma prawdopodobnie SUPABASE_SECRET_KEY innego stosu niż lokalny. Porównaj z\n" +
+        "     `pnpm supabase status -o env` (SECRET_KEY) w .env.local i uruchom ponownie `TESSIE_MODE=mock pnpm dev`.",
+    );
+  }
   const again = await submit(admin, "/import", imp.html, 'name="file"', {}, { file: { name: `e2e-${run}.csv`, content: csv } });
   const at2 = text(again.html);
   check(/Nowe 0 Już były 2 Odrzucone 1/.test(at2) && at2.includes("Ten plik był już wgrany"), "import drugi raz: 0 nowych, komunikat o ponownym pliku", again);
@@ -464,7 +475,17 @@ try {
   const accAt = text(accA.html);
   check(accA.status === 200 && !accAt.includes("Zamknij alert") && !accAt.includes("Uruchom reguły") && !accAt.includes("Historia"), "księgowość: alert bez zamykania i dziennika");
   const accR = await get(acc, `/raporty?miesiac=${month}`);
-  check(accR.status === 200 && text(accR.html).includes("Eksport CSV") && !text(accR.html).includes("Import transakcji"), "księgowość: raporty bez importu", accR);
+  check(accR.status === 200 && text(accR.html).includes("Pobierz wszystko") && !text(accR.html).includes("Import transakcji"), "księgowość: raporty (zamknięcie okresu) bez importu", accR);
+  // F-7: paczka ZIP za okres i zakładka kosztów z tym samym okresem.
+  const pack = await fetch(`${APP}/raporty/eksport?rodzaj=paczka&miesiac=${month}`, { headers: { cookie: acc.cookie } });
+  const packBytes = new Uint8Array(await pack.arrayBuffer());
+  check(
+    pack.status === 200 && pack.headers.get("content-type") === "application/zip" && packBytes[0] === 0x50 && packBytes[1] === 0x4b &&
+      new TextDecoder().decode(packBytes).includes(`transakcje-${month}-01-`),
+    "eksport: paczka ZIP za okres",
+  );
+  const accCosts = await get(acc, `/raporty?miesiac=${month}&zakladka=koszty`);
+  check(accCosts.status === 200 && text(accCosts.html).includes("cena z dnia wydania"), "księgowość: zakładka kosztów", accCosts);
   const exp = await fetch(`${APP}/raporty/eksport?rodzaj=transakcje&miesiac=${month}`, { headers: { cookie: acc.cookie } });
   // Bajty, nie text(): dekoder Response zdejmuje BOM.
   const bytes = new Uint8Array(await exp.arrayBuffer());
@@ -479,6 +500,10 @@ try {
   check((await get(jan, "/alerty")).status === 307 && (await get(jan, "/raporty")).status === 307, "pracownik: /alerty i /raporty przekierowują");
   const janExp = await fetch(`${APP}/raporty/eksport?rodzaj=alerty&miesiac=${month}`, { headers: { cookie: jan.cookie } });
   check(janExp.status === 403, `pracownik: eksport odrzucony (${janExp.status})`);
+  for (const rodzaj of ["paczka", "koszty"]) {
+    const r = await fetch(`${APP}/raporty/eksport?rodzaj=${rodzaj}&miesiac=${month}`, { headers: { cookie: jan.cookie } });
+    check(r.status === 403, `pracownik: eksport ${rodzaj} odrzucony (${r.status})`);
+  }
 
   // 11. Bez logowania
   const anon = await fetch(`${APP}/rezerwuj`, { redirect: "manual" });
