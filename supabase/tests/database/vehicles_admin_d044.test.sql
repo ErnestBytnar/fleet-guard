@@ -99,7 +99,7 @@ select lives_ok($$ update public.vehicles set is_active = false where id = 'b000
 select throws_ok($$ insert into public.reservations (vehicle_id, user_id, period, purpose) values
   ('b0000000-0000-0000-0000-000000000442', 'a0000000-0000-0000-0000-000000000001',
    tstzrange(now() + interval '2 days', now() + interval '2 days 1 hour', '[)'), 'Nieaktywne') $$,
-  '42501', null, 'nieaktywnego auta nie da się zarezerwować (RLS, D5)');
+  'FG017', null, 'nieaktywnego auta nie da się zarezerwować (D5; od D-047 trigger z blokadą auta)');
 select is(pg_temp.storage_insert() in ('zapisane', 'brak Storage'), true, 'admin wgrywa zdjęcie');
 
 reset role;

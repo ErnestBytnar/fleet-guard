@@ -491,7 +491,7 @@ select throws_ok(
   $$ insert into public.reservations (vehicle_id, user_id, period, purpose)
      values ((select id from public.vehicles where plate = 'RZ 2000B'), 'e0000000-0000-0000-0000-000000000001',
              tstzrange(now() + interval '40 days', now() + interval '41 days', '[)'), 'Wyłączone auto') $$,
-  '42501', null, 'D5: pracownik nie rezerwuje wyłączonego auta'
+  'FG017', null, 'D5: pracownik nie rezerwuje wyłączonego auta (D-047: trigger z blokadą auta przed RLS)'
 );
 reset role;
 select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
@@ -500,7 +500,7 @@ select throws_ok(
   $$ insert into public.reservations (vehicle_id, user_id, period, purpose)
      values ((select id from public.vehicles where plate = 'RZ 2000B'), 'e0000000-0000-0000-0000-000000000001',
              tstzrange(now() + interval '40 days', now() + interval '41 days', '[)'), 'Wyłączone auto') $$,
-  '42501', null, 'D5: admin też nie rezerwuje wyłączonego auta'
+  'FG017', null, 'D5: admin też nie rezerwuje wyłączonego auta (D-047: trigger z blokadą auta przed RLS)'
 );
 reset role;
 

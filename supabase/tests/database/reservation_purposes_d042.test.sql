@@ -1,6 +1,6 @@
 -- D-042: lista celów rezerwacji i stałe miejsce postoju auta.
 -- 1. reservation_purposes: czyta każdy aktywny członek; dopisuje osoba, która może rezerwować (pracownik, admin);
---    usuwa tylko admin (moderacja); nikt nie zmienia wpisu. Nazwa normalizowana w bazie (spacje), bez duplikatów
+--    usuwa tylko admin (moderacja); pracownik nie zmienia wpisu (admin od D-047 poprawia i ukrywa). Nazwa normalizowana w bazie (spacje), bez duplikatów
 --    bez względu na wielkość liter, 3–80 znaków, bez przecinka (cele łączymy przecinkiem w reservations.purpose).
 --    Autor wpisu (created_by) nie jest widoczny przez API i nie da się go podać.
 -- 2. vehicles: miejsce postoju (parking_lat, parking_lng, parking_label) wszystkie albo żadne, w zakresie; zmienia
@@ -67,7 +67,9 @@ select throws_ok($$ select created_by from public.reservation_purposes $$, '4250
 select throws_ok(
   $$ insert into public.reservation_purposes (name, created_by) values ('Cudzy wpis', 'a0000000-0000-0000-0000-000000000001') $$,
   '42501', null, 'autora wpisu nadaje baza');
-select throws_ok($$ update public.reservation_purposes set name = 'Zmienione' $$, '42501', null, 'nikt nie zmienia wpisu');
+-- D-047: admin poprawia nazwę i ukrywa wpis; pracownik nadal nic nie zmienia (polityka: 0 wierszy).
+update public.reservation_purposes set name = 'Zmienione';
+select is((select count(*)::int from public.reservation_purposes where name = 'Zmienione'), 0, 'pracownik nie zmienia wpisu');
 delete from public.reservation_purposes where name = 'Oddział firmy';
 select is((select count(*)::int from public.reservation_purposes where name = 'Oddział firmy'), 1, 'pracownik nie usuwa wpisu');
 select ok((select parking_lat is null from public.vehicles where id = 'b0000000-0000-0000-0000-000000000042'),
