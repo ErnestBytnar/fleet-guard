@@ -18,6 +18,7 @@ const TOOLS = [
   { href: "/administracja/reguly", label: "Reguły wykrywania", hint: "progi, podgląd na historii, wersje", Icon: ReportIcon },
   { href: "/sprawy", label: "Sprawy", hint: "teczki alertów, notatki, PDF i weryfikacja", Icon: ShieldIcon },
   { href: "/administracja/zdrowie", label: "Zdrowie danych", hint: "import, Tessie, cron, uruchomienia reguł", Icon: RefreshIcon },
+  { href: "/administracja/retencja", label: "Retencja danych", hint: "pseudonimizacja starych danych (domyślnie wyłączona)", Icon: ShieldIcon },
   { href: "/tessie", label: "Tesla", hint: "synchronizacja z Tessie", Icon: BoltIcon },
   { href: "/uzytkownicy", label: "Użytkownicy", hint: "zaproszenia, role, wyłączanie kont", Icon: UsersIcon },
 ] as const;

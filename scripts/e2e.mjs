@@ -799,6 +799,15 @@ try {
   check(health.status === 200 && ["Import transakcji kartą", "Reguły wykrywania", "Nocny cron", "Synchronizacja Tesli"].every((t) => healthText.includes(t)) && /w porządku|uwaga|problem|wyłączone/.test(healthText), "zdrowie danych: panel ze stanami", health);
   check([302, 303, 307].includes((await get(jan, "/administracja/zdrowie")).status) && [302, 303, 307].includes((await get(acc, "/administracja/zdrowie")).status), "zdrowie danych: pracownik i księgowość bez dostępu");
 
+  // 25. Retencja (D-060): lokalnie wyłączona; admin widzi podgląd (tryb próbny); włączenie bez potwierdzenia
+  // odrzucone przez akcję (ustawienia bez zmian); pracownik i księgowość bez dostępu. Krok niczego nie włącza.
+  const retention = await get(admin, "/administracja/retencja");
+  const retentionText = text(retention.html);
+  check(retention.status === 200 && retentionText.includes("wyłączona") && retentionText.includes("Podgląd (tryb próbny, bez zmian)"), "retencja: ekran, domyślnie wyłączona", retention);
+  const noConfirm = await submit(admin, "/administracja/retencja", retention.html, 'name="months"', { enabled: "1", months: "24", comment: "Próba włączenia bez potwierdzenia." });
+  check(text(noConfirm.html).includes("nieodwracalność") && sql("select enabled from public.retention_settings")[0]?.enabled === false, "retencja: włączenie bez potwierdzenia odrzucone", noConfirm);
+  check([302, 303, 307].includes((await get(jan, "/administracja/retencja")).status) && [302, 303, 307].includes((await get(acc, "/administracja/retencja")).status), "retencja: pracownik i księgowość bez dostępu");
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

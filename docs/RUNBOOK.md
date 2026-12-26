@@ -277,3 +277,51 @@ Pięć nowych migracji, w tej kolejności, zgodne wstecz poza jednym wyjątkiem 
 Commit z historią demo (`be6a467`) i skrypty `supabase/prod-demo-history*.sql` nie wymagają migracji; kontrole S-6
 i S-7 przerywają wgranie przy prawdziwych tankowaniach lub ładowaniach sprzed listopada 2026 i usunięcie przy
 obsłużonych alertach.
+
+## Wdrożenie etapu 2 (D-051–D-060)
+
+Siedem nowych migracji, w tej kolejności (funkcje D-053, D-057 i D-058 nie mają migracji):
+- `20261226184951_d051_rule_versions`: wersje parametrów reguł (`rule_versions`), alert zapamiętuje wersję.
+- `20261226185729_d052_save_rule_version`: zapis nowej wersji progów przez admina (what-if: `/reguly`).
+- `20261226192934_d054_alert_explanations`: wyjaśnienia osób powiązanych z alertem, `close_alert(uuid, text, boolean)`
+  (FG033: niewidziane wyjaśnienie bez potwierdzenia). Stara `close_alert(uuid, text)` działa dalej, więc stara
+  aplikacja do `git push` zamyka alerty jak dotąd.
+- `20261226213556_d055_cases`: sprawy (teczki), notatki, rejestr eksportów PDF ze skrótem SHA-256.
+- `20261226214903_d056_my_data`: „Moje dane” (`export_my_data`, limit 3 na godzinę, FG034).
+- `20261226220646_d059_rule_runs`: rejestr uruchomień reguł (`record_rule_run` tylko dla service_role).
+  Stara aplikacja go nie woła; panel zdrowia pokaże uruchomienia od `git push`.
+- `20261226221440_d060_retention`: retencja WYŁĄCZONA (`enabled = false`); nowa wersja
+  `private.audit_row_change` (zmiana tylko przy fladze retencji) i `private.odometer_readings_guard` (wyjątek
+  tylko przy fladze retencji). Bez włączenia nic się nie zmienia w danych.
+
+1. Lokalnie zielono: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:api`, `pnpm test:golden`,
+   `pnpm test:e2e` i `pnpm supabase db lint`.
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te siedem migracji
+   (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+   wiersze `ok = true` (nowe tabele z RLS).
+4. Kontrola, że retencja jest wyłączona (tylko odczyt): `pnpm supabase db query --remote=grnwlieuukxdcplsovai
+   --read-only "select enabled, months from public.retention_settings"`. Wynik: `false | 24`.
+5. `git push` na `main`. Nowe zależności: `pdf-lib` i `@pdf-lib/fontkit` (Vercel instaluje z lockfile); czcionki
+   Noto Sans są w repozytorium (`lib/pdf/fonts`, dołączone do funkcji PDF przez `outputFileTracingIncludes`).
+6. Sprawdzenie: Administracja → Zdrowie danych (po nocnym cronie „Nocny cron” w porządku); Administracja → Sprawy →
+   nowa sprawa → „Pobierz PDF” i „Weryfikacja” tego pliku; Reguły → „Co by było, gdyby”; Raporty → Wykorzystanie;
+   pracownik: Wyjaśnienia, „Moje dane” (kliknięcie w nazwisko); rezerwacja → „Porównaj koszt przejazdu”;
+   Administracja → Retencja danych: „wyłączona”, podgląd z liczbami.
+
+## Retencja: włączenie na produkcji (NIEODWRACALNE, osobna decyzja)
+
+Nie jest częścią wdrożenia. Po włączeniu nocny cron trwale usuwa stacje, paragony, powiązania z rezerwacjami,
+godziny przejazdów Tesli i autorów odczytów starszych niż okres. Cofnięcie tylko przez przywrócenie kopii bazy
+(z utratą późniejszych zmian).
+
+1. Decyzja prawna: okres przechowywania (najmniej 13 miesięcy; analiza: „do zamknięcia sprawy i roszczeń”),
+   informacja dla pracowników.
+2. Administracja → Retencja danych → podgląd: sprawdź liczby według tabel i miesięcy oraz liczbę pominiętych
+   (otwarte alerty i sprawy). Dane z listopada 2026 nie mogą być na liście przy okresie 24 miesięcy.
+3. Zamknij albo celowo zostaw otwarte alerty i sprawy, których dane mają zostać nietknięte.
+4. Kopia zapasowa przed pierwszym przebiegiem (Supabase Dashboard → Database → Backups albo `pg_dump`).
+5. Ustawienia: zaznacz „Retencja włączona”, okres, komentarz z podstawą decyzji, potwierdzenie nieodwracalności.
+6. Następnego dnia: lista „Przebiegi z crona” na tym ekranie (liczba zmienionych wierszy), odpowiedź crona
+   w logach Vercel (`retention: "applied"`), raporty kosztów za stare miesiące bez zmian sum.
+Wyłączenie: ten sam formularz bez zaznaczenia; zatrzymuje kolejne przebiegi, nie przywraca danych.

@@ -32,6 +32,8 @@ select s, r from (values
   ('public.admin_change_upcoming_reservation(uuid,uuid,tstzrange,boolean,text)'),
   ('public.save_rule_version(text,jsonb,text)'),
   ('public.my_alerts()'),
+  ('public.set_retention(boolean,integer,text)'),
+  ('public.retention_preview()'),
   ('public.export_my_data(text)'),
   ('public.my_data_summary()'),
   ('public.mark_alert_explanations_seen(uuid)'),
@@ -61,7 +63,8 @@ select s, r from (values
 insert into allowed_functions values
   ('public.record_alerts(jsonb)', 'service_role'),
   ('public.record_tessie_sync(jsonb)', 'service_role'),
-  ('public.record_rule_run(text,timestamp with time zone,integer,integer,text,text)', 'service_role');
+  ('public.record_rule_run(text,timestamp with time zone,integer,integer,text,text)', 'service_role'),
+  ('public.run_retention()', 'service_role');
 
 -- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
 -- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).

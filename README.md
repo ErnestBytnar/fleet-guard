@@ -50,6 +50,7 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/cele` | admin | wspólna lista celów: poprawa nazwy, ukrycie i przywrócenie, liczba użyć (D-047) |
 | `/administracja` | admin | wejście do narzędzi admina (link w nagłówku) |
 | `/moje-dane` | każda rola | kopia własnych danych (RODO art. 15 i 20): liczby, pobranie JSON albo ZIP z CSV, 3 razy na godzinę, inne osoby jako „inna osoba”; link: imię w nagłówku i /prywatnosc (D-056) |
+| `/administracja/retencja` | admin | retencja danych: stan (domyślnie wyłączona), podgląd próbny według tabel i miesięcy, przebiegi z crona, zmiana z komentarzem i potwierdzeniem nieodwracalności (D-060) |
 | `/administracja/zdrowie` | admin | zdrowie danych: ostatni import CSV, brak transakcji za zakończony miesiąc, Tessie, cron, ostatnie uruchomienie reguł (rejestr `rule_runs`); stan kolorem i tekstem (D-059) |
 | `/sprawy` | admin | teczki spraw: lista, nowa sprawa (także z ekranu alertu, D-055) |
 | `/sprawy/<id>` | admin | alerty sprawy (alert w najwyżej jednej otwartej), notatki bez edycji, zamknięcie i ponowne otwarcie, „Pobierz PDF” (skrót SHA-256 zapisany w dzienniku przed wydaniem pliku), lista eksportów ze skrótami (D-055) |
@@ -421,4 +422,8 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
   limit 5 nowych celów na dobę na osobę, lista według liczby użyć.
 - **Naklejka QR na aucie** (D-050; D-043: kod QR tylko na telefonie pracownika). Link z id auta, bez tokenu; po
   zalogowaniu prowadzi do odbioru, zwrotu albo rezerwacji tego auta. Wydanie przez admina zostaje dla wyjątków.
+- **Retencja przez pseudonimizację** (D-060; analiza: „przechowywanie do zamknięcia sprawy i roszczeń”, bez
+  mechanizmu). Dane starsze niż okres (domyślnie 24 miesiące, najmniej 13) tracą stację, paragon, powiązanie
+  z rezerwacją, godziny przejazdów i autora odczytu; kwoty, litry i km zostają. Domyślnie wyłączona; rezerwacji
+  nie ruszamy.
 - **Kod QR wydania ważny 15 minut** (D-046; D-043: do końca rezerwacji) i tylko dla osoby, która nadal może jeździć.

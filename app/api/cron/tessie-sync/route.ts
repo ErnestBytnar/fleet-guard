@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { runRetentionCron } from "@/lib/retention/run";
 import { pingDatabase } from "@/lib/supabase/keepalive";
 import { runTessieSync } from "@/lib/tessie/run";
 
@@ -7,7 +8,8 @@ import { runTessieSync } from "@/lib/tessie/run";
 // Bez zmiennej CRON_SECRET (albo z za krótką) endpoint odrzuca każde żądanie (.claude/rules/app.md). Porównanie
 // skrótów w stałym czasie. Zawsze: lekkie zapytanie do bazy (podtrzymanie projektu Supabase). Potem synchronizacja
 // z Tessie, jeśli jest skonfigurowana (na produkcji bez Tesli TESSIE_MODE jest puste: tylko zapytanie do bazy).
-// Odpowiedź bez szczegółów błędu.
+// Na końcu retencja (D-060): działa tylko przy włączonej w ustawieniach (domyślnie wyłączona). Odpowiedź bez
+// szczegółów błędu.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -34,17 +36,20 @@ export async function GET(request: Request): Promise<Response> {
   if (!database) {
     return Response.json({ ok: false, database: false }, { status: 503 });
   }
+  const retention = await runRetentionCron();
+  const retentionInfo = { retention: retention.status, retention_rows: retention.rows ?? 0 };
   if (!result.ok) {
-    if (result.reason === "not_configured") return Response.json({ ok: true, database: true, tessie: "disabled" });
-    return Response.json({ ok: false, database: true, reason: result.reason, code: result.code ?? null }, { status: 502 });
+    if (result.reason === "not_configured") return Response.json({ ok: retention.status !== "failed", database: true, tessie: "disabled", ...retentionInfo });
+    return Response.json({ ok: false, database: true, reason: result.reason, code: result.code ?? null, ...retentionInfo }, { status: 502 });
   }
   const { run } = result;
   return Response.json({
-    ok: true,
+    ok: retention.status !== "failed",
     database: true,
     drives_new: run.drives_new,
     charges_new: run.charges_new,
     odometer_status: run.odometer_status,
     alerts_new: result.alertsNew,
+    ...retentionInfo,
   });
 }

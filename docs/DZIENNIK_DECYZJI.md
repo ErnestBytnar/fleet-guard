@@ -26,6 +26,35 @@
 
 ## Wpisy
 
+### D-060: Retencja danych przez pseudonimizację (na produkcji wyłączona)
+- Data: 2026-12-26 | Faza: etap 2, funkcja 7 polecenia (w planie dziesiąta) | Status: PRZYJĘTA (włączenie na produkcji: decyzja właściciela)
+- Kontekst: analiza (Prywatność) mówi „przechowywanie do zamknięcia sprawy i roszczeń”, a aplikacja trzymała wszystko
+  bez końca. Usuwanie wierszy zmieniłoby raporty kosztów i zniszczyło dowody, więc pseudonimizacja, nie kasowanie.
+- Decyzja: `public.retention_settings` (jeden wiersz: domyślnie wyłączona, 24 miesiące, 13–120; zmienia admin przez
+  `public.set_retention()` z komentarzem, dziennik). `private.apply_retention(dry_run, now, months)` dla danych
+  starszych niż okres: transakcje (stacja „—”, podpis paragonu i rezerwacja usunięte), przejazdy i ładowania Tesli
+  (rezerwacja usunięta, czasy do początku dnia), odczyty licznika (autor usunięty). Kwoty, litry, km, energia, auto
+  i dzień zostają. Wiersz wskazany w dowodach otwartego alertu albo alertu w otwartej sprawie jest pomijany.
+  Podgląd `public.retention_preview()` (admin, tryb próbny, liczby według tabel i miesięcy). Zapis tylko
+  `public.run_retention()` z EXECUTE dla service_role, w nocnym cronie (Vercel Hobby: raz na dobę), wynik w
+  `retention_runs`. Ekran `/administracja/retencja`: włączenie wymaga zaznaczenia potwierdzenia nieodwracalności.
+- Dziennik zmian: przy fladze retencji `private.audit_row_change` zapisuje tylko nazwy zmienionych kolumn i nowe
+  wartości (`old_data` = {kolumna: "retencja D-060"}). Zwykły wpis skopiowałby stację i paragon do dziennika, którego
+  nie da się poprawić (łańcuch skrótów), więc pseudonimizacja byłaby pozorna. Wpis zostaje w łańcuchu (kto, kiedy,
+  który wiersz). Dawne wpisy dziennika (sprzed retencji) dalej zawierają stare wartości: znane ograniczenie.
+- Odczyty licznika: wyjątek w strażniku niezmienności (FG024) tylko dla `recorded_by → null` przy fladze retencji;
+  `voided_by` zostaje (ograniczenie wiąże go z datą i powodem unieważnienia).
+- Nie ruszamy: rezerwacji (osoba zostaje przy rezerwacji; decyzja przy planie etapu 2), dziennika zmian, wydań aut
+  (`vehicle_usages`: kto wydał i przyjął), alertów i spraw.
+- Dlaczego: sumy raportów bez zmian (test: kwoty, litry, km i liczba rezerwacji przed i po), dane zadania
+  (listopad 2026) nienaruszone; flaga transakcji `fleet_guard.retention` ustawiana tylko w funkcji (PostgREST nie
+  wywołuje `set_config`).
+- Koszt / ryzyko: nieodwracalne po włączeniu; kopie zapasowe Supabase dalej zawierają dane (okres kopii planu).
+- Skąd pomysł: polecenie etapu 2; czyszczenie dziennika przy retencji i wyjątek strażnika odczytów: propozycja AI.
+- Ślad: `supabase/migrations/20261226221440_d060_retention.sql`, `retention_d060.test.sql` (34 testy; funkcja bez tabel tymczasowych, `db lint` czysty dla nowych funkcji),
+  `tests/api/retention.test.ts`, `tests/unit/tessie/cron-and-config.test.ts` (retencja w cronie), e2e krok 25,
+  `docs/RUNBOOK.md` („Retencja: włączenie na produkcji”).
+
 ### D-059: Zdrowie danych i rejestr uruchomień reguł
 - Data: 2026-12-26 | Faza: etap 2, funkcja 10 polecenia (w planie dziewiąta) | Status: PRZYJĘTA
 - Kontekst: reguły są tak dobre jak dane. Admin nie wiedział, czy import za miesiąc jest kompletny, czy Tessie

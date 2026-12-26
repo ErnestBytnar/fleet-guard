@@ -60,6 +60,12 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
   transakcje i alerty (Z-09).
+- **Retencja (D-060):** nieodwracalny zapis tylko przez `public.run_retention()` z EXECUTE dla service_role (nocny
+  cron) i tylko przy `enabled = true`; admin zmienia ustawienia funkcją z komentarzem (13–120 miesięcy, dziennik),
+  widzi podgląd, ale nie uruchamia zapisu. Wiersze w dowodach otwartych alertów i otwartych spraw są pomijane.
+  Wpis dziennika przy retencji bez starych wartości (tylko nazwy kolumn). Ograniczenia: dawne wpisy dziennika
+  i kopie zapasowe Supabase dalej zawierają dane sprzed pseudonimizacji; rezerwacje i wydania aut zostają
+  z osobą.
 - **Rejestr uruchomień reguł (D-059):** `rule_runs` zapisuje wyłącznie `public.record_rule_run()` z EXECUTE dla
   service_role (bez bezpośredniego INSERT, także kluczem secret); kod błędu walidowany wzorcem (bez treści i danych
   osobowych); czyta admin; bez edycji, usuwania i TRUNCATE.
