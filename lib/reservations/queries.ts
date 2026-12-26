@@ -48,13 +48,16 @@ const MyReservation = z.object({
   status: z.enum(["booked", "in_use", "returned", "cancelled"]),
   released_at: z.string().nullable().transform((s) => (s ? new Date(s) : null)),
   created_at: z.string().transform((s) => new Date(s)),
+  // D-048: powód zmiany przez admina (przeniesienie, anulowanie, skrócenie); widzi go osoba z rezerwacji.
+  correction_reason: z.string().nullable(),
+  corrected_at: z.string().nullable().transform((s) => (s ? new Date(s) : null)),
   vehicle: Vehicle,
   usage: oneOrNull(Usage),
 });
 export type MyReservation = z.infer<typeof MyReservation>;
 
 const MY_RESERVATION_COLUMNS =
-  "id, period, purpose, status, released_at, created_at, vehicle:vehicles!inner(id, name, plate, kind), " +
+  "id, period, purpose, status, released_at, created_at, correction_reason, corrected_at, vehicle:vehicles!inner(id, name, plate, kind), " +
   "usage:vehicle_usages(checked_out_at, checked_in_at, readings:odometer_readings(km, read_at, voided_at))";
 
 function fail(what: string, error: { code?: string } | null): never {

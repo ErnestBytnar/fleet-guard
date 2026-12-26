@@ -68,6 +68,12 @@ export default async function ReservationPage({
         <ChevronLeftIcon className="size-4" /> Moje rezerwacje
       </Link>
 
+      {reservation.correction_reason && reservation.corrected_at && (
+        // D-048: zmiana przez administratora (przeniesienie, anulowanie, skrócenie) z powodem.
+        <Notice tone="info" title="Administrator zmienił tę rezerwację.">
+          {reservation.correction_reason} · <Nums>{formatMoment(reservation.corrected_at, now)}</Nums>
+        </Notice>
+      )}
       {flash.zapisano && <Notice tone="success" title="Zarezerwowano." />}
       {flash.wydano && <Notice tone="success" title="Auto odebrane. Szerokiej drogi." />}
       {flash.zwrocono && <Notice tone="success" title="Auto zwrócone. Dziękujemy." />}
