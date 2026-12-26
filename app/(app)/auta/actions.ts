@@ -116,7 +116,8 @@ export async function updateVehicle(_prev: VehicleState, formData: FormData): Pr
   const photo = photoFrom(formData);
   if (photo) {
     const failed = await savePhoto(supabase, id.data, photo, typeof current.photo_path === "string" ? current.photo_path : null);
-    if (failed) return failed;
+    // F-8: dane auta już zapisane; ten sam komunikat co przy dodawaniu („zapisano, zdjęcia nie”).
+    if (failed) redirect(`/auta/${id.data}?zapisano=1&zdjecie=blad`);
   }
   done(id.data, "zapisano");
 }
