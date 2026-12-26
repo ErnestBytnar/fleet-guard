@@ -82,6 +82,19 @@ update public.tesla_drives t set reservation_id = private.covering_reservation(t
 update public.tesla_charges t set reservation_id = private.covering_reservation(t.vehicle_id, t.started_at)
  where t.id in (select id from repoint where tbl = 'charge');
 
+-- Licznik użyć celów od nowa z rezerwacji odebranych (jak w migracji phase10_review_fixes; przegląd S-15), żeby
+-- kolejność celów w formularzu odpowiadała rezerwacjom, które zostały w bazie. Zmiana samego licznika jest poza
+-- dziennikiem.
+update public.reservation_purposes p
+   set use_count = coalesce(c.n, 0), last_used_at = c.last_at
+  from public.reservation_purposes p2
+  left join (select lower(btrim(x)) as name, count(*)::int as n, max(r.created_at) as last_at
+               from public.reservations r, unnest(string_to_array(r.purpose, ',')) as x
+              where r.status in ('in_use', 'returned')
+              group by 1) c on c.name = lower(p2.name)
+ where p2.id = p.id
+   and (p.use_count, p.last_used_at) is distinct from (coalesce(c.n, 0), c.last_at);
+
 delete from public.user_roles where user_id in (select id from hist_ids where kind = 2);
 delete from public.profiles where id in (select id from hist_ids where kind = 2);
 delete from auth.users where id in (select id from hist_ids where kind = 2);

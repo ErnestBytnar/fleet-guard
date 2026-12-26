@@ -264,6 +264,20 @@ select pg_temp.hid(7, s.n * 10 + k), v.id, 'demo-history-drive-' || s.n || '-' |
 on conflict (id) do nothing;
 
 -- =====================================================================================================================
+
+-- Licznik użyć celów od nowa z rezerwacji odebranych (jak w migracji phase10_review_fixes; przegląd S-15), żeby
+-- kolejność celów w formularzu odpowiadała rezerwacjom, które zostały w bazie. Zmiana samego licznika jest poza
+-- dziennikiem.
+update public.reservation_purposes p
+   set use_count = coalesce(c.n, 0), last_used_at = c.last_at
+  from public.reservation_purposes p2
+  left join (select lower(btrim(x)) as name, count(*)::int as n, max(r.created_at) as last_at
+               from public.reservations r, unnest(string_to_array(r.purpose, ',')) as x
+              where r.status in ('in_use', 'returned')
+              group by 1) c on c.name = lower(p2.name)
+ where p2.id = p.id
+   and (p.use_count, p.last_used_at) is distinct from (coalesce(c.n, 0), c.last_at);
+
 -- Kontrola: konta 6 (bez logowania), karty demo 2, rezerwacje = wydania, odczyty = 2 × rezerwacje aut spalinowych,
 -- przejazdy = 2 × rezerwacje Tesli; licznik każdego auta kończy się na pierwszym późniejszym odczycie.
 -- =====================================================================================================================
