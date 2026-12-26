@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
-import { LogoutIcon } from "@/components/ui/icons";
+import { LogoutIcon, SlidersIcon } from "@/components/ui/icons";
 import { initials } from "@/components/ui/initials";
 import { buttonClass } from "@/components/ui/styles";
 import { getViewer, ROLE_LABELS, type Role } from "@/lib/auth/viewer";
@@ -59,6 +59,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {initials(viewer.name, viewer.email)}
               </span>
             </div>
+            {viewer.role === "admin" && (
+              <Link href="/administracja" className={buttonClass({ variant: "ghost" })} aria-label="Administracja">
+                <SlidersIcon />
+                <span className="hidden md:inline">Administracja</span>
+              </Link>
+            )}
             <form action={signOut}>
               <button type="submit" className={buttonClass({ variant: "ghost" })} aria-label="Wyloguj">
                 <LogoutIcon />

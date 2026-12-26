@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AlertIcon, BoltIcon, CarIcon, CheckIcon, ChevronRightIcon, FuelIcon, KeyIcon, UsersIcon } from "@/components/ui/icons";
+import { AlertIcon, BoltIcon, CheckIcon, ChevronRightIcon, FuelIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
@@ -24,13 +24,6 @@ const FILTERS = [
   { key: "wszystkie", label: "Wszystkie", status: undefined },
 ] as const satisfies readonly { key: string; label: string; status: AlertStatus | undefined }[];
 
-// Skróty admina do ekranów bez miejsca w dolnym pasku (najwyżej 5 pozycji).
-const ADMIN_TOOLS = [
-  { href: "/auta", label: "Auta", hint: "dane, zdjęcia, wyłączanie", Icon: CarIcon },
-  { href: "/zwroty", label: "Auta wydane", hint: "zwrot przez admina", Icon: KeyIcon },
-  { href: "/tessie", label: "Tesla", hint: "synchronizacja z Tessie", Icon: BoltIcon },
-  { href: "/uzytkownicy", label: "Użytkownicy", hint: "role i zaproszenia", Icon: UsersIcon },
-] as const;
 
 const Query = z.object({
   stan: z.enum(["otwarte", "zamkniete", "wszystkie"]).optional().catch(undefined),
@@ -58,28 +51,6 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
         {viewer.role === "admin" && <RunRulesForm />}
       </div>
 
-      {viewer.role === "admin" && (
-        <nav aria-label="Narzędzia administratora">
-          <ul className="grid grid-cols-3 gap-2">
-            {ADMIN_TOOLS.map(({ href, label, hint, Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className={`${cardClass} flex h-full min-h-11 flex-col gap-2 p-3 transition-colors hover:border-line-strong hover:bg-raised sm:flex-row sm:items-center sm:gap-3`}
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
-                    <Icon className="size-4.5" />
-                  </span>
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="text-sm font-medium">{label}</span>
-                    <span className="hidden truncate text-xs text-faint sm:block">{hint}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
 
       {query.nowe !== undefined && (
         <Notice tone={query.nowe > 0 ? "warning" : "success"} title={query.nowe > 0 ? `Reguły sprawdzone: nowe alerty: ${query.nowe}.` : "Reguły sprawdzone: brak nowych alertów."} />

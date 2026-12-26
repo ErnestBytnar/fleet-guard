@@ -73,8 +73,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <Link href="/alerty" className="-my-3 flex min-h-11 w-fit items-center gap-1 pr-2 text-sm text-muted hover:text-fg">
-        <ChevronLeftIcon className="size-4" /> Alerty
+      <Link href="/administracja" className="-my-3 flex min-h-11 w-fit items-center gap-1 pr-2 text-sm text-muted hover:text-fg">
+        <ChevronLeftIcon className="size-4" /> Administracja
       </Link>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Użytkownicy i zaproszenia</h1>

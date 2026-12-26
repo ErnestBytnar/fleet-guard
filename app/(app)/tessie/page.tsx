@@ -58,8 +58,8 @@ export default async function TessiePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <Link href="/alerty" className="-my-3 flex min-h-11 w-fit items-center gap-1 pr-2 text-sm text-muted hover:text-fg">
-        <ChevronLeftIcon className="size-4" /> Alerty
+      <Link href="/administracja" className="-my-3 flex min-h-11 w-fit items-center gap-1 pr-2 text-sm text-muted hover:text-fg">
+        <ChevronLeftIcon className="size-4" /> Administracja
       </Link>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
