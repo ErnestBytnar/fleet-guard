@@ -64,6 +64,9 @@ export default async function VehiclePage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{vehicle.name}</h1>
           <p className="font-mono text-sm text-faint">{vehicle.plate}</p>
+          <Link href={`/auta/${vehicle.id}/naklejka`} className="mt-1 inline-flex min-h-11 items-center text-sm text-accent underline-offset-2 hover:underline">
+            Naklejka QR do auta
+          </Link>
         </div>
       </div>
 
