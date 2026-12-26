@@ -60,6 +60,10 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
   transakcje i alerty (Z-09).
+- **Poprawki po przeglądzie etapu 2 (D-061):** skrót eksportu PDF zapisuje tylko serwer
+  (`public.complete_case_export`, service_role), więc admin nie „uwiarygodni” podrobionego pliku; admin powiązany
+  z alertem nie oznacza wyjaśnień; potwierdzenie przy zamknięciu dotyczy pokazanej wersji wyjaśnień; tytuł zamkniętej
+  sprawy bez zmian; funkcje serwera sprawdzają rolę z tokenu.
 - **Retencja (D-060):** nieodwracalny zapis tylko przez `public.run_retention()` z EXECUTE dla service_role (nocny
   cron) i tylko przy `enabled = true`; admin zmienia ustawienia funkcją z komentarzem (13–120 miesięcy, dziennik),
   widzi podgląd, ale nie uruchamia zapisu. Wiersze w dowodach otwartych alertów i otwartych spraw są pomijane.

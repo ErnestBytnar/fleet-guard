@@ -38,6 +38,8 @@ select s, r from (values
   ('public.my_data_summary()'),
   ('public.mark_alert_explanations_seen(uuid)'),
   ('public.close_alert(uuid,text,boolean)'),
+  ('public.mark_alert_explanations_seen(uuid,timestamp with time zone)'),
+  ('public.close_alert(uuid,text,boolean,timestamp with time zone)'),
   ('public.admin_check_in(uuid,numeric,text)'),
   ('public.admin_invite(text,public.app_role,integer)'),
   ('public.admin_revoke_invitation(uuid)'),
@@ -64,7 +66,8 @@ insert into allowed_functions values
   ('public.record_alerts(jsonb)', 'service_role'),
   ('public.record_tessie_sync(jsonb)', 'service_role'),
   ('public.record_rule_run(text,timestamp with time zone,integer,integer,text,text)', 'service_role'),
-  ('public.run_retention()', 'service_role');
+  ('public.run_retention()', 'service_role'),
+  ('public.complete_case_export(uuid,uuid,text,integer)', 'service_role');
 
 -- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
 -- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).

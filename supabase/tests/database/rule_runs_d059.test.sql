@@ -32,6 +32,7 @@ select ok(has_function_privilege('service_role', 'public.record_rule_run(text,ti
   'klucz secret zapisuje przez funkcję');
 
 set local role service_role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
 select lives_ok($$ select public.record_rule_run('import', now() - interval '2 seconds', 12, 3, 'ok', null) $$, 'zapis udanego uruchomienia');
 select lives_ok($$ select public.record_rule_run('cron', now(), 0, 0, 'failed', 'PGRST301') $$, 'zapis nieudanego z kodem');
 select throws_ok($$ select public.record_rule_run('hack', now(), 0, 0, 'ok', null) $$, '22023', null, 'nieznany wyzwalacz');

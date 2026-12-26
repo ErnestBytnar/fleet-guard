@@ -65,7 +65,8 @@ const ExplanationRow = z.object({
   seen_at: z.string().nullable(),
   author: z.object({ display_name: z.string().nullable(), email: z.string() }).nullable(),
 });
-export type AlertExplanation = { id: string; userId: string; author: string; body: string; createdAt: Date; updatedAt: Date; seen: boolean };
+// updatedAtRaw: znacznik z bazy bez utraty mikrosekund (D-061): wersja pokazana adminowi przy potwierdzeniu.
+export type AlertExplanation = { id: string; userId: string; author: string; body: string; createdAt: Date; updatedAt: Date; updatedAtRaw: string; seen: boolean };
 
 // Dla admina (RLS: autor i admin; księgowość dostaje pustą listę).
 export async function listAlertExplanations(supabase: Supabase, alertId: string): Promise<AlertExplanation[]> {
@@ -84,6 +85,16 @@ export async function listAlertExplanations(supabase: Supabase, alertId: string)
     body: r.body,
     createdAt: new Date(r.created_at),
     updatedAt: new Date(r.updated_at),
+    updatedAtRaw: r.updated_at,
     seen: r.seen_at !== null,
   }));
 }
+
+// Najnowsza pokazana wersja wyjaśnień (D-061, N-2): baza odrzuci potwierdzenie, jeśli później ktoś zmienił treść.
+export function seenThrough(explanations: AlertExplanation[]): string | null {
+  let latest: AlertExplanation | null = null;
+  for (const e of explanations) if (!latest || e.updatedAt.getTime() >= latest.updatedAt.getTime()) latest = e;
+  return latest?.updatedAtRaw ?? null;
+}
+
+export const SEEN_THROUGH = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:\d{2})?)$/;

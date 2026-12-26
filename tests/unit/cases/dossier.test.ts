@@ -39,7 +39,7 @@ function dossier(alerts = 1): Dossier {
       title: "Luka licznika między zwrotem a wydaniem",
       params: R04_PARAMS,
       sources: { usages: [], transactions: [], readings: [], drives: [], charges: [] },
-      explanations: [{ id: "e1", userId: "u1", author: "Łukasz Żółw", body: "Auto stało pod domem.", createdAt: at("2026-11-21T10:00:00Z"), updatedAt: at("2026-11-21T10:00:00Z"), seen: false }],
+      explanations: [{ id: "e1", userId: "u1", author: "Łukasz Żółw", body: "Auto stało pod domem.", createdAt: at("2026-11-21T10:00:00Z"), updatedAt: at("2026-11-21T10:00:00Z"), updatedAtRaw: "2026-11-21T10:00:00+00:00", seen: false }],
       timeline: [
         { key: "k1", source: "usage" as const, at: at("2026-11-06T17:00:00Z"), end: null, title: "Zwrot auta", detail: "licznik 45 100 km", person: "Łukasz Żółw", outside: false, gap: false, href: null },
         { key: "k2", source: "usage" as const, at: at("2026-11-09T07:00:00Z"), end: null, title: "Wydanie auta", detail: "licznik 45 430 km", person: null, outside: false, gap: true, href: null },

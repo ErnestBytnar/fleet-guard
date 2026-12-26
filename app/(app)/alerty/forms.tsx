@@ -18,11 +18,12 @@ export function RunRulesForm() {
   );
 }
 
-export function CloseAlertForm({ alertId, unseenExplanations = 0 }: { alertId: string; unseenExplanations?: number }) {
+export function CloseAlertForm({ alertId, unseenExplanations = 0, seenThrough = null }: { alertId: string; unseenExplanations?: number; seenThrough?: string | null }) {
   const [state, formAction] = useActionState(closeAlert, null);
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="alertId" value={alertId} />
+      {seenThrough && <input type="hidden" name="seenThrough" value={seenThrough} />}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium">Komentarz do zamknięcia</span>
         <textarea
@@ -50,11 +51,12 @@ export function CloseAlertForm({ alertId, unseenExplanations = 0 }: { alertId: s
   );
 }
 
-export function MarkExplanationsSeenForm({ alertId }: { alertId: string }) {
+export function MarkExplanationsSeenForm({ alertId, seenThrough }: { alertId: string; seenThrough: string | null }) {
   const [state, formAction] = useActionState(markExplanationsSeen, null);
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="alertId" value={alertId} />
+      {seenThrough && <input type="hidden" name="seenThrough" value={seenThrough} />}
       <SubmitButton variant="secondary" size="md" pendingLabel="Zapisywanie…">
         Oznacz jako przeczytane
       </SubmitButton>

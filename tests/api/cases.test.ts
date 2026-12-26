@@ -71,8 +71,13 @@ describe("teczki spraw przez API", () => {
     const started = await admin.from("case_exports").insert({ case_id: caseId }).select("id, export_no").single();
     expect(started.error).toBeNull();
     const sha = randomUUID().replaceAll("-", "").padEnd(64, "0");
-    expect((await admin.from("case_exports").update({ sha256: sha, pages: 2 }).eq("id", started.data!.id)).error).toBeNull();
-    expect((await admin.from("case_exports").update({ sha256: "0".repeat(64) }).eq("id", started.data!.id)).error?.code).toBe("42501");
+    // D-061 (S-1): skrót zapisuje tylko serwer (complete_case_export, klucz secret), nie sesja admina.
+    expect((await admin.from("case_exports").update({ sha256: sha, pages: 2 }).eq("id", started.data!.id)).error?.code).toBe("42501");
+    expect((await admin.rpc("complete_case_export", { p_export_id: started.data!.id, p_generated_by: ids.admin, p_sha256: sha, p_pages: 2 })).error).not.toBeNull();
+    const { apiUrl, secretKey } = localStack();
+    const secret = createClient(apiUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    expect((await secret.rpc("complete_case_export", { p_export_id: started.data!.id, p_generated_by: ids.admin, p_sha256: sha, p_pages: 2 })).error).toBeNull();
+    expect((await secret.rpc("complete_case_export", { p_export_id: started.data!.id, p_generated_by: ids.admin, p_sha256: "0".repeat(64), p_pages: 2 })).error?.code).toBe("42501");
     expect((await admin.from("case_exports").delete().eq("id", started.data!.id)).error?.code).toBe("42501");
   });
 });

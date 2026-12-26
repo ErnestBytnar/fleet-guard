@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const id = z.guid().safeParse((await params).id);
   if (!id.success) return new Response("Nie ma takiej sprawy.", { status: 404, headers: TEXT });
 
-  const result = await exportCasePdf(await createClient(), id.data, viewer.name ?? viewer.email ?? "administrator");
+  const result = await exportCasePdf(await createClient(), id.data, viewer.name ?? viewer.email ?? "administrator", viewer.id);
   if (!result.ok) return new Response(result.message, { status: result.status, headers: TEXT });
   return new Response(Buffer.from(result.bytes), {
     headers: {

@@ -280,7 +280,7 @@ obsłużonych alertach.
 
 ## Wdrożenie etapu 2 (D-051–D-060)
 
-Siedem nowych migracji, w tej kolejności (funkcje D-053, D-057 i D-058 nie mają migracji):
+Osiem nowych migracji, w tej kolejności (funkcje D-053, D-057 i D-058 nie mają migracji):
 - `20261226184951_d051_rule_versions`: wersje parametrów reguł (`rule_versions`), alert zapamiętuje wersję.
 - `20261226185729_d052_save_rule_version`: zapis nowej wersji progów przez admina (what-if: `/reguly`).
 - `20261226192934_d054_alert_explanations`: wyjaśnienia osób powiązanych z alertem, `close_alert(uuid, text, boolean)`
@@ -293,10 +293,14 @@ Siedem nowych migracji, w tej kolejności (funkcje D-053, D-057 i D-058 nie maj�
 - `20261226221440_d060_retention`: retencja WYŁĄCZONA (`enabled = false`); nowa wersja
   `private.audit_row_change` (zmiana tylko przy fladze retencji) i `private.odometer_readings_guard` (wyjątek
   tylko przy fladze retencji). Bez włączenia nic się nie zmienia w danych.
+- `20261226223415_etap2_review_fixes`: poprawki po przeglądzie (D-061): `complete_case_export` (service_role),
+  sesja admina traci UPDATE na `case_exports`; warianty `close_alert`/`mark_alert_explanations_seen` z wersją.
+  Uwaga na okno wdrożenia: między `db push` a `git push` stara aplikacja zapisuje skrót PDF sesją, więc eksport
+  teczki zwróci błąd „Nie udało się zapisać skrótu eksportu” (pliku nie wyda). Reszta działa.
 
 1. Lokalnie zielono: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:api`, `pnpm test:golden`,
    `pnpm test:e2e` i `pnpm supabase db lint`.
-2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te siedem migracji
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te osiem migracji
    (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
 3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
    wiersze `ok = true` (nowe tabele z RLS).

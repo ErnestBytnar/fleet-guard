@@ -7,7 +7,7 @@ import { BoltIcon, ChevronLeftIcon, ChevronRightIcon, FuelIcon } from "@/compone
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
-import { listAlertExplanations } from "@/lib/alerts/explanations";
+import { listAlertExplanations, seenThrough } from "@/lib/alerts/explanations";
 import { casesOfAlert, listOpenCases } from "@/lib/cases/queries";
 import { getAlert, getAlertHistory, getAlertSources } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
@@ -348,7 +348,7 @@ export default async function AlertPage({
               ))}
             </ul>
           )}
-          {unseen > 0 && alert.status === "open" && <MarkExplanationsSeenForm alertId={alert.id} />}
+          {unseen > 0 && alert.status === "open" && <MarkExplanationsSeenForm alertId={alert.id} seenThrough={seenThrough(explanations)} />}
         </section>
       )}
 
@@ -396,7 +396,7 @@ export default async function AlertPage({
               Zamknąć go musi inny administrator.
             </Notice>
           ) : (
-            <CloseAlertForm alertId={alert.id} unseenExplanations={unseen} />
+            <CloseAlertForm alertId={alert.id} unseenExplanations={unseen} seenThrough={seenThrough(explanations)} />
           )}
         </section>
       ) : (

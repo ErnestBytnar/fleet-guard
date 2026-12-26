@@ -26,6 +26,26 @@
 
 ## Wpisy
 
+### D-061: Poprawki po przeglądzie bezpieczeństwa etapu 2
+- Data: 2026-12-26 | Faza: etap 2, koniec | Status: PRZYJĘTA
+- Kontekst: `security-reviewer` na `main...etap-2`: bez krytycznych i wysokich; jedno średnie, dwa niskie, pięć
+  informacyjnych. Poprawione w nowej migracji `20261226223415_etap2_review_fixes` (migracje D-051–D-060 bez zmian).
+- S-1 (średnie): admin mógł przez REST zapisać do `case_exports` skrót dowolnego pliku, a weryfikacja potwierdziłaby
+  podrobioną teczkę. Teraz skrót zapisuje tylko `public.complete_case_export()` (EXECUTE dla service_role, kontrola
+  roli z tokenu, eksport nieukończony i tego autora); sesja traci UPDATE. Route PDF woła ją kluczem secret po
+  policzeniu skrótu z wygenerowanego pliku.
+- N-1: `mark_alert_explanations_seen` odrzuca admina powiązanego z alertem (jak `close_alert`, Z-07).
+- N-2: potwierdzenie przy zamknięciu dotyczy wersji pokazanej na stronie: nowe warianty z `p_seen_through`
+  (największe `updated_at` wyjaśnień, surowy znacznik z bazy w ukrytym polu); wyjaśnienie zmienione później daje
+  FG033 i nie jest oznaczane. Stare sygnatury działają (bez wersji).
+- I-1: wyjątek dziennika przy retencji tylko dla czterech tabel i ich kolumn pseudonimizowanych.
+- I-3: `run_retention` i `record_rule_run` sprawdzają rolę service_role z tokenu (jak `record_alerts`).
+- I-5: tytuł i opis zamkniętej sprawy bez zmian (najpierw ponowne otwarcie).
+- Bez zmian: I-2 (łańcuch skrótów spójny) i I-4 (`sameOrigin` na Vercel bezpieczne): potwierdzenia recenzji.
+- Skąd pomysł: ustalenia recenzji; wersja przez znacznik czasu (nie przez liczbę wyjaśnień): propozycja AI.
+- Ślad: `review_fixes_etap2.test.sql` (19 testów, czerwone przed poprawką), `cases_d055.test.sql` (skrót przez
+  funkcję serwera), `tests/api/cases.test.ts`, `tests/unit/alerts/explanations.test.ts`.
+
 ### D-060: Retencja danych przez pseudonimizację (na produkcji wyłączona)
 - Data: 2026-12-26 | Faza: etap 2, funkcja 7 polecenia (w planie dziesiąta) | Status: PRZYJĘTA (włączenie na produkcji: decyzja właściciela)
 - Kontekst: analiza (Prywatność) mówi „przechowywanie do zamknięcia sprawy i roszczeń”, a aplikacja trzymała wszystko

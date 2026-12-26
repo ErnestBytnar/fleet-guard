@@ -101,6 +101,7 @@ select is((select (private.apply_retention(true, '2027-01-15 12:00+01', 24) -> '
 
 -- Zapis przez cron: wyłączona = nic; włączona = pseudonimizacja.
 set local role service_role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
 select is((select public.run_retention() ->> 'enabled'), 'false', 'cron przy wyłączonej retencji: bez zmian');
 reset role;
 select is((select station from public.fuel_transactions where id = '7f000000-0000-0000-0000-000000006001'), 'Orlen Rzeszów, ul. Długa 5', 'wyłączona: dane bez zmian');
@@ -109,6 +110,7 @@ select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
 select lives_ok($$ select public.set_retention(true, 24, 'Włączenie retencji w teście pgTAP.') $$, 'admin włącza z komentarzem');
 reset role;
 set local role service_role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
 select is((select public.run_retention() ->> 'enabled'), 'true', 'cron przy włączonej retencji: zapis');
 reset role;
 

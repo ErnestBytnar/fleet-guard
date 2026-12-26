@@ -66,22 +66,27 @@ select lives_ok($$ insert into public.case_exports (id, case_id) values ('5e0000
   'admin rozpoczyna eksport');
 select ok((select export_no > 0 and sha256 is null and generated_by = 'a0000000-0000-0000-0000-000000000001' from public.case_exports),
   'eksport: numer z bazy, autor z sesji, skrót pusty');
-select throws_ok($$ update public.case_exports set sha256 = 'xyz' $$, '23514', null, 'skrót: 64 znaki szesnastkowe');
-select lives_ok($$ update public.case_exports set sha256 = repeat('ab', 32), pages = 3 where id = '5e000000-0000-0000-0000-000000000001' $$,
-  'autor zapisuje skrót i liczbę stron');
-select throws_ok($$ update public.case_exports set sha256 = repeat('cd', 32) where id = '5e000000-0000-0000-0000-000000000001' $$,
-  '42501', null, 'zapisany skrót bez zmian');
 select throws_ok($$ insert into public.case_exports (case_id, export_no) values ('5a000000-0000-0000-0000-000000000001', 999) $$,
   '428C9', null, 'numer eksportu nie z formularza (kolumna generated always)');
 select throws_ok($$ delete from public.case_exports $$, '42501', null, 'eksporty bez usuwania');
 insert into public.case_exports (id, case_id) values ('5e000000-0000-0000-0000-000000000002', '5a000000-0000-0000-0000-000000000001');
-select throws_ok($$ update public.case_exports set sha256 = repeat('ab', 32), pages = 1 where id = '5e000000-0000-0000-0000-000000000002' $$,
-  '23505', null, 'skrót unikalny');
 
--- Drugi admin nie dopisuje skrótu cudzego eksportu.
-select pg_temp.as_user('a0000000-0000-0000-0000-000000000002');
-select throws_ok($$ update public.case_exports set sha256 = repeat('ef', 32), pages = 1 where id = '5e000000-0000-0000-0000-000000000002' $$,
-  '42501', null, 'skrót zapisuje tylko autor eksportu');
+-- Skrót zapisuje serwer (D-061, S-1: public.complete_case_export, klucz secret), tylko dla autora i tylko raz.
+reset role;
+set local role service_role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+select throws_ok($$ select public.complete_case_export('5e000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'xyz', 1) $$,
+  '22023', null, 'skrót: 64 znaki szesnastkowe');
+select lives_ok($$ select public.complete_case_export('5e000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', repeat('ab', 32), 3) $$,
+  'serwer zapisuje skrót i liczbę stron eksportu autora');
+select throws_ok($$ select public.complete_case_export('5e000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', repeat('cd', 32), 1) $$,
+  '42501', null, 'zapisany skrót bez zmian');
+select throws_ok($$ select public.complete_case_export('5e000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', repeat('ab', 32), 1) $$,
+  '23505', null, 'skrót unikalny');
+select throws_ok($$ select public.complete_case_export('5e000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000002', repeat('ef', 32), 1) $$,
+  '42501', null, 'skrót tylko dla autora eksportu');
+reset role;
+set local role authenticated;
 
 -- Zamknięcie: bez notatek i zmian alertów; alert wolny dla innej sprawy.
 select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
