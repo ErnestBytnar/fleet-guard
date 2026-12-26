@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Wydanie auta · Fleet Guard", referr
 // Niezalogowanego przekierowuje getViewer (logowanie); pracownik i księgowość widzą tylko komunikat.
 
 const Preview = z.object({
-  status: z.enum(["ready", "used", "expired", "invalid"]),
+  status: z.enum(["ready", "used", "expired", "blocked", "invalid"]),
   person: z.string().nullable(),
   vehicle_name: z.string().nullable(),
   vehicle_plate: z.string().nullable(),
@@ -95,7 +95,14 @@ export default async function HandoverPage({
       ) : p.status === "used" ? (
         <Notice tone="warning" title="Kod już użyty.">Auto z tej rezerwacji zostało już wydane.</Notice>
       ) : p.status === "expired" ? (
-        <Notice tone="warning" title="Kod wygasł.">Rezerwacja jest poza czasem odbioru, anulowana albo zwolniona.</Notice>
+        <Notice tone="warning" title="Kod wygasł.">
+          Kod działa 15 minut od pokazania i tylko w czasie odbioru. Poproś o nowy kod w „Moje”; jeśli rezerwacja jest
+          anulowana albo zwolniona, auta z niej nie wydasz.
+        </Notice>
+      ) : p.status === "blocked" ? (
+        <Notice tone="error" title="Tej osobie nie można wydać auta.">
+          Konto jest wyłączone albo ma rolę bez prawa jazdy (np. księgowość). Sprawdź w „Użytkownikach”.
+        </Notice>
       ) : null}
 
       <section className={`${cardClass} flex flex-col gap-4 p-5`}>
