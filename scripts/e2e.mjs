@@ -768,6 +768,20 @@ try {
   check(text((await get(jan, "/moje-dane?blad=limit")).html).includes("Limit eksportów"), "moje dane: komunikat limitu");
   check(sql(`select count(*)::int as n from public.audit_log where table_name = 'data_exports' and actor_id = '${jan.id}'`)[0].n === 3, "moje dane: trzy pobrania w dzienniku zmian");
 
+  // 22. Wykorzystanie floty (D-057): listopad 2026 ma 20 dni roboczych (21 pon.–pt. minus 11 listopada); admin
+  // i księgowość widzą zakładkę i CSV, paczka ZIP zawiera plik wykorzystania; pracownik bez dostępu.
+  const usePeriod = "od=2026-11-01&do=2026-11-30";
+  for (const [who, user] of [["admin", admin], ["księgowość", acc]]) {
+    const tab = await get(user, `/raporty?zakladka=wykorzystanie&${usePeriod}`);
+    check(tab.status === 200 && text(tab.html).includes("20 dni roboczych w okresie") && text(tab.html).includes("Skoda Octavia"), `wykorzystanie: ${who} widzi zakładkę (20 dni roboczych)`, tab);
+  }
+  const useCsv = await fetch(`${APP}/raporty/eksport?rodzaj=wykorzystanie&${usePeriod}`, { headers: { cookie: acc.cookie } });
+  const useCsvBytes = Buffer.from(await useCsv.arrayBuffer()); // text() zjada BOM, więc sprawdzamy bajty
+  check(useCsv.status === 200 && useCsvBytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])) && useCsvBytes.toString("utf8").includes("Dni robocze z rezerwacją"), "wykorzystanie: CSV dla księgowości (BOM)", { status: useCsv.status });
+  const usePack = Buffer.from(await (await fetch(`${APP}/raporty/eksport?rodzaj=paczka&${usePeriod}`, { headers: { cookie: admin.cookie } })).arrayBuffer());
+  check(usePack.includes(Buffer.from("wykorzystanie-2026-11-01-2026-11-30.csv")), "wykorzystanie: plik w paczce ZIP");
+  check((await fetch(`${APP}/raporty/eksport?rodzaj=wykorzystanie&${usePeriod}`, { headers: { cookie: jan.cookie } })).status === 403, "wykorzystanie: pracownik bez eksportu (403)");
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

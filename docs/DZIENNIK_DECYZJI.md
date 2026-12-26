@@ -26,6 +26,21 @@
 
 ## Wpisy
 
+### D-057: Wykorzystanie floty (raport)
+- Data: 2026-12-26 | Faza: etap 2, funkcja 8 polecenia (w planie siódma) | Status: PRZYJĘTA
+- Kontekst: decyzja „sprzedać, wynająć, zostawić” wymaga wiedzy, ile dni auto faktycznie jeździ i ile kosztuje km.
+- Decyzja: zakładka „Wykorzystanie” w /raporty (admin, księgowość) dla okresu z góry strony. Dzień roboczy z
+  rezerwacją: dowolna nieanulowana rezerwacja nakładająca się na dzień lokalny (Europe/Warsaw). km i koszt z raportu
+  kosztów (`loadCostData`, szacunek km × spalanie × cena z dnia wydania), koszt/km. Poniżej 20%: „rozważ sprzedaż lub
+  najem” (kolorem warn i tekstem). Karty na telefonie i szerokim ekranie, pasek postępu. CSV przez `lib/csv/export`,
+  także w paczce ZIP. Auto nieaktywne bez danych w okresie pominięte. Bez migracji (sesja, RLS).
+- Inaczej niż w poleceniu: dni robocze to pon.–pt. bez świąt ustawowych w Polsce (stałe daty, Wigilia od 2025 r.,
+  Poniedziałek Wielkanocny i Boże Ciało liczone od Wielkanocy). Dlaczego: bez świąt wykorzystanie w maju i grudniu
+  byłoby zaniżone (np. grudzień 2026: 21 dni roboczych zamiast 23), a próg 20% fałszywie wskazywałby auto do sprzedaży.
+- Koszt / ryzyko: lista świąt w kodzie; zmiana ustawy wymaga zmiany `lib/reports/holidays.ts` (test pokazuje lata).
+- Skąd pomysł: polecenie etapu 2; święta i pominięcie nieaktywnych aut: propozycja AI.
+- Ślad: `lib/reports/holidays.ts`, `lib/reports/utilization.ts`, `tests/unit/reports/utilization.test.ts`, e2e krok 22.
+
 ### D-056: „Moje dane”: kopia danych osoby (RODO art. 15 i 20)
 - Data: 2026-12-26 | Faza: etap 2, funkcja 6 | Status: PRZYJĘTA
 - Kontekst: dostęp do danych był tylko „na wniosek do kadr” (/prywatnosc). Polecenie: samoobsługowa kopia danych

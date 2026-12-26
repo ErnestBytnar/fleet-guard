@@ -7,11 +7,12 @@ import { listReservations, listTransactions } from "@/lib/fuel/queries";
 import { COST_VIEWS, costPeriod, costView, loadCostData, monthPeriod, type CostPeriod } from "@/lib/reports/costs";
 import { alertsCsv, costViewCsv, EXPORT_KINDS, reservationsCsv, transactionsCsv, type ExportKind } from "@/lib/reports/exports";
 import { createClient } from "@/lib/supabase/server";
+import { loadUtilization, utilizationCsv } from "@/lib/reports/utilization";
 import { isLocalMonth } from "@/lib/time";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-const Kind = z.enum([...EXPORT_KINDS, "koszty", "paczka"]);
+const Kind = z.enum([...EXPORT_KINDS, "koszty", "wykorzystanie", "paczka"]);
 
 function badRequest(): Response {
   return new Response("Niepoprawne parametry eksportu.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -56,6 +57,13 @@ export async function GET(request: Request): Promise<Response> {
     return csvResponse(`fleet-guard-koszty-${view}-${suffix}.csv`, costViewCsv(costView(view, data)));
   }
 
+  // D-057: wykorzystanie floty (dni robocze bez świąt).
+  if (kind.data === "wykorzystanie") {
+    const costs = await loadCostData(supabase, period.start, period.end);
+    const { rows } = await loadUtilization(supabase, period, costs);
+    return csvResponse(`fleet-guard-wykorzystanie-${suffix}.csv`, utilizationCsv(rows));
+  }
+
   if (kind.data === "paczka") {
     const [costs, ...csvs] = await Promise.all([
       loadCostData(supabase, period.start, period.end),
@@ -64,6 +72,7 @@ export async function GET(request: Request): Promise<Response> {
     const zip = zipStore([
       ...EXPORT_KINDS.map((k, i) => ({ name: `${k}-${suffix}.csv`, content: csvs[i]! })),
       ...COST_VIEWS.map((v) => ({ name: `koszty-${v}-${suffix}.csv`, content: costViewCsv(costView(v, costs)) })),
+      { name: `wykorzystanie-${suffix}.csv`, content: utilizationCsv((await loadUtilization(supabase, period, costs)).rows) },
     ]);
     return new Response(zip, {
       headers: {

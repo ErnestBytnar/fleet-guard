@@ -27,14 +27,15 @@ import {
 } from "@/lib/reports/costs";
 import { EXPORT_KINDS } from "@/lib/reports/exports";
 import { createClient } from "@/lib/supabase/server";
+import { LOW_UTILIZATION_PCT, loadUtilization, UTILIZATION_HINT } from "@/lib/reports/utilization";
 import { addMonths, formatDateTime, isLocalMonth, warsawMonth } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Raporty · Fleet Guard" };
 
 const MONTHS = 12;
-const TABS = ["zamkniecie", "transakcje", "koszty"] as const;
+const TABS = ["zamkniecie", "transakcje", "koszty", "wykorzystanie"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABELS: Record<Tab, string> = { zamkniecie: "Zamknięcie okresu", transakcje: "Transakcje", koszty: "Koszty" };
+const TAB_LABELS: Record<Tab, string> = { zamkniecie: "Zamknięcie okresu", transakcje: "Transakcje", koszty: "Koszty", wykorzystanie: "Wykorzystanie" };
 
 const Query = z.object({
   // Stary parametr (linki sprzed F-7): miesiąc zamieniamy na od–do.
@@ -129,13 +130,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Notice tone="warning" title={period.error} />
       ) : (
         <>
-          <nav aria-label="Raport" className="flex gap-1 border-b border-line">
+          <nav aria-label="Raport" className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none]">
             {TABS.map((t) => (
               <Link
                 key={t}
                 href={href({ od: period.from, do: period.to, zakladka: t, widok: kind })}
                 aria-current={t === tab ? "page" : undefined}
-                className={`-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium ${
+                className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap ${
                   t === tab ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
                 }`}
               >
@@ -146,6 +147,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {tab === "zamkniecie" && <ClosingTab period={period} now={now} />}
           {tab === "transakcje" && <TransactionsTab period={period} />}
           {tab === "koszty" && <CostsTab period={period} kind={kind} />}
+          {tab === "wykorzystanie" && <UtilizationTab period={period} />}
         </>
       )}
     </div>
@@ -172,7 +174,7 @@ function ExportLinks({ period }: { period: CostPeriod }) {
         ))}
       </div>
       <p className="text-xs text-faint">
-        Paczka: transakcje, rezerwacje, alerty i cztery widoki kosztów. UTF-8 ze znacznikiem BOM, średnik, przecinek dziesiętny: otwiera się
+        Paczka: transakcje, rezerwacje, alerty, cztery widoki kosztów i wykorzystanie floty. UTF-8 ze znacznikiem BOM, średnik, przecinek dziesiętny: otwiera się
         poprawnie w polskim Excelu.
       </p>
     </section>
@@ -465,6 +467,68 @@ async function CostsTab({ period, kind }: { period: CostPeriod; kind: CostViewKi
           </a>
         </>
       )}
+    </section>
+  );
+}
+
+// Wykorzystanie floty (D-057): dni robocze z rezerwacją (pon.–pt. bez świąt ustawowych), km i koszt z raportu kosztów.
+async function UtilizationTab({ period }: { period: CostPeriod }) {
+  const supabase = await createClient();
+  const costs = await loadCostData(supabase, period.start, period.end);
+  const { rows, days } = await loadUtilization(supabase, period, costs);
+  const money = (v: number | null) => (v === null ? "—" : `${nf(2).format(v)} zł`);
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="utilization-title">
+      <div>
+        <h2 id="utilization-title" className="text-sm font-medium text-muted">
+          Wykorzystanie aut: <Nums>{`${days} dni roboczych w okresie`}</Nums>
+        </h2>
+        <p className="text-xs text-faint">
+          Dzień roboczy (pon.–pt. bez świąt ustawowych) liczy się, gdy auto ma tego dnia nieanulowaną rezerwację. Koszt to szacunek z raportu
+          kosztów (km × spalanie × cena). Poniżej {LOW_UTILIZATION_PCT}%: {UTILIZATION_HINT}.
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">Brak aut w tym okresie.</p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {rows.map((r) => (
+            <li key={r.vehicle.id} className={`${cardClass} flex flex-col gap-2 p-4`}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium">
+                  {r.vehicle.name} <span className="text-xs font-normal text-faint">{r.vehicle.plate}</span>
+                </span>
+                <span className={`text-2xl font-semibold tabular ${r.low ? "text-warn" : ""}`}>{r.pct === null ? "—" : `${nf(1).format(r.pct)}%`}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-raised" role="presentation">
+                <div className={`h-full rounded-full ${r.low ? "bg-warn" : "bg-accent"}`} style={{ width: `${Math.min(100, r.pct ?? 0)}%` }} />
+              </div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-4">
+                <div>
+                  <dt className="text-muted">Dni z rezerwacją</dt>
+                  <dd className="tabular">{`${r.daysUsed} / ${r.daysTotal}`}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Km</dt>
+                  <dd className="tabular">{r.km === null ? "—" : nf(0).format(r.km)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Koszt</dt>
+                  <dd className="tabular">{money(r.cost)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Koszt / km</dt>
+                  <dd className="tabular">{money(r.costPerKm)}</dd>
+                </div>
+              </dl>
+              {r.low && <p className="text-xs text-warn">Wykorzystanie poniżej {LOW_UTILIZATION_PCT}%: {UTILIZATION_HINT}.</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <a href={`/raporty/eksport?rodzaj=wykorzystanie&od=${period.from}&do=${period.to}`} className={buttonClass({ variant: "secondary" })} download>
+        <DownloadIcon className="size-4" /> CSV: wykorzystanie
+      </a>
     </section>
   );
 }
