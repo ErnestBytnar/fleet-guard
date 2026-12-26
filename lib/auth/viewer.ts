@@ -1,7 +1,9 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { loginRedirectPath, PATH_HEADER } from "./login-redirect";
 
 import type { Role } from "./roles";
 
@@ -26,7 +28,8 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
-  if (!claims?.sub) redirect("/login");
+  // D-046: po zalogowaniu powrót na tę samą stronę (np. ekran wydania po zeskanowaniu kodu QR).
+  if (!claims?.sub) redirect(loginRedirectPath((await headers()).get(PATH_HEADER)));
 
   const [roleResult, profileResult] = await Promise.all([
     supabase.from("user_roles").select("role").eq("user_id", claims.sub).maybeSingle(),

@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { sessionCookieOptions, withSessionMaxAge } from "./cookie-options";
 import { supabaseEnv } from "./env";
+import { PATH_HEADER } from "@/lib/auth/login-redirect";
 
 // Odświeżenie sesji przed renderowaniem: wygasły token wymieniamy, a nowe cookies trafiają
 // zarówno do żądania (widzą je Server Components), jak i do odpowiedzi (widzi je przeglądarka).
@@ -9,6 +10,8 @@ import { supabaseEnv } from "./env";
 // (dokumentacja Next 16: matcher może po cichu pominąć ścieżkę albo Server Function).
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const { url, publishableKey } = supabaseEnv();
+  // D-046: ścieżka strony dla powrotu po logowaniu (getViewer → /login?next=…); nadpisuje wartość od klienta.
+  request.headers.set(PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {
