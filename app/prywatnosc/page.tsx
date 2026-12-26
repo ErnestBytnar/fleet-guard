@@ -129,6 +129,28 @@ export default function PrivacyPage() {
         </p>
       </section>
 
+      <section className={`${cardClass} flex flex-col gap-2 p-5`} aria-labelledby="map">
+        <h2 id="map" className="text-lg font-semibold">
+          Mapa, lista celów i zdjęcia aut
+        </h2>
+        <ul className="list-disc pl-5 text-sm text-muted">
+          <li>
+            <span className="text-fg">Mapa „Gdzie odebrać auto”</span>: po wybraniu auta w formularzu rezerwacji przeglądarka pobiera
+            mapę z serwisu OpenStreetMap (openstreetmap.org, OpenStreetMap Foundation). OpenStreetMap dostaje wtedy Twój adres IP
+            i informacje o przeglądarce, bez adresu strony Fleet Guard i bez naszych plików cookie. Mapa pokazuje stałe miejsce
+            postoju auta firmy, a nie położenie auta ani Twoje.
+          </li>
+          <li>
+            <span className="text-fg">Lista celów</span>: cel wpisany w „Inne” trafia na wspólną listę widoczną dla wszystkich (bez
+            autora). Nie wpisuj tam nazwisk ani spraw prywatnych; administrator może wpis ukryć.
+          </li>
+          <li>
+            <span className="text-fg">Zdjęcia aut</span>: przed zapisem usuwamy z nich metadane (lokalizację, czas wykonania, model
+            telefonu).
+          </li>
+        </ul>
+      </section>
+
       <section className={`${cardClass} flex flex-col gap-2 p-5`} aria-labelledby="how-long">
         <h2 id="how-long" className="text-lg font-semibold">
           Jak długo
