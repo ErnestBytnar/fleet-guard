@@ -2,7 +2,7 @@
 -- - admin ukrywa cel (pracownik go nie widzi) i poprawia nazwę; pracownik nie zmienia nic;
 -- - pracownik dopisuje najwyżej 5 celów na dobę; admin bez limitu;
 -- - znaki formatujące Unicode (U+200B, U+202E…) odrzucone;
--- - created_at i autor niewidoczne przez API; licznik użyć rośnie z każdą rezerwacją;
+-- - created_at i autor niewidoczne przez API; licznik użyć rośnie z każdym odbiorem auta;
 -- - rezerwacji wyłączonego auta nie zapisze nawet rola, która omija RLS (trigger z blokadą wiersza auta).
 --
 -- Uruchamiaj przez `pnpm test:db`.
@@ -48,10 +48,11 @@ select is((select count(*)::int from public.reservation_purposes where name like
 update public.reservation_purposes set name = 'Zmienione' where name = 'Cel d047 1';
 select is((select count(*)::int from public.reservation_purposes where name = 'Cel d047 1'), 1, 'pracownik nie zmienia nazwy');
 
--- Licznik użyć: rezerwacja z dwoma celami.
+-- Licznik użyć: rezerwacja z dwoma celami, odebrana (licznik rośnie przy odbiorze, przegląd S-12).
 insert into public.reservations (vehicle_id, user_id, period, purpose) values
   ('b0000000-0000-0000-0000-000000000471', 'e0000000-0000-0000-0000-000000000001',
-   tstzrange(now() + interval '1 day', now() + interval '1 day 2 hours', '[)'), 'Cel d047 2, cel D047 3, coś spoza listy');
+   tstzrange(now() + interval '5 minutes', now() + interval '2 hours', '[)'), 'Cel d047 2, cel D047 3, coś spoza listy');
+select public.check_out((select id from public.reservations where purpose = 'Cel d047 2, cel D047 3, coś spoza listy'), 50000);
 select is((select string_agg(name || '=' || use_count, ' ' order by name) from public.reservation_purposes where name in ('Cel d047 2', 'Cel d047 3', 'Cel d047 4')),
   'Cel d047 2=1 Cel d047 3=1 Cel d047 4=0', 'licznik użyć: oba cele rezerwacji, bez względu na wielkość liter');
 
