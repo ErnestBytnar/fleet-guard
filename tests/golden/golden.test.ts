@@ -18,6 +18,10 @@ describe("test golden: dane z zadania → alerty z analizy §4", () => {
     expect(RULES.map((r) => r.code)).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10"]);
   });
 
+  it("wszystkie alerty z wersji 1 reguł (progi z analizy, D-051)", () => {
+    expect(alerts.map((a) => a.ruleVersion)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  });
+
   it("R-01: Octavia 03–13.11 co najmniej 61,9 l (ok. 377 zł); najkrótsze okno 12–13.11 co najmniej 19,8 l", () => {
     const [a] = byRule("R-01");
     expect(a!.vehicleId).toBe(OCTAVIA);

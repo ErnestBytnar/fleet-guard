@@ -1,4 +1,5 @@
 import type { CoverageReservation } from "./coverage";
+import type { ParamSpec, RuleParams } from "./params";
 
 // Wspólne typy reguł wykrywania (D-007): reguła to czysta funkcja „fakty → szkice alertów”, bez bazy i bez zegara.
 // Fakty ładuje lib/rules/facts.ts (kluczem secret, bo reguły widzą dane wszystkich), szkice zapisuje
@@ -97,8 +98,12 @@ export type AlertDraft = {
   people: RelatedPerson[];
 };
 
+// Szkic po ocenie z wersją reguły (D-051): z tą wersją i jej progami alert zapisze record_alerts().
+export type VersionedDraft = AlertDraft & { ruleVersion: number };
+
 export type Rule = {
   code: string;
   title: string;
-  run(input: RuleInput): AlertDraft[];
+  params: readonly ParamSpec[]; // progi; pusta lista = reguła bez progów
+  run(input: RuleInput, params?: RuleParams): AlertDraft[];
 };

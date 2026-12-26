@@ -4,6 +4,7 @@ import { warsawMonthStart } from "@/lib/time";
 import { loadFacts } from "./facts";
 import { recordAlerts } from "./record";
 import { evaluate } from "./registry";
+import { loadRuleVersions } from "./versions";
 
 // Uruchomienie reguł: fakty z bazy → czyste reguły → zapis przez public.record_alerts() z deduplikacją.
 // Wołane po imporcie CSV, po zwrocie auta i przyciskiem admina „Uruchom reguły” (F7: także po synchronizacji Tessie).
@@ -22,8 +23,8 @@ export async function runRules(now: Date = new Date()): Promise<EngineResult> {
   const admin = createAdminClient();
   if (!admin) return { ok: false, reason: "not_configured" };
   try {
-    const facts = await loadFacts(admin, warsawMonthStart(now, -MONTHS_BACK), now);
-    const drafts = evaluate(facts);
+    const [facts, versions] = await Promise.all([loadFacts(admin, warsawMonthStart(now, -MONTHS_BACK), now), loadRuleVersions(admin)]);
+    const drafts = evaluate(facts, undefined, versions);
     const inserted = await recordAlerts(admin, drafts);
     return { ok: true, evaluated: drafts.length, inserted };
   } catch (error) {

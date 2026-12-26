@@ -45,6 +45,8 @@ describe("eksport raportów", () => {
     const a: AlertRow = {
       id: "a0000000-0000-4000-8000-000000000001",
       ruleCode: "R-02",
+      ruleVersion: 1,
+      ruleParams: {},
       start: new Date("2026-11-07T09:15:00Z"),
       end: new Date("2026-11-07T09:16:00Z"),
       explanation: "Transakcja; poza rezerwacją",
@@ -61,7 +63,7 @@ describe("eksport raportów", () => {
       ],
     };
     const row = lines(alertsCsv([a]))[1]!;
-    expect(row).toContain(`R-02;Tankowanie poza rezerwacją;Skoda Octavia;RZ 1234A;2026-11-07 10:15;2026-11-07 10:16;Zamknięty;`);
+    expect(row).toContain(`R-02;Tankowanie poza rezerwacją;1;Skoda Octavia;RZ 1234A;2026-11-07 10:15;2026-11-07 10:16;Zamknięty;`);
     expect(row).toContain(`;'-Wyjaśnione z kierowcą;"Transakcja; poza rezerwacją";Tomasz R., konto usunięte;${a.id}`);
   });
 });

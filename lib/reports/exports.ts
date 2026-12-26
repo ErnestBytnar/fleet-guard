@@ -47,10 +47,11 @@ export function reservationsCsv(rows: ReservationRow[]): string {
 
 export function alertsCsv(rows: AlertRow[]): string {
   return toCsv(
-    ["Reguła", "Opis reguły", "Auto", "Nr rejestracyjny", "Okres od", "Okres do", "Stan", "Utworzono", "Zamknięto", "Zamknął(a)", "Komentarz", "Wyjaśnienie", "Osoby powiązane", "ID alertu"],
+    ["Reguła", "Opis reguły", "Wersja reguły", "Auto", "Nr rejestracyjny", "Okres od", "Okres do", "Stan", "Utworzono", "Zamknięto", "Zamknął(a)", "Komentarz", "Wyjaśnienie", "Osoby powiązane", "ID alertu"],
     rows.map((a): CsvCell[] => [
       a.ruleCode,
       RULE_TITLES[a.ruleCode] ?? "",
+      num(a.ruleVersion, 0),
       a.vehicle.name,
       a.vehicle.plate,
       a.start,

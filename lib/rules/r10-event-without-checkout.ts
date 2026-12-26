@@ -90,6 +90,7 @@ function draft(reservation: ReservationFacts, found: Event[]): AlertDraft {
 export const eventWithoutCheckout: Rule = {
   code: "R-10",
   title: "Zdarzenie w rezerwacji bez wydania auta",
+  params: [],
   run(input) {
     const alerts: AlertDraft[] = [];
     const checkedOut = input.reservations.filter((r) => r.status === "in_use" || r.status === "returned");

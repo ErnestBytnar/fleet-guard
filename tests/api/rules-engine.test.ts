@@ -2,7 +2,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadFacts } from "@/lib/rules/facts";
 import { recordAlerts, toRpcPayload } from "@/lib/rules/record";
-import { evaluate } from "@/lib/rules/registry";
+import { defaultParams } from "@/lib/rules/params";
+import { evaluate, RULES } from "@/lib/rules/registry";
+import { loadRuleVersions } from "@/lib/rules/versions";
 import { monthBounds } from "@/lib/time";
 import { TASK_INPUT } from "../golden/task-data";
 import { localExec, localSql, localStack } from "./local-stack";
@@ -48,6 +50,25 @@ describe("silnik reguł na bazie z seedem", () => {
         "(select count(*)::int from public.alerts where status = 'open') as open",
     );
     expect(row).toEqual({ alerts: 9, people: drafts.reduce((s, d) => s + d.people.length, 0), open: 9 });
+  });
+
+  it("wersja 1 reguł w bazie = progi domyślne z kodu; alerty zapisane z wersją i progami (D-051)", async () => {
+    const versions = await loadRuleVersions(admin);
+    expect(Object.keys(versions).sort()).toEqual(RULES.map((r) => r.code));
+    for (const rule of RULES) expect(versions[rule.code], rule.code).toEqual({ version: 1, params: defaultParams(rule.params) });
+    const rows = localSql<{ rule_code: string; rule_version: number; rule_params: Record<string, number> }>(
+      "select rule_code, rule_version, rule_params from public.alerts order by rule_code",
+    );
+    expect(rows.length).toBe(9);
+    for (const row of rows) {
+      expect(row.rule_version).toBe(1);
+      expect(row.rule_params).toEqual(versions[row.rule_code]!.params);
+    }
+  });
+
+  it("klucz secret nie zmienia wersji reguł", async () => {
+    const insert = await admin.from("rule_versions").insert({ rule_code: "R-03", version: 9, params: {}, comment: "Próba kluczem secret." });
+    expect(insert.error?.code).toBe("42501");
   });
 
   it("klucz secret nie czyta celu rezerwacji ani profili i nie pisze alertów wprost", async () => {

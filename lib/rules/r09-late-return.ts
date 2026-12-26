@@ -1,6 +1,7 @@
 import { COVERAGE_TOLERANCE_MS } from "./coverage";
 import { at, duration, idList, km, liters, spanPeriod } from "./format";
 import { merge, reservationPeople } from "./people";
+import { param, type ParamSpec, type RuleParams } from "./params";
 import type { AlertDraft, RelatedPerson, ReservationFacts, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-09 „zwrot po czasie” (D-034, przegląd F5–F6 W-1): spóźniony zwrot nie wydłuża okresu rezerwacji, a zdarzenia
@@ -16,6 +17,12 @@ import type { AlertDraft, RelatedPerson, ReservationFacts, Rule, RuleInput, Usag
 // przesunięcia rezerwacji, zwrot fizyczny o czasie i wpis w systemie później.
 
 export const LATE_RETURN_TOLERANCE_MS = COVERAGE_TOLERANCE_MS;
+
+// Tolerancja spóźnienia jako parametr (D-051). Pokrycie zdarzeń rezerwacją ma stałe 30 min (coverage.ts, wspólne
+// dla R-02, R-06, R-10), więc zmiana tego progu nie przesuwa przypisania zdarzeń, tylko próg alertu.
+export const R09_PARAMS: readonly ParamSpec[] = [
+  { key: "tolerance_min", label: "Tolerancja spóźnienia zwrotu", unit: "min", min: 0, max: 720, step: 5, integer: true, default: LATE_RETURN_TOLERANCE_MS / 60_000 },
+];
 
 const within = (t: Date, from: Date, to: Date) => t.getTime() >= from.getTime() && t.getTime() < to.getTime();
 
@@ -44,12 +51,12 @@ function eventsText(events: ReturnType<typeof eventsAfter>): string {
     : "Po końcu rezerwacji nie ma tankowań, przejazdów ani ładowań tego auta.";
 }
 
-function check(input: RuleInput, usage: UsageFacts, reservation: ReservationFacts): AlertDraft | null {
+function check(input: RuleInput, usage: UsageFacts, reservation: ReservationFacts, toleranceMs: number): AlertDraft | null {
   const due = reservation.end;
   const returned = usage.checkedInAt;
   const until = returned ?? input.asOf;
   const lateMs = Math.max(0, until.getTime() - due.getTime());
-  const late = lateMs > LATE_RETURN_TOLERANCE_MS;
+  const late = lateMs > toleranceMs;
   const byOther = returned !== null && usage.checkedInBy !== null && usage.checkedInBy !== reservation.userId;
   if (!late && !byOther) return null;
 
@@ -65,7 +72,7 @@ function check(input: RuleInput, usage: UsageFacts, reservation: ReservationFact
     ? " Zwrot wpisała inna osoba niż ta z rezerwacji (np. administrator); chwila wpisu nie musi być chwilą fizycznego zwrotu, powód jest zapisany przy użyciu."
     : "";
   const tolerance = late
-    ? ` Tolerancja to ${duration(LATE_RETURN_TOLERANCE_MS)}. Do początku następnej rezerwacji auta zdarzenia z tego czasu są przypisane do tej rezerwacji, bo auto było wydane.`
+    ? ` Tolerancja to ${duration(toleranceMs)}. Do początku następnej rezerwacji auta zdarzenia z tego czasu są przypisane do tej rezerwacji, bo auto było wydane.`
     : "";
 
   const people: RelatedPerson[] = reservationPeople(
@@ -103,11 +110,13 @@ function check(input: RuleInput, usage: UsageFacts, reservation: ReservationFact
 export const lateReturn: Rule = {
   code: "R-09",
   title: "Zwrot auta po czasie albo wpisany przez inną osobę",
-  run(input) {
+  params: R09_PARAMS,
+  run(input, params?: RuleParams) {
+    const toleranceMs = param(R09_PARAMS, params, "tolerance_min") * 60_000;
     const byId = new Map(input.reservations.map((r) => [r.id, r]));
     return input.usages.flatMap((usage) => {
       const reservation = byId.get(usage.reservationId);
-      const alert = reservation && reservation.status !== "cancelled" ? check(input, usage, reservation) : null;
+      const alert = reservation && reservation.status !== "cancelled" ? check(input, usage, reservation, toleranceMs) : null;
       return alert ? [alert] : [];
     });
   },

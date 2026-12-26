@@ -1,5 +1,6 @@
 import { at, km } from "./format";
 import { merge, reservationPeople } from "./people";
+import { param, type ParamSpec, type RuleParams } from "./params";
 import type { AlertDraft, ReadingFacts, RelatedPerson, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-04 (analiza §4): licznik przy wydaniu jest wyższy niż przy poprzednim zwrocie tego samego auta o więcej niż
@@ -8,6 +9,10 @@ import type { AlertDraft, ReadingFacts, RelatedPerson, Rule, RuleInput, UsageFac
 // Fałszywe alarmy: serwis lub tankowanie przez inną osobę bez rezerwacji, błąd wpisu (unieważnienie przez admina).
 
 export const GAP_TOLERANCE_KM = 5;
+
+export const R04_PARAMS: readonly ParamSpec[] = [
+  { key: "gap_tolerance_km", label: "Tolerancja luki licznika", unit: "km", min: 0, max: 500, step: 1, default: GAP_TOLERANCE_KM },
+];
 
 function valid(readings: ReadingFacts[]): ReadingFacts[] {
   return readings.filter((r) => !r.voided).sort((a, b) => a.readAt.getTime() - b.readAt.getTime());
@@ -53,7 +58,9 @@ function draft(input: RuleInput, vehicleId: string, prev: UsageFacts, prevEnd: R
 export const odometerGap: Rule = {
   code: "R-04",
   title: "Luka licznika między użyciami",
-  run(input) {
+  params: R04_PARAMS,
+  run(input, params?: RuleParams) {
+    const tolerance = param(R04_PARAMS, params, "gap_tolerance_km");
     const alerts: AlertDraft[] = [];
     for (const vehicle of input.vehicles.filter((v) => v.kind === "ice")) {
       const own = input.usages
@@ -68,7 +75,7 @@ export const odometerGap: Rule = {
         const prevEnd = prev.checkedInAt ? prevReadings.findLast((r) => r.readAt.getTime() >= prev.checkedInAt!.getTime()) : undefined;
         const nextStart = nextReadings.find((r) => r.readAt.getTime() <= next.checkedOutAt.getTime());
         if (!prevEnd || !nextStart) continue;
-        if (nextStart.km - prevEnd.km > GAP_TOLERANCE_KM) alerts.push(draft(input, vehicle.id, prev, prevEnd, next, nextStart));
+        if (nextStart.km - prevEnd.km > tolerance) alerts.push(draft(input, vehicle.id, prev, prevEnd, next, nextStart));
       }
     }
     return alerts;

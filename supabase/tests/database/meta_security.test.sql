@@ -153,7 +153,7 @@ select is(
 
 -- Klucz secret (F6): czyta tylko kolumny potrzebne regułom (bez celu rezerwacji, podpisu z paragonu, autorów wpisów poza
 -- autorem rezerwacji, D-036,
--- i profili) i niczego nie zapisuje wprost. Nowy GRANT dla service_role wywraca ten test (przegląd F5–F6, D-4).
+-- i profili), aktywne progi reguł (D-051) i niczego nie zapisuje wprost. Nowy GRANT dla service_role wywraca ten test (przegląd F5–F6, D-4).
 select is(
   (select string_agg(r.relname || '.' || a.attname, ',' order by r.relname, a.attname)
      from app_relations r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped
@@ -164,7 +164,8 @@ select is(
   'odometer_readings.id,odometer_readings.km,odometer_readings.read_at,odometer_readings.source,'
   'odometer_readings.usage_id,odometer_readings.vehicle_id,odometer_readings.voided_at,'
   'reservations.created_by,reservations.id,reservations.period,reservations.period_set_at,reservations.status,reservations.user_id,'
-  'reservations.vehicle_id,tesla_charges.charger_type,tesla_charges.cost_pln,tesla_charges.ended_at,'
+  'reservations.vehicle_id,rule_versions.params,rule_versions.rule_code,rule_versions.version,'
+  'tesla_charges.charger_type,tesla_charges.cost_pln,tesla_charges.ended_at,'
   'tesla_charges.energy_kwh,tesla_charges.id,tesla_charges.started_at,tesla_charges.vehicle_id,'
   'tesla_drives.distance_km,tesla_drives.ended_at,tesla_drives.id,tesla_drives.odometer_end_km,'
   'tesla_drives.odometer_start_km,tesla_drives.started_at,tesla_drives.vehicle_id,'

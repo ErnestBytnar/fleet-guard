@@ -11,6 +11,7 @@ import type { AlertDraft, RelatedPerson, Rule } from "./types";
 export const cardVehicleMismatch: Rule = {
   code: "R-08",
   title: "Karta paliwowa niezgodna z autem",
+  params: [],
   run({ vehicles, cards, reservations, fuelTransactions }) {
     const alerts: AlertDraft[] = [];
     for (const tx of fuelTransactions) {

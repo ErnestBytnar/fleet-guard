@@ -26,6 +26,28 @@
 
 ## Wpisy
 
+### D-051: Wersja reguły i progi zapisane w alercie; progi reguł jako parametry z bazy
+- Data: 2026-12-26 | Faza: etap 2, funkcja 1 | Status: PRZYJĘTA
+- Kontekst: alert nie mówił, z jakimi progami powstał, więc po zmianie progu nie dałoby się odtworzyć, dlaczego
+  stary alert jest, a nowy nie. Funkcja 3 etapu („co jeśli”) wymaga progów w bazie, a nie w kodzie.
+- Rozważane opcje: A) wersja jako numer w kodzie (stała w pliku reguły); B) tabela `rule_versions` z progami jako
+  jsonb, aktywna = najwyższa wersja, alert z kopią progów; C) progi w tabeli bez wersji (nadpisywane).
+- Decyzja: B. `public.rule_versions` (niezmienna, także dla właściciela bazy; dziennik zmian; czyta admin,
+  księgowość i silnik kluczem secret). Wersja 1 każdej reguły = dotychczasowe stałe. Reguła opisuje progi w kodzie
+  (klucz, etykieta, jednostka, zakres, domyślna) i liczy z parametrami; silnik czyta aktywne wersje z bazy i odrzuca
+  progi niezgodne z opisem. `alerts.rule_version` i `alerts.rule_params`: wersję podaje silnik, progi kopiuje baza
+  z `rule_versions` (nie ze szkicu). Szkic bez wersji = 1 (stara aplikacja w czasie wdrożenia). `dedupe_key` nie zależy
+  od wersji. R-01 dostał trzeci próg: zapas spalania ponad normę (1,0 l/100 km, scenariusz A z D-019).
+  R-09: tolerancja spóźnienia jest progiem, ale pokrycie zdarzeń (30 min, coverage.ts) zostaje stałe, bo jest wspólne
+  dla R-02, R-06 i R-10.
+- Dlaczego: niezmienne wersje dają ślad „z czym powstał alert” bez odtwarzania historii; kopia progów w alercie
+  działa też bez złączenia; reguły zostają czystymi funkcjami (D-007), zmienia się tylko źródło progów.
+- Koszt / ryzyko: progi w kodzie i w wersji 1 muszą się zgadzać (test API porównuje); service_role czyta jedną
+  tabelę więcej (meta-test zaktualizowany).
+- Skąd pomysł: polecenie etapu 2 (funkcja 1), rozszerzone o progi z bazy z funkcji 3.
+- Ślad: migracja `d051_rule_versions`, testy `rule_versions_d051.test.sql`, `tests/unit/rules/registry.test.ts`,
+  golden (wersja 1), `tests/api/rules-engine.test.ts`.
+
 ### D-050: Raporty: jeden okres, zakładki, zamknięcie okresu z paczką ZIP; „Jak ostatnio”; naklejka QR na aucie
 - Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
 - Kontekst: analiza stanu (`.private/ANALIZA_STANU.md`): F-7 (dwa modele okresu na /raporty, koszty pod listą

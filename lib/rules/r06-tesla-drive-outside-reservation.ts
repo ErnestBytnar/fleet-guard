@@ -11,6 +11,7 @@ import type { AlertDraft, Rule } from "./types";
 export const teslaDriveOutsideReservation: Rule = {
   code: "R-06",
   title: "Przejazd Tesli bez rezerwacji",
+  params: [],
   run({ reservations, teslaDrives }) {
     const alerts: AlertDraft[] = [];
     for (const drive of teslaDrives) {

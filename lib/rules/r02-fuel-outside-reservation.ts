@@ -12,6 +12,7 @@ import type { AlertDraft, Rule } from "./types";
 export const fuelOutsideReservation: Rule = {
   code: "R-02",
   title: "Tankowanie poza rezerwacją",
+  params: [],
   run({ vehicles, reservations, fuelTransactions }) {
     const alerts: AlertDraft[] = [];
     for (const tx of fuelTransactions) {

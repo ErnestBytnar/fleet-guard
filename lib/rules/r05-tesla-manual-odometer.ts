@@ -1,5 +1,6 @@
 import { at, km, spanPeriod } from "./format";
 import { reservationPeople } from "./people";
+import { param, type ParamSpec, type RuleParams } from "./params";
 import type { AlertDraft, RelatedPerson, Rule, RuleInput, UsageFacts } from "./types";
 
 // R-05 (analiza §4, wymaganie Tessie): licznik wpisany ręcznie przy wydaniu albo zwrocie Tesli różni się od
@@ -10,6 +11,10 @@ import type { AlertDraft, RelatedPerson, Rule, RuleInput, UsageFacts } from "./t
 // licznika z API (mile, do potwierdzenia w F7), pomyłka przy przepisywaniu.
 
 export const MANUAL_TOLERANCE_KM = 2;
+
+export const R05_PARAMS: readonly ParamSpec[] = [
+  { key: "tolerance_km", label: "Tolerancja wpisu ręcznego", unit: "km", min: 0, max: 100, step: 1, default: MANUAL_TOLERANCE_KM },
+];
 
 type ApiPoint = { at: number; km: number; driveId: string | null; readingId: string | null };
 
@@ -43,7 +48,9 @@ function owner(input: RuleInput, usage: UsageFacts): RelatedPerson[] {
 export const teslaManualOdometer: Rule = {
   code: "R-05",
   title: "Licznik wpisany ręcznie różny od licznika Tesli",
-  run(input) {
+  params: R05_PARAMS,
+  run(input, params?: RuleParams) {
+    const tolerance = param(R05_PARAMS, params, "tolerance_km");
     const alerts: AlertDraft[] = [];
     for (const vehicle of input.vehicles.filter((v) => v.kind === "ev")) {
       const points = apiPoints(input, vehicle.id);
@@ -56,7 +63,7 @@ export const teslaManualOdometer: Rule = {
             const api = apiKmAt(points, reading.readAt.getTime());
             if (!api) return [];
             const diff = reading.km < api.lo ? api.lo - reading.km : reading.km > api.hi ? reading.km - api.hi : 0;
-            return diff > MANUAL_TOLERANCE_KM ? [{ reading, api, diff }] : [];
+            return diff > tolerance ? [{ reading, api, diff }] : [];
           });
         if (mismatches.length === 0) continue;
 
@@ -77,7 +84,7 @@ export const teslaManualOdometer: Rule = {
           vehicleId: vehicle.id,
           period: spanPeriod(first.readAt, last.readAt),
           explanation:
-            `${lines.join(" ")} Tolerancja to ${km(MANUAL_TOLERANCE_KM)}. Licznik Tesli pochodzi z auta (Tessie), wpis ręczny ` +
+            `${lines.join(" ")} Tolerancja to ${km(tolerance)}. Licznik Tesli pochodzi z auta (Tessie), wpis ręczny ` +
             "służy tylko do porównania. Możliwe wyjaśnienia: przepisanie stanu z poprzedniego wpisu zamiast z auta, " +
             "pomyłka przy wpisie, inna jednostka licznika.",
           evidence: {

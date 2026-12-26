@@ -16,6 +16,7 @@ const CHARGER: Record<TeslaChargeFacts["chargerType"], string> = {
 export const chargeOutsideCompany: Rule = {
   code: "R-07",
   title: "Ładowanie Tesli poza firmą bez rezerwacji",
+  params: [],
   run({ reservations, teslaCharges }) {
     const alerts: AlertDraft[] = [];
     for (const charge of teslaCharges) {

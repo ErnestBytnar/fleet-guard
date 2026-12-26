@@ -9,7 +9,8 @@ import { cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
 import { getAlert, getAlertHistory, getAlertSources } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
-import { RULE_TITLES } from "@/lib/rules/registry";
+import { formatParam } from "@/lib/rules/params";
+import { RULE_TITLES, ruleByCode } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { CloseAlertForm } from "../forms";
@@ -171,7 +172,9 @@ export default async function AlertPage({
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-faint">{alert.ruleCode}</span>
+              <span className="font-mono text-xs text-faint">
+                {alert.ruleCode} · wersja {alert.ruleVersion}
+              </span>
               <Badge tone={ALERT_STATUS_TONES[alert.status]}>{ALERT_STATUS_LABELS[alert.status]}</Badge>
               {LOW_WEIGHT_RULES.has(alert.ruleCode) && <Badge tone="muted">słaby sygnał</Badge>}
             </div>
@@ -196,6 +199,7 @@ export default async function AlertPage({
           </div>
         </dl>
         <Explanation text={alert.explanation} />
+        <RuleThresholds code={alert.ruleCode} version={alert.ruleVersion} params={alert.ruleParams} />
         <p className="text-xs text-faint">Utworzono <Nums>{formatDateTime(alert.createdAt)}</Nums> przez reguły automatyczne.</p>
       </section>
 
@@ -331,6 +335,35 @@ export default async function AlertPage({
             ))}
           </ul>
         </section>
+      )}
+    </div>
+  );
+}
+
+// Progi, z którymi alert powstał (D-051): kopia z wersji reguły w chwili zapisu, nie bieżące progi.
+function RuleThresholds({ code, version, params }: { code: string; version: number; params: Record<string, number> }) {
+  const specs = ruleByCode(code)?.params ?? [];
+  const entries = Object.entries(params);
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-raised p-3 text-sm">
+      <p className="text-xs text-muted">
+        Reguła {code} w wersji <Nums>{String(version)}</Nums>
+        {entries.length === 0 ? ": bez progów liczbowych." : ", progi w chwili utworzenia alertu:"}
+      </p>
+      {entries.length > 0 && (
+        <dl className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {entries.map(([key, value]) => {
+            const spec = specs.find((s) => s.key === key);
+            return (
+              <div key={key} className="flex justify-between gap-3">
+                <dt className="text-muted">{spec?.label ?? key}</dt>
+                <dd>
+                  <Nums>{spec ? formatParam(spec, value) : String(value)}</Nums>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       )}
     </div>
   );

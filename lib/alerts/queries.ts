@@ -22,6 +22,8 @@ const AlertRow = z
   .object({
     id: z.guid(),
     rule_code: z.string(),
+    rule_version: z.number().int(),
+    rule_params: z.record(z.string(), z.number()),
     period: z.string().transform((raw) => parseTstzRange(raw)),
     explanation: z.string(),
     evidence: z.record(z.string(), z.unknown()),
@@ -36,6 +38,8 @@ const AlertRow = z
   .transform((r) => ({
     id: r.id,
     ruleCode: r.rule_code,
+    ruleVersion: r.rule_version,
+    ruleParams: r.rule_params,
     start: r.period.start,
     end: r.period.end,
     explanation: r.explanation,
@@ -51,7 +55,7 @@ const AlertRow = z
 export type AlertRow = z.infer<typeof AlertRow>;
 
 const ALERT_COLUMNS =
-  "id, rule_code, period, explanation, evidence, status, created_at, closed_at, close_comment, " +
+  "id, rule_code, rule_version, rule_params, period, explanation, evidence, status, created_at, closed_at, close_comment, " +
   "vehicle:vehicles!inner(id, name, plate, kind), closer:profiles!alerts_closed_by_fkey(display_name, email), " +
   "people:alert_people(user_id, basis, person:profiles!alert_people_user_id_fkey(display_name, email))";
 
