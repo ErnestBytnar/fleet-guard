@@ -48,19 +48,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
           <TopNav items={items} />
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-            <div className="flex items-center gap-2.5">
+            {/* D-056: imię i inicjały prowadzą do „Moje dane” (kopia danych osoby, RODO art. 15 i 20). */}
+            <Link href="/moje-dane" className="flex min-h-11 items-center gap-2.5 rounded-lg px-1 hover:bg-raised" title="Moje dane" aria-label={`Moje dane (${who})`}>
               <div className="text-right leading-tight">
                 <p className="hidden max-w-48 truncate text-sm sm:block">{who}</p>
                 {viewer.role && <p className="text-xs text-faint">{ROLE_LABELS[viewer.role]}</p>}
               </div>
               <span
                 className="grid size-8 shrink-0 place-items-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-muted"
-                title={who}
                 aria-hidden
               >
                 {initials(viewer.name, viewer.email)}
               </span>
-            </div>
+            </Link>
             {viewer.role === "admin" && (
               <Link href="/administracja" className={buttonClass({ variant: "ghost" })} aria-label="Administracja">
                 <SlidersIcon />

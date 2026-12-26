@@ -128,6 +128,8 @@ function cleanup() {
                        select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs})
                        or exists (select 1 from jsonb_array_elements_text(coalesce(evidence -> 'usage_ids', '[]')) u where u in ${usages})
                        or dedupe_key like 'E2E-D054-%')`;
+  // Krok 21 (D-056): rejestr eksportów „Moje dane” kont demo.
+  sql(`delete from public.data_exports where user_id in ${users}`);
   // Krok 20 (D-055): sprawy kont demo z alertami, notatkami i eksportami (klucze obce do alertów i profili).
   const e2eCases = `(select id from public.cases where created_by in ${users})`;
   sql(`delete from public.case_exports where case_id in ${e2eCases} or generated_by in ${users}`);
@@ -741,6 +743,30 @@ try {
   const closePage = await get(admin, `/sprawy/${caseId}`);
   const closedCase = await submit(admin, `/sprawy/${caseId}`, closePage.html, 'name="status"', {});
   check(closedCase.status === 303 && !(await get(admin, `/sprawy/${caseId}`)).html.includes('name="body"'), "sprawa: zamknięta, bez formularza notatki", closedCase);
+
+  // 21. Moje dane (D-056): Jan pobiera JSON i ZIP ze swoimi danymi, bez danych Ewy; limit 3 na godzinę; obce
+  // źródło odrzucone; link z nagłówka i z /prywatnosc.
+  const myData = await get(jan, "/moje-dane");
+  check(myData.status === 200 && text(myData.html).includes("Pobierz JSON") && text(myData.html).includes("Pozostało 3 z 3"), "moje dane: ekran z liczbami i limitem", myData);
+  check((await get(jan, "/moje")).html.includes('href="/moje-dane"'), "moje dane: link w nagłówku");
+  const exportMine = (user, format, origin = APP) => {
+    const body = new FormData();
+    body.append("format", format);
+    return fetch(`${APP}/moje-dane/eksport`, { method: "POST", body, headers: { cookie: user.cookie, origin }, redirect: "manual" });
+  };
+  const mineJson = await exportMine(jan, "json");
+  const mineText = await mineJson.text();
+  check(mineJson.status === 200 && (mineJson.headers.get("content-disposition") ?? "").includes(".json") && mineText.includes(`jan@${domain}`) && mineText.includes(`Cel Jana ${run}`), "moje dane: JSON z danymi Jana", { status: mineJson.status });
+  check(!mineText.includes(`ewa@${domain}`) && !mineText.includes(ewa.id) && !mineText.includes(admin.id), "moje dane: bez identyfikatorów i e-maili innych osób");
+  const mineZip = await exportMine(jan, "csv");
+  const zipBytes = Buffer.from(await mineZip.arrayBuffer());
+  check(mineZip.status === 200 && zipBytes.subarray(0, 2).toString() === "PK" && zipBytes.includes(Buffer.from("rezerwacje.csv")), "moje dane: ZIP z plikami CSV", { status: mineZip.status });
+  check((await exportMine(jan, "json", "https://evil.example")).status === 403, "moje dane: obce źródło odrzucone (403)");
+  await (await exportMine(jan, "json")).arrayBuffer();
+  const overLimit = await exportMine(jan, "json");
+  check(overLimit.status === 303 && (overLimit.headers.get("location") ?? "").includes("blad=limit"), "moje dane: czwarte pobranie w godzinie = limit", { status: overLimit.status });
+  check(text((await get(jan, "/moje-dane?blad=limit")).html).includes("Limit eksportów"), "moje dane: komunikat limitu");
+  check(sql(`select count(*)::int as n from public.audit_log where table_name = 'data_exports' and actor_id = '${jan.id}'`)[0].n === 3, "moje dane: trzy pobrania w dzienniku zmian");
 
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);

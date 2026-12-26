@@ -27,6 +27,7 @@ function PendingBar({ className }: { className: string }) {
 // Nazwa sekcji pod nazwą aplikacji w nagłówku na telefonie: po przewinięciu widać, gdzie się jest.
 const SECTIONS: [prefix: string, label: string][] = [
   ["/rezerwuj", "Rezerwacja"],
+  ["/moje-dane", "Moje dane"],
   ["/moje", "Moje rezerwacje"],
   ["/zajetosc", "Zajętość"],
   ["/alerty", "Alerty"],

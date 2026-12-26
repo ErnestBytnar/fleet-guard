@@ -172,7 +172,14 @@ export default function PrivacyPage() {
           Twoje prawa
         </h2>
         <ul className="list-disc pl-5 text-sm text-muted">
-          <li>dostęp do swoich danych i ich kopii, także do alertów, w których jesteś osobą powiązaną;</li>
+          <li>
+            dostęp do swoich danych i ich kopii, także do alertów, w których jesteś osobą powiązaną: kopię w formacie JSON albo CSV pobierzesz
+            sam po zalogowaniu na stronie{" "}
+            <Link href="/moje-dane" className="text-accent hover:underline">
+              „Moje dane”
+            </Link>{" "}
+            (do 3 razy na godzinę);
+          </li>
           <li>sprostowanie błędnych danych (np. błędnie wpisanego licznika: unieważnia go administrator z podaniem powodu);</li>
           <li>usunięcie albo ograniczenie przetwarzania, gdy dane nie są już potrzebne do celów wyżej;</li>
           <li>sprzeciw wobec przetwarzania opartego na uzasadnionym interesie;</li>

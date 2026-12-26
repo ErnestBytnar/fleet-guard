@@ -32,6 +32,8 @@ select s, r from (values
   ('public.admin_change_upcoming_reservation(uuid,uuid,tstzrange,boolean,text)'),
   ('public.save_rule_version(text,jsonb,text)'),
   ('public.my_alerts()'),
+  ('public.export_my_data(text)'),
+  ('public.my_data_summary()'),
   ('public.mark_alert_explanations_seen(uuid)'),
   ('public.close_alert(uuid,text,boolean)'),
   ('public.admin_check_in(uuid,numeric,text)'),

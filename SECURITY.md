@@ -60,6 +60,9 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
   transakcje i alerty (Z-09).
+- **Moje dane (D-056):** `public.export_my_data()` bez parametru osoby (dane po `auth.uid()`), inne osoby jako
+  „ja” / „inna osoba”, alerty bez opisu i dowodów; limit 3 na godzinę (FG034, blokada doradcza), każdy eksport
+  w `data_exports` i dzienniku zmian; klucz secret bez dostępu. Pobranie przez POST z kontrolą Origin, `no-store`.
 - **Teczki spraw (D-055):** tabele spraw tylko dla admina (RLS, granty kolumnowe; autor, numer i czas eksportu
   z bazy; skrót SHA-256 zapisuje raz autor eksportu; notatki i eksporty bez edycji i usuwania; klucz secret bez
   dostępu; dziennik zmian). PDF z danymi osobowymi: generowany sesją admina, wydawany dopiero po zapisie skrótu,

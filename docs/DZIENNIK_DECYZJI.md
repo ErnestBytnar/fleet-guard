@@ -26,6 +26,30 @@
 
 ## Wpisy
 
+### D-056: „Moje dane”: kopia danych osoby (RODO art. 15 i 20)
+- Data: 2026-12-26 | Faza: etap 2, funkcja 6 | Status: PRZYJĘTA
+- Kontekst: dostęp do danych był tylko „na wniosek do kadr” (/prywatnosc). Polecenie: samoobsługowa kopia danych
+  w formacie do przeniesienia, bez danych innych osób, z limitem i śladem w dzienniku.
+- Rozważane opcje: A) zapytania sesją osoby (RLS) i składanie w aplikacji (RLS nie daje osobie wszystkiego, np.
+  odczytów przy jej wydaniu wpisanych przez admina, a daje autorów jako identyfikatory); B) jedna funkcja w bazie
+  bez parametru osoby, która wybiera dane po `auth.uid()` i zastępuje inne osoby słowami.
+- Decyzja: B. `public.export_my_data(format)`: profil, rola, rezerwacje, wydania i zwroty, odczyty (przy moich
+  wydaniach albo wpisane przeze mnie; przy cudzym wydaniu bez jego identyfikatora), transakcje, przejazdy
+  i ładowania moich rezerwacji, dodane cele, alerty, w których jestem powiązany (reguła, auto, okres, stan,
+  podstawa; bez opisu i dowodów), moje wyjaśnienia i historia eksportów. Autorzy jako „ja” / „inna osoba”. Limit
+  3 na godzinę (FG034, blokada doradcza na osobę), rejestr `data_exports` (osoba swoje, admin wszystkie; dziennik
+  zmian). `public.my_data_summary()`: liczby bez zużywania limitu. Ekran `/moje-dane` (link: imię w nagłówku
+  i /prywatnosc), pobranie przez POST `/moje-dane/eksport` (kontrola Origin, wspólna z teczką: `lib/http/same-origin`):
+  JSON albo ZIP z CSV przez `lib/csv/export` i `lib/csv/zip`. Dostępne dla każdej roli.
+- Dlaczego: zakres i maskowanie w jednym miejscu w bazie, więc REST zwraca to samo co ekran (test:api: eksport A bez
+  identyfikatorów B, nawet gdy B założyła rezerwację A i wpisała zwrot).
+- Koszt / ryzyko: pola tekstowe wpisane przez innych o mojej rezerwacji (powód zmiany, powód zwrotu przez admina)
+  wchodzą do kopii, bo dotyczą mnie; mogą zawierać nazwiska. Dziennik zmian (`audit_log.actor_id`) nie wchodzi do
+  kopii: zawiera dane innych osób, dostęp do niego na wniosek.
+- Skąd pomysł: polecenie etapu 2; liczby bez limitu, link z imienia w nagłówku: propozycja AI.
+- Ślad: `supabase/migrations/20261226214903_d056_my_data.sql`, `my_data_d056.test.sql` (22 testy),
+  `tests/api/my-data.test.ts`, `tests/unit/me/data.test.ts`, e2e krok 21.
+
 ### D-055: Teczka sprawy z PDF i weryfikacją skrótu SHA-256
 - Data: 2026-12-26 | Faza: etap 2, funkcja 4 polecenia (w planie piąta) | Status: PRZYJĘTA
 - Kontekst: wyjaśnianie nadużyć wymaga zebrania kilku alertów, notatek i wyjaśnień w jednym miejscu oraz dokumentu
