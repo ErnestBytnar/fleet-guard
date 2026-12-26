@@ -26,6 +26,32 @@
 
 ## Wpisy
 
+### D-055: Teczka sprawy z PDF i weryfikacją skrótu SHA-256
+- Data: 2026-12-26 | Faza: etap 2, funkcja 4 polecenia (w planie piąta) | Status: PRZYJĘTA
+- Kontekst: wyjaśnianie nadużyć wymaga zebrania kilku alertów, notatek i wyjaśnień w jednym miejscu oraz dokumentu
+  do przekazania (kadry, zarząd), którego zgodność da się później sprawdzić.
+- Rozważane opcje (PDF): A) `pdf-lib` + `@pdf-lib/fontkit` + osadzona Noto Sans (OFL); B) własny generator PDF;
+  C) druk HTML w przeglądarce (odpada: skrót musi powstać na serwerze). Przechowywanie pliku: tak / nie.
+- Decyzja: A, bez przechowywania pliku. Tabele `cases`, `case_alerts` (alert w najwyżej jednej otwartej sprawie,
+  trigger z blokadą wiersza alertu), `case_notes` (bez edycji i usuwania), `case_exports` (numer z bazy, skrót
+  i liczba stron zapisywane raz przez autora eksportu): tylko admin (RLS), granty kolumnowe, dziennik zmian, bez
+  TRUNCATE, bez dostępu klucza secret. Eksport: POST `/sprawy/<id>/pdf` (kontrola Origin względem Host), wiersz
+  eksportu → PDF z danych sesji admina (alerty z danymi źródłowymi, progi wersji reguły, osoby powiązane,
+  wyjaśnienia, oś czasu okresu alertu ±1 dzień bez dziennika, notatki, ramka „Alert nie wskazuje winnego”, stopka
+  z numerem eksportu) → skrót SHA-256 w bazie → dopiero wtedy plik (`attachment`, `no-store`). Weryfikacja
+  `/sprawy/weryfikacja`: skrót wgranego pliku porównany z `case_exports`, pliku nie zapisujemy. Czcionki z podzbiorem
+  znaków (plik ok. 20 KB), znaki spoza czcionki (→, ≥) zamieniane na ASCII.
+- Inaczej niż w poleceniu: limit weryfikacji 3,5 MB zamiast 10 MB, a generator odmawia pliku większego niż 3,5 MB.
+  Dlaczego: Server Actions mają w aplikacji limit 4 MB dla wszystkich formularzy; podniesienie go do 10 MB
+  dotyczyłoby każdej akcji (także przed logowaniem). Teczka 12 alertów to kilkadziesiąt KB, więc każdy wydany plik
+  da się zweryfikować, a większy plik na pewno nie jest naszym eksportem.
+- Koszt / ryzyko: dwie nowe zależności (pdf-lib 1.17.1, @pdf-lib/fontkit 1.1.1, ostatnie wydania z 2021 r.,
+  bez znanych podatności w audycie pnpm) i 1,6 MB czcionek w repozytorium. PDF zawiera dane osobowe: tylko admin.
+  Eksport przerwany po zapisie wiersza zostaje „nieukończony” (widoczny na liście, plik nie został wydany).
+- Skąd pomysł: polecenie etapu 2; brak pliku w bazie, kontrola Origin, limit 3,5 MB: propozycja AI.
+- Ślad: `supabase/migrations/20261226213556_d055_cases.sql`, `cases_d055.test.sql` (33 testy),
+  `tests/api/cases.test.ts`, `tests/unit/cases/dossier.test.ts`, e2e krok 20, `lib/pdf/fonts/README.md`.
+
 ### D-054: Wyjaśnienia pracowników do alertów (pracownik widzi swoje alerty z maskowaniem)
 - Data: 2026-12-26 | Faza: etap 2, funkcja 5 polecenia (w planie czwarta) | Status: PRZYJĘTA
 - Kontekst: osoba powiązana z alertem nie miała jak przedstawić swojej wersji; admin wyjaśniał sprawy poza

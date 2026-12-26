@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
     // i pól formularza. Właściwe limity sprawdzają akcje, parser CSV i bucket Storage.
     serverActions: { bodySizeLimit: "4mb" },
   },
+  // Czcionki teczki PDF (D-055) czytane z dysku w funkcji serwera: dołączamy je do paczki trasy eksportu.
+  outputFileTracingIncludes: { "/sprawy/[id]/pdf": ["./lib/pdf/fonts/*.ttf"] },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

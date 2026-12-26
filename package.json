@@ -23,9 +23,11 @@
     "analysis:pdf": "pandoc docs/analiza.md -o docs/analiza.pdf --pdf-engine=xelatex -V papersize=a4 -V fontsize=11pt -V geometry:margin=1.8cm -V mainfont=\"TeX Gyre Termes\" -V mathfont=\"TeX Gyre Termes Math\" -V colorlinks=true"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "next": "16.5.1",
+    "pdf-lib": "1.17.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

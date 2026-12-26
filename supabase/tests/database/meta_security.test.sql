@@ -53,6 +53,7 @@ select s, r from (values
   -- private: wywoływane przez polityki RLS
   ('private.has_role(public.app_role)'),
   ('private.can_explain(uuid)'),
+  ('private.case_is_open(uuid)'),
   ('private.is_active_member()')
 ) v(s) cross join (values ('authenticated')) g(r);
 insert into allowed_functions values

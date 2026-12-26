@@ -10,6 +10,7 @@
 // (`docker exec`), nie przez `supabase db query`. Skrypt zakłada konta `*@demo-*.test` i usuwa je na początku
 // i na końcu. Klucza publishable z `supabase status` nie wypisuje.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createServerClient } from "@supabase/ssr";
@@ -127,6 +128,12 @@ function cleanup() {
                        select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs})
                        or exists (select 1 from jsonb_array_elements_text(coalesce(evidence -> 'usage_ids', '[]')) u where u in ${usages})
                        or dedupe_key like 'E2E-D054-%')`;
+  // Krok 20 (D-055): sprawy kont demo z alertami, notatkami i eksportami (klucze obce do alertów i profili).
+  const e2eCases = `(select id from public.cases where created_by in ${users})`;
+  sql(`delete from public.case_exports where case_id in ${e2eCases} or generated_by in ${users}`);
+  sql(`delete from public.case_notes where case_id in ${e2eCases} or created_by in ${users}`);
+  sql(`delete from public.case_alerts where case_id in ${e2eCases} or added_by in ${users}`);
+  sql(`delete from public.cases where id in ${e2eCases} or closed_by in ${users}`);
   // Krok 19 (D-054): wyjaśnienia kont demo (klucz obcy do alertu i profilu).
   sql(`delete from public.alert_explanations where alert_id in ${e2eAlerts} or user_id in ${users} or seen_by in ${users}`);
   sql(`delete from public.alert_people where alert_id in ${e2eAlerts} or user_id in ${users}`);
@@ -701,6 +708,39 @@ try {
   const closedExp = await get(jan, `/wyjasnienia/${explained}`);
   check(text(closedExp.html).includes("Alert zamknięty") && !closedExp.html.includes('name="body"'), "wyjaśnienie: po zamknięciu bez formularza");
   check((await get(jan, `/wyjasnienia/${crypto.randomUUID()}`)).status === 404, "wyjaśnienie: cudzy lub nieistniejący alert = 404");
+
+  // 20. Teczka sprawy (D-055): admin zakłada sprawę, dodaje alert R-04 i notatkę, pobiera PDF (POST z tej samej
+  // strony), skrót pliku = skrót w bazie, weryfikacja pliku i pliku zmienionego; inne role bez dostępu.
+  check([302, 303, 307].includes((await get(jan, "/sprawy")).status) && [302, 303, 307].includes((await get(acc, "/sprawy")).status), "sprawy: pracownik i księgowość bez dostępu");
+  const casesPage = await get(admin, "/sprawy");
+  const caseCreated = await submit(admin, "/sprawy", casesPage.html, 'name="title"', { title: `Luka licznika Octavii ${run}`, description: "Sprawdzić z kierowcą." });
+  const caseId = /\/sprawy\/([0-9a-f-]{36})/.exec(caseCreated.location ?? "")?.[1];
+  check(caseCreated.status === 303 && caseId, "sprawa: założona (303)", caseCreated);
+  const casePage = await get(admin, `/sprawy/${caseId}`);
+  const linkedAlert = await submit(admin, `/sprawy/${caseId}`, casePage.html, 'name="alertId"', { alertId: gapAlert });
+  check(linkedAlert.status === 303 && linkedAlert.location?.includes("dodano=1"), "sprawa: alert R-04 dodany", linkedAlert);
+  const casePage2 = await get(admin, `/sprawy/${caseId}`);
+  const noted = await submit(admin, `/sprawy/${caseId}`, casePage2.html, 'name="body"', { body: `Rozmowa z kierowcą ${run}.` });
+  check(noted.status === 303 && text((await get(admin, `/sprawy/${caseId}`)).html).includes(`Rozmowa z kierowcą ${run}.`), "sprawa: notatka zapisana", noted);
+  check(text((await get(admin, `/alerty/${gapAlert}`)).html).includes(`Luka licznika Octavii ${run}`), "alert: link do sprawy");
+  const pdfRes = await fetch(`${APP}/sprawy/${caseId}/pdf`, { method: "POST", headers: { cookie: admin.cookie, origin: APP } });
+  const pdf = Buffer.from(await pdfRes.arrayBuffer());
+  const pdfSha = createHash("sha256").update(pdf).digest("hex");
+  check(pdfRes.status === 200 && pdfRes.headers.get("content-type") === "application/pdf" && pdf.subarray(0, 5).toString() === "%PDF-", "teczka: PDF pobrany", { status: pdfRes.status });
+  check((pdfRes.headers.get("content-disposition") ?? "").startsWith("attachment") && pdfRes.headers.get("cache-control") === "no-store", "teczka: attachment, no-store");
+  check(sql(`select count(*)::int as n from public.case_exports where case_id = '${caseId}' and sha256 = '${pdfSha}'`)[0].n === 1, "teczka: skrót pliku zapisany w bazie przed wydaniem");
+  const evil = await fetch(`${APP}/sprawy/${caseId}/pdf`, { method: "POST", headers: { cookie: admin.cookie, origin: "https://evil.example" } });
+  const janPdf = await fetch(`${APP}/sprawy/${caseId}/pdf`, { method: "POST", headers: { cookie: jan.cookie, origin: APP } });
+  check(evil.status === 403 && janPdf.status === 403, "teczka: obce źródło i pracownik odrzuceni (403)");
+  const verifyPage = await get(admin, "/sprawy/weryfikacja");
+  const okVerify = await submit(admin, "/sprawy/weryfikacja", verifyPage.html, 'name="file"', {}, { file: { content: pdf, type: "application/pdf", name: "teczka.pdf" } });
+  check(text(okVerify.html).includes("Zgodny z eksportem nr"), "weryfikacja: plik zgodny z eksportem", okVerify);
+  const tampered = Buffer.concat([pdf, Buffer.from("\n%x")]);
+  const badVerify = await submit(admin, "/sprawy/weryfikacja", verifyPage.html, 'name="file"', {}, { file: { content: tampered, type: "application/pdf", name: "teczka.pdf" } });
+  check(text(badVerify.html).includes("Brak zgodności"), "weryfikacja: zmieniony plik niezgodny", badVerify);
+  const closePage = await get(admin, `/sprawy/${caseId}`);
+  const closedCase = await submit(admin, `/sprawy/${caseId}`, closePage.html, 'name="status"', {});
+  check(closedCase.status === 303 && !(await get(admin, `/sprawy/${caseId}`)).html.includes('name="body"'), "sprawa: zamknięta, bez formularza notatki", closedCase);
 
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);

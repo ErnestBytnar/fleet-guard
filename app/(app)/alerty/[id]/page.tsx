@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
 import { listAlertExplanations } from "@/lib/alerts/explanations";
+import { casesOfAlert, listOpenCases } from "@/lib/cases/queries";
 import { getAlert, getAlertHistory, getAlertSources } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
 import { formatParam } from "@/lib/rules/params";
@@ -15,6 +16,7 @@ import { timelineHref } from "@/lib/timeline/build";
 import { RULE_TITLES, ruleByCode } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
+import { AlertToCaseForm, NewCaseForm } from "../../sprawy/forms";
 import { CloseAlertForm, MarkExplanationsSeenForm } from "../forms";
 import { Nums } from "@/components/ui/nums";
 
@@ -24,6 +26,7 @@ const Params = z.object({ id: z.guid() });
 const Flash = z.object({
   zamknieto: z.literal("1").optional().catch(undefined),
   przeczytano: z.literal("1").optional().catch(undefined),
+  sprawa: z.literal("1").optional().catch(undefined),
 });
 
 const nf = (digits: number) => new Intl.NumberFormat("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -155,11 +158,16 @@ export default async function AlertPage({
   const alert = await getAlert(supabase, parsed.data.id);
   if (!alert) notFound();
   // Wyjaśnienia osób powiązanych tylko dla admina (D-054; księgowość i tak dostałaby pustą listę z RLS).
-  const [sources, history, explanations] = await Promise.all([
+  // Sprawy (D-055) tylko dla admina.
+  const isAdmin = viewer.role === "admin";
+  const [sources, history, explanations, alertCases, openCases] = await Promise.all([
     getAlertSources(supabase, alert.evidence),
-    viewer.role === "admin" ? getAlertHistory(supabase, alert.id) : Promise.resolve([]),
-    viewer.role === "admin" ? listAlertExplanations(supabase, alert.id) : Promise.resolve([]),
+    isAdmin ? getAlertHistory(supabase, alert.id) : Promise.resolve([]),
+    isAdmin ? listAlertExplanations(supabase, alert.id) : Promise.resolve([]),
+    isAdmin ? casesOfAlert(supabase, alert.id) : Promise.resolve([]),
+    isAdmin ? listOpenCases(supabase) : Promise.resolve([]),
   ]);
+  const openCase = alertCases.find((c) => c.status === "open");
   const unseen = explanations.filter((e) => !e.seen).length;
   const linked = alert.people.some((p) => p.userId === viewer.id);
   const hasSources =
@@ -173,6 +181,7 @@ export default async function AlertPage({
 
       {flash.zamknieto && <Notice tone="success" title="Alert zamknięty." />}
       {flash.przeczytano && <Notice tone="success" title="Wyjaśnienia oznaczone jako przeczytane." />}
+      {flash.sprawa && <Notice tone="success" title="Alert dodany do sprawy." />}
 
       <section className={`${cardClass} flex flex-col gap-4 p-5`}>
         <div className="flex items-start gap-3">
@@ -340,6 +349,33 @@ export default async function AlertPage({
             </ul>
           )}
           {unseen > 0 && alert.status === "open" && <MarkExplanationsSeenForm alertId={alert.id} />}
+        </section>
+      )}
+
+      {isAdmin && (
+        <section className={`${cardClass} flex flex-col gap-3 p-5`}>
+          <h2 className="text-base font-semibold">Sprawa</h2>
+          {alertCases.length > 0 && (
+            <ul className="flex flex-col gap-1 text-sm">
+              {alertCases.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/sprawy/${c.id}`} className="text-accent hover:underline">
+                    {c.title}
+                  </Link>{" "}
+                  <span className="text-xs text-muted">({c.status === "open" ? "otwarta" : "zamknięta"})</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!openCase && (
+            <>
+              {openCases.length > 0 && <AlertToCaseForm alertId={alert.id} cases={openCases} />}
+              <details className="text-sm">
+                <summary className="min-h-11 cursor-pointer py-2 text-muted">Nowa sprawa z tym alertem</summary>
+                <NewCaseForm alertId={alert.id} />
+              </details>
+            </>
+          )}
         </section>
       )}
 

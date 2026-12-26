@@ -60,6 +60,11 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
   transakcje i alerty (Z-09).
+- **Teczki spraw (D-055):** tabele spraw tylko dla admina (RLS, granty kolumnowe; autor, numer i czas eksportu
+  z bazy; skrót SHA-256 zapisuje raz autor eksportu; notatki i eksporty bez edycji i usuwania; klucz secret bez
+  dostępu; dziennik zmian). PDF z danymi osobowymi: generowany sesją admina, wydawany dopiero po zapisie skrótu,
+  `attachment` + `no-store` + `nosniff`, niezapisywany. Eksport przez POST z kontrolą Origin względem Host.
+  Weryfikacja liczy skrót wgranego pliku (do 3,5 MB) i go nie zapisuje.
 - **Wyjaśnienia (D-054):** pracownik nie czyta `alerts` ani `alert_people`; swoje alerty widzi przez
   `public.my_alerts()` (SECURITY DEFINER, maskowanie: bez dowodów, opisu i nazwisk, inne osoby jako liczba).
   `alert_explanations`: RLS (autor przy otwartym alercie, w którym jest powiązany; odczyt autor i admin, księgowość
