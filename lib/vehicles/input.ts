@@ -54,3 +54,15 @@ export function sniffPhoto(bytes: Uint8Array): PhotoType | null {
   if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { ext: "webp", mime: "image/webp" };
   return null;
 }
+
+// Cena od dnia (historia cen, D-049): data lokalna od 2020-01-01 do roku naprzód.
+export function PriceEntryForm(today: string) {
+  const maxDay = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  return z.object({
+    price: decimal("Cena", 9999, 2),
+    validFrom: z
+      .string({ error: "Podaj datę, od której obowiązuje cena." })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Podaj datę, od której obowiązuje cena." })
+      .refine((d) => d >= "2020-01-01" && d <= maxDay, { error: "Data: od 2020-01-01 do roku naprzód." }),
+  });
+}

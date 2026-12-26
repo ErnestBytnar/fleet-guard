@@ -8,11 +8,11 @@ import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getVehicle, missingData, signedPhotoUrls } from "@/lib/vehicles/queries";
+import { getVehicle, listVehiclePrices, missingData, signedPhotoUrls } from "@/lib/vehicles/queries";
 import { listActiveReservations } from "@/lib/reservations/admin";
-import { formatRange } from "@/lib/time";
+import { formatRange, warsawDate } from "@/lib/time";
 import { ActiveForm, VehicleFormView } from "../vehicle-form";
-import { FuelCards, ParkingPlace } from "../vehicle-extras";
+import { FuelCards, ParkingPlace, PriceHistory } from "../vehicle-extras";
 import { VehiclePhoto } from "../vehicle-photo";
 
 export const metadata: Metadata = { title: "Auto · Fleet Guard" };
@@ -41,9 +41,10 @@ export default async function VehiclePage({
   const supabase = await createClient();
   const vehicle = await getVehicle(supabase, parsed.data.id);
   if (!vehicle) notFound();
-  const [photos, reservations] = await Promise.all([
+  const [photos, reservations, prices] = await Promise.all([
     signedPhotoUrls(supabase, [vehicle.photoPath]),
     listActiveReservations(supabase, { vehicleId: vehicle.id }),
+    listVehiclePrices(supabase, vehicle.id),
   ]);
   const now = new Date();
   const missing = missingData(vehicle);
@@ -75,6 +76,12 @@ export default async function VehiclePage({
 
       <section className={`${cardClass} p-5`}>
         <VehicleFormView vehicle={vehicle} />
+      </section>
+      <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-prices">
+        <h2 id="vehicle-prices" className="font-semibold">
+          Historia cen
+        </h2>
+        <PriceHistory vehicleId={vehicle.id} unit={vehicle.kind === "ice" ? "l" : "kWh"} today={warsawDate(now)} entries={prices} />
       </section>
       {vehicle.kind === "ice" && (
         <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-cards">

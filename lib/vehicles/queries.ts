@@ -113,3 +113,22 @@ export async function signedPhotoUrls(supabase: Supabase, paths: (string | null)
   for (const item of data) if (item.path && item.signedUrl && !item.error) urls.set(item.path, item.signedUrl);
   return urls;
 }
+
+// Historia cen auta (D-049), od najnowszej. Czyta admin i księgowość (RLS).
+export type PriceEntry = { id: string; validFrom: string; price: number };
+const PriceRow = z.object({ id: z.guid(), valid_from: z.string(), price_pln: decimal.unwrap() });
+
+export async function listVehiclePrices(supabase: Supabase, vehicleId: string): Promise<PriceEntry[]> {
+  const { data, error } = await supabase
+    .from("vehicle_prices")
+    .select("id, valid_from, price_pln")
+    .eq("vehicle_id", vehicleId)
+    .order("valid_from", { ascending: false })
+    .limit(200);
+  const parsed = z.array(PriceRow).safeParse(data);
+  if (error || !parsed.success) {
+    console.error("vehicles: prices failed", { code: error?.code ?? "parse" });
+    throw new Error("Nie udało się pobrać historii cen.");
+  }
+  return parsed.data.map((p) => ({ id: p.id, validFrom: p.valid_from, price: p.price_pln }));
+}

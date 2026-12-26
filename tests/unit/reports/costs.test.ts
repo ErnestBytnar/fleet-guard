@@ -9,6 +9,7 @@ import {
   type CostData,
   type CostVehicle,
   type DriveSource,
+  type PriceSource,
   type UsageSource,
 } from "@/lib/reports/costs";
 import { costViewCsv } from "@/lib/reports/exports";
@@ -105,6 +106,45 @@ describe("buildUsages: km z licznika i przejazdów", () => {
 
   it("użycie auta spoza listy pominięte", () => {
     expect(buildUsages([usage({ vehicleId: "00000000-0000-4000-8000-0000000000ff" })], vehicles, [])).toEqual([]);
+  });
+});
+
+describe("buildUsages: cena z dnia wydania (D-049)", () => {
+  // Octavia: 5,90 od 1.11, 6,40 od 15.11 (Europe/Warsaw); bieżąca w danych auta 6,10 nie liczy się, gdy jest historia.
+  const prices: PriceSource[] = [
+    { vehicleId: octavia.id, validFrom: "2026-11-15", price: 6.4 },
+    { vehicleId: octavia.id, validFrom: "2026-11-01", price: 5.9 },
+  ];
+  const ride = (checkedOutAt: string) =>
+    usage({ vehicleId: octavia.id, checkedOutAt: new Date(checkedOutAt), checkedInAt: new Date(new Date(checkedOutAt).getTime() + 3_600_000), readings: [{ km: 0, voided: false }, { km: 100, voided: false }] });
+
+  it("cena obowiązująca w dniu wydania; zmiana ceny nie przelicza wcześniejszych użyć", () => {
+    const [before, after] = buildUsages([ride("2026-11-10T08:00:00Z"), ride("2026-11-20T08:00:00Z")], vehicles, [], prices);
+    expect(before).toMatchObject({ price: 5.9, cost: 38.35 });
+    expect(after).toMatchObject({ price: 6.4, cost: 41.6 });
+  });
+
+  it("granica doby lokalnej: 14.11 23:30 w Warszawie to jeszcze stara cena", () => {
+    const [u] = buildUsages([ride("2026-11-14T22:30:00Z")], vehicles, [], prices);
+    expect(u!.price).toBe(5.9);
+    const [v] = buildUsages([ride("2026-11-14T23:30:00Z")], vehicles, [], prices);
+    expect(v!.price).toBe(6.4);
+  });
+
+  it("użycie sprzed pierwszego wpisu: najstarsza cena; auto bez historii: cena z danych auta", () => {
+    const [early] = buildUsages([ride("2026-10-20T08:00:00Z")], vehicles, [], prices);
+    expect(early!.price).toBe(5.9);
+    const [t] = buildUsages([{ ...ride("2026-11-20T08:00:00Z"), vehicleId: tesla.id }], vehicles, [], prices);
+    expect(t!.price).toBe(0.8);
+  });
+
+  it("osoba i auto: cena w wierszu tylko gdy jedna w okresie, inaczej uwaga", () => {
+    const usages = buildUsages([ride("2026-11-10T08:00:00Z"), ride("2026-11-20T08:00:00Z")], vehicles, [], prices);
+    const view = costView("osoba-auto", { usages, vehicles, cardPlnByVehicle: new Map() });
+    const priceCol = view.header.indexOf("Cena zł za jednostkę");
+    expect(view.rows[0]![priceCol]).toMatchObject({ value: null });
+    expect(view.notes.join(" ")).toContain("Cena zmieniała się w okresie");
+    expect(view.total[view.header.indexOf("Szacowany koszt zł")]).toMatchObject({ value: 79.95 });
   });
 });
 

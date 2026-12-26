@@ -79,7 +79,10 @@ export function VehicleFormView({ vehicle }: { vehicle?: AdminVehicle }) {
           <input name="price" defaultValue={pl(vehicle?.price)} required inputMode="decimal" autoComplete="off" placeholder={kind === "ice" ? "np. 6,10" : "np. 0,80"} className={`${inputClass} tabular`} />
         </Field>
       </div>
-      {kind === "ice" && <p className="-mt-2 text-xs text-muted">Spalanie to norma auta: liczą z niej także alerty paliwowe (R-01, R-03).</p>}
+      <p className="-mt-2 text-xs text-muted">
+        {kind === "ice" ? "Spalanie to norma auta: liczą z niej także alerty paliwowe (R-01, R-03). " : ""}
+        {vehicle ? "Zmiana ceny obowiązuje od dziś; cenę od innej daty wpiszesz w „Historia cen”." : "Cena obowiązuje od dziś."}
+      </p>
 
       <Field label={vehicle?.photoPath ? "Nowe zdjęcie (zastąpi obecne)" : "Zdjęcie (opcjonalnie)"} hint="JPG, PNG albo WebP, do 3 MB">
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-sm text-muted file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-raised file:px-4 file:text-fg" />

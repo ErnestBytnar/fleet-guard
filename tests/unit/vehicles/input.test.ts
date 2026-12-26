@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
+import { PriceEntryForm, sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
 
 // Formularz auta i rozpoznanie zdjęcia (D-044): typ po zawartości, nie po nazwie; liczby z polskim przecinkiem.
 
@@ -53,5 +53,21 @@ describe("VehicleForm", () => {
       { name: "  " },
     ];
     for (const change of bad) expect(VehicleForm.safeParse({ ...ice, ...change }).success, JSON.stringify(change)).toBe(false);
+  });
+});
+
+describe("PriceEntryForm (D-049)", () => {
+  const form = PriceEntryForm("2026-12-26");
+  it("cena z przecinkiem i data w zakresie", () => {
+    expect(form.parse({ price: "6,39", validFrom: "2026-11-15" })).toEqual({ price: 6.39, validFrom: "2026-11-15" });
+    expect(form.parse({ price: "6.4", validFrom: "2027-12-26" }).validFrom).toBe("2027-12-26");
+  });
+  it("odrzuca datę sprzed 2020, ponad rok naprzód i zły format oraz cenę 0", () => {
+    for (const bad of [
+      { price: "6,39", validFrom: "2019-12-31" },
+      { price: "6,39", validFrom: "2027-12-27" },
+      { price: "6,39", validFrom: "15.11.2026" },
+      { price: "0", validFrom: "2026-11-15" },
+    ]) expect(form.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 });

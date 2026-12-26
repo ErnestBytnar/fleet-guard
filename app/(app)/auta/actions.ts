@@ -7,7 +7,8 @@ import { z } from "zod";
 import { getViewer } from "@/lib/auth/viewer";
 import { dbErrorMessage } from "@/lib/reservations/errors";
 import { createClient } from "@/lib/supabase/server";
-import { PHOTO_MAX_BYTES, sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
+import { warsawDate } from "@/lib/time";
+import { PHOTO_MAX_BYTES, PriceEntryForm, sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
 import { CardLast4, ParkingForm } from "@/lib/vehicles/parking";
 import { PHOTO_BUCKET } from "@/lib/vehicles/queries";
 import { stripPhotoMetadata } from "@/lib/vehicles/strip-metadata";
@@ -210,4 +211,63 @@ export async function saveParking(_prev: CardState, formData: FormData): Promise
   revalidatePath(`/auta/${id.data}`);
   revalidatePath("/rezerwuj");
   return { ok: clear ? "Miejsce postoju usunięte." : "Miejsce postoju zapisane: formularz rezerwacji pokaże mapę." };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Historia cen (D-049): cena od dnia. Baza ustawia cenę bieżącą auta, gdy wpis obowiązuje dziś.
+// ---------------------------------------------------------------------------------------------------------------------
+
+function revalidatePrices(vehicleId: string) {
+  revalidatePath("/auta");
+  revalidatePath(`/auta/${vehicleId}`);
+  revalidatePath("/raporty");
+}
+
+export async function addVehiclePrice(_prev: CardState, formData: FormData): Promise<CardState> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const id = VehicleId.safeParse(formData.get("vehicleId"));
+  if (!id.success) return { error: "Nie znaleziono auta." };
+  const form = PriceEntryForm(warsawDate(new Date())).safeParse({ price: formData.get("price") ?? "", validFrom: formData.get("validFrom") ?? "" });
+  if (!form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź cenę i datę." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("vehicle_prices").insert({ vehicle_id: id.data, price_pln: form.data.price, valid_from: form.data.validFrom });
+  if (error?.code === "23505") {
+    // Na ten dzień jest już cena: poprawka zamiast drugiego wpisu.
+    const { data, error: updateError } = await supabase
+      .from("vehicle_prices")
+      .update({ price_pln: form.data.price })
+      .eq("vehicle_id", id.data)
+      .eq("valid_from", form.data.validFrom)
+      .select("id");
+    if (updateError || !data?.length) {
+      console.warn("vehicles: price update failed", { code: updateError?.code ?? "no_rows" });
+      return { error: dbErrorMessage(updateError?.code) };
+    }
+  } else if (error) {
+    console.warn("vehicles: price insert failed", { code: error.code });
+    return { error: dbErrorMessage(error.code) };
+  }
+  revalidatePrices(id.data);
+  return { ok: "Cena zapisana. Raport kosztów liczy użycia od tego dnia po nowej cenie." };
+}
+
+export async function deleteVehiclePrice(_prev: CardState, formData: FormData): Promise<CardState> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const vehicleId = VehicleId.safeParse(formData.get("vehicleId"));
+  const priceId = z.guid().safeParse(formData.get("priceId"));
+  if (!vehicleId.success || !priceId.success) return { error: "Nie znaleziono wpisu." };
+
+  const supabase = await createClient();
+  const { count } = await supabase.from("vehicle_prices").select("id", { count: "exact", head: true }).eq("vehicle_id", vehicleId.data);
+  if ((count ?? 0) <= 1) return { error: "To jedyna cena auta: zmień ją zamiast usuwać." };
+  const { data, error } = await supabase.from("vehicle_prices").delete().eq("id", priceId.data).eq("vehicle_id", vehicleId.data).select("id");
+  if (error || !data?.length) {
+    console.warn("vehicles: price delete failed", { code: error?.code ?? "no_rows" });
+    return { error: dbErrorMessage(error?.code) };
+  }
+  revalidatePrices(vehicleId.data);
+  return { ok: "Wpis usunięty." };
 }

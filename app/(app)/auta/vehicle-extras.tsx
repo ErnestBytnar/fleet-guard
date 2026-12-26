@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { inputClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { addFuelCard, saveParking, setFuelCardActive, type CardState } from "./actions";
+import { addFuelCard, addVehiclePrice, deleteVehiclePrice, saveParking, setFuelCardActive, type CardState } from "./actions";
 
 function Feedback({ state }: { state: CardState }) {
   if (!state) return null;
@@ -114,5 +114,92 @@ export function ParkingPlace({ vehicleId, parking }: { vehicleId: string; parkin
     )}
     <Feedback state={state} />
     </div>
+  );
+}
+
+// Historia cen (D-049): cena od dnia; raport kosztów liczy użycie po cenie z dnia wydania.
+export function PriceHistory({
+  vehicleId,
+  unit,
+  today,
+  entries,
+}: {
+  vehicleId: string;
+  unit: string;
+  today: string;
+  entries: { id: string; validFrom: string; price: number }[];
+}) {
+  const [state, action] = useActionState(addVehiclePrice, null);
+  const nf = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const current = entries.find((e) => e.validFrom <= today);
+  return (
+    <div className="flex flex-col gap-3">
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted">Brak cen: raport kosztów pominie to auto.</p>
+      ) : (
+        <ul className="divide-y divide-line text-sm">
+          {entries.map((e) => (
+            <PriceRow key={e.id} vehicleId={vehicleId} entry={e} label={`${nf.format(e.price)} zł/${unit}`} current={e.id === current?.id} future={e.validFrom > today} removable={entries.length > 1} />
+          ))}
+        </ul>
+      )}
+      <form action={action} className="flex flex-col gap-2">
+        <input type="hidden" name="vehicleId" value={vehicleId} />
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5 text-xs text-muted">
+            Nowa cena zł/{unit}
+            <input name="price" required inputMode="decimal" autoComplete="off" placeholder="np. 6,39" className={`${inputClass} tabular`} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-xs text-muted">
+            Obowiązuje od
+            <input type="date" name="validFrom" required defaultValue={today} className={`${inputClass} tabular`} />
+          </label>
+        </div>
+        <p className="text-xs text-muted">Data wstecz przeliczy koszty użyć od tego dnia (zmiana trafia do dziennika).</p>
+        <SubmitButton size="md" variant="secondary" pendingLabel="Zapisywanie…">
+          Zapisz cenę
+        </SubmitButton>
+        <Feedback state={state} />
+      </form>
+    </div>
+  );
+}
+
+function PriceRow({
+  vehicleId,
+  entry,
+  label,
+  current,
+  future,
+  removable,
+}: {
+  vehicleId: string;
+  entry: { id: string; validFrom: string };
+  label: string;
+  current: boolean;
+  future: boolean;
+  removable: boolean;
+}) {
+  const [state, action] = useActionState(deleteVehiclePrice, null);
+  return (
+    <li className="flex flex-col gap-2 py-2">
+      <form action={action} className="flex min-h-11 items-center justify-between gap-3">
+        <input type="hidden" name="vehicleId" value={vehicleId} />
+        <input type="hidden" name="priceId" value={entry.id} />
+        <span>
+          <span className="tabular">od {entry.validFrom}</span> · <span className="tabular font-medium">{label}</span>
+          {current && <span className="ml-2 text-xs text-accent">obowiązuje</span>}
+          {future && <span className="ml-2 text-xs text-muted">od przyszłej daty</span>}
+        </span>
+        {removable && (
+          <div className="w-28 shrink-0">
+            <SubmitButton size="md" variant="quietDanger" pendingLabel="…">
+              Usuń
+            </SubmitButton>
+          </div>
+        )}
+      </form>
+      {state && "error" in state && <Notice tone="error" title={state.error} />}
+    </li>
   );
 }

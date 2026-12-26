@@ -4,7 +4,7 @@ import { addDays, dayBounds, warsawDate } from "@/lib/time";
 
 // Raporty kosztów przejazdów (D-044, D-045) za okres od–do (daty lokalne, Europe/Warsaw). Szacunek na użycie:
 // km × spalanie/100 × cena, zaokrąglony do grosza; widoki sumują koszty użyć, więc suma jest ta sama w każdym.
-// Spalanie i cena to bieżące dane auta (bez historii cen). Km: auto spalinowe z licznika przy wydaniu i zwrocie,
+// Spalanie z danych auta, cena obowiązująca w dniu wydania (historia cen, D-049). Km: auto spalinowe z licznika przy wydaniu i zwrocie,
 // Tesla z przejazdów przypisanych do rezerwacji (Tessie). Użycie należy do okresu po chwili wydania; tankowania
 // kartą po chwili transakcji. Sesja użytkownika: dane czytają tylko admin i księgowość (RLS).
 // To rozliczenie kosztów, nie ocena jazdy: koszt wynika z normy auta, a nie ze spalania osoby (D-044).
@@ -30,6 +30,7 @@ export type CostUsage = {
   odoTo: number | null;
   returned: boolean;
   km: number | null; // null: auto jeszcze nie wróciło albo brak danych o km (Tesla bez Tessie i bez licznika)
+  price: number | null; // cena z dnia wydania (D-049)
   cost: number | null; // null: brak km, spalania albo ceny
 };
 
@@ -76,6 +77,12 @@ function groupBy<K>(usages: CostUsage[], key: (u: CostUsage) => K): Map<K, CostU
   return groups;
 }
 
+// Jedna cena w grupie użyć: ta cena; brak ceny: null; różne ceny: undefined.
+function uniformPrice(group: CostUsage[]): number | null | undefined {
+  const prices = new Set(group.map((u) => u.price));
+  return prices.size === 1 ? [...prices][0]! : undefined;
+}
+
 function notesFor(usages: CostUsage[]): string[] {
   const notes: string[] = [];
   if (usages.some((u) => !u.returned && u.km == null)) notes.push("Użycia bez zwrotu auta liczą się bez km i kosztu.");
@@ -83,6 +90,9 @@ function notesFor(usages: CostUsage[]): string[] {
     notes.push("Część zwróconych użyć jest bez danych o km (Tesla bez przejazdów z Tessie i bez stanu licznika): nie wchodzą do sumy kosztu.");
   }
   if (usages.some((u) => u.km != null && u.cost == null)) notes.push("Część aut nie ma spalania albo ceny: ich koszt nie wchodzi do sumy (uzupełnij na /auta).");
+  if ([...groupBy(usages, (u) => u.vehicle.id).values()].some((g) => uniformPrice(g) === undefined)) {
+    notes.push("Cena zmieniała się w okresie: każde użycie liczone po cenie z dnia wydania auta.");
+  }
   return notes;
 }
 
@@ -152,7 +162,14 @@ export function costView(kind: CostViewKind, data: CostData): CostView {
 
   // osoba-auto (D-044)
   const rows = [...groupBy(usages, (u) => `${u.userId}|${u.vehicle.id}`).values()]
-    .map((g) => ({ person: g[0]!.person, v: g[0]!.vehicle, uses: g.length, km: roundKm(sum(g.map((u) => u.km))), cost: roundMoney(sum(g.map((u) => u.cost))) }))
+    .map((g) => ({
+      person: g[0]!.person,
+      v: g[0]!.vehicle,
+      uses: g.length,
+      km: roundKm(sum(g.map((u) => u.km))),
+      price: uniformPrice(g),
+      cost: roundMoney(sum(g.map((u) => u.cost))),
+    }))
     .sort((a, b) => byPl(a.person, b.person) || byPl(a.v.name, b.v.name));
   return {
     kind,
@@ -165,7 +182,7 @@ export function costView(kind: CostViewKind, data: CostData): CostView {
       n(r.uses, 0),
       n(r.km, 1),
       n(r.v.consumption, 2, unitOf(r.v)),
-      n(r.v.price, 2, `zł/${unitOf(r.v)}`),
+      n(r.price ?? null, 2, `zł/${unitOf(r.v)}`),
       n(r.cost, 2),
     ]),
     total: [text("SUMA"), text(null), text(null), n(usages.length, 0), n(totalKm, 1), n(null, 2), n(null, 2), n(totalCost, 2)],
@@ -214,9 +231,27 @@ export type UsageSource = {
   readings: { km: number; voided: boolean }[]; // odczyty licznika przy wydaniu i zwrocie tego użycia
 };
 export type DriveSource = { reservationId: string; distanceKm: number; odometerStartKm: number | null; odometerEndKm: number | null };
+export type PriceSource = { vehicleId: string; validFrom: string; price: number }; // validFrom: data lokalna YYYY-MM-DD
 
-export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], drives: DriveSource[]): CostUsage[] {
+// Cena w dniu wydania (Europe/Warsaw): najnowszy wpis z datą nie późniejszą; użycie sprzed pierwszego wpisu bierze
+// najstarszy (ceny wpisywane od wdrożenia historii); auto bez historii: cena z danych auta.
+function priceResolver(prices: PriceSource[], vehicleById: Map<string, CostVehicle>) {
+  const byVehicle = new Map<string, PriceSource[]>();
+  for (const p of prices) byVehicle.set(p.vehicleId, [...(byVehicle.get(p.vehicleId) ?? []), p]);
+  for (const list of byVehicle.values()) list.sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+  return (vehicleId: string, at: Date): number | null => {
+    const list = byVehicle.get(vehicleId);
+    if (!list?.length) return vehicleById.get(vehicleId)?.price ?? null;
+    const day = warsawDate(at);
+    let price = list[0]!.price;
+    for (const p of list) if (p.validFrom <= day) price = p.price;
+    return price;
+  };
+}
+
+export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], drives: DriveSource[], prices: PriceSource[] = []): CostUsage[] {
   const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+  const priceAt = priceResolver(prices, vehicleById);
   const drivesByReservation = new Map<string, DriveSource[]>();
   for (const d of drives) drivesByReservation.set(d.reservationId, [...(drivesByReservation.get(d.reservationId) ?? []), d]);
 
@@ -242,6 +277,7 @@ export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], dri
       odoTo = u.checkedInAt && kms.length >= 2 ? Math.max(...kms) : null;
       km = odoFrom != null && odoTo != null ? roundKm(odoTo - odoFrom) : null;
     }
+    const price = priceAt(vehicle.id, u.checkedOutAt);
     return [
       {
         usageId: u.usageId,
@@ -253,7 +289,8 @@ export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], dri
         odoFrom,
         odoTo,
         km,
-        cost: costOf(km, vehicle.consumption, vehicle.price),
+        price,
+        cost: costOf(km, vehicle.consumption, price),
       },
     ];
   });
@@ -286,6 +323,7 @@ const UsageRow = z.object({
 });
 const DriveRow = z.object({ reservation_id: z.guid(), distance_km: num, odometer_start_km: num.nullable(), odometer_end_km: num.nullable() });
 const CardRow = z.object({ vehicle_id: z.guid(), amount_pln: num });
+const PriceRow = z.object({ vehicle_id: z.guid(), valid_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), price_pln: num });
 
 const PAGE = 1000;
 const MAX_ROWS = 50_000;
@@ -309,7 +347,7 @@ async function paged<T>(what: string, schema: z.ZodType<T>, query: (a: number, b
 }
 
 export async function loadCostData(supabase: Supabase, start: Date, end: Date): Promise<CostData> {
-  const [vehicleRows, usageRows, cardRows] = await Promise.all([
+  const [vehicleRows, usageRows, cardRows, priceRows] = await Promise.all([
     paged("vehicles", VehicleRow, (a, b) =>
       supabase.from("vehicles").select("id, name, plate, kind, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln").order("id").range(a, b),
     ),
@@ -335,6 +373,8 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
         .order("id")
         .range(a, b),
     ),
+    // Historia cen (D-049): mała tabela, całość (cena sprzed okresu może obowiązywać w okresie).
+    paged("prices", PriceRow, (a, b) => supabase.from("vehicle_prices").select("vehicle_id, valid_from, price_pln").order("id").range(a, b)),
   ]);
 
   const vehicles: CostVehicle[] = vehicleRows.map((v) => ({
@@ -381,7 +421,8 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
     odometerStartKm: d.odometer_start_km,
     odometerEndKm: d.odometer_end_km,
   }));
-  const usages = buildUsages(sources, vehicles, driveSources);
+  const prices: PriceSource[] = priceRows.map((p) => ({ vehicleId: p.vehicle_id, validFrom: p.valid_from, price: p.price_pln }));
+  const usages = buildUsages(sources, vehicles, driveSources, prices);
 
   return { usages, vehicles, cardPlnByVehicle };
 }
