@@ -339,10 +339,13 @@ const VehicleRow = z.object({
   energy_kwh_100km: num.nullable(),
   fuel_price_pln: num.nullable(),
 });
-const person = z
-  .object({ display_name: z.string().nullable(), email: z.string() })
-  .nullable()
-  .transform((p) => (p ? p.display_name?.trim() || p.email : "konto usunięte"));
+// Osoba w raporcie: nazwa wyświetlana, bez e-maila także przy pustej nazwie (przegląd S-16); te same nazwy rozróżnia
+// numer przy budowie użyć (buildUsages).
+export function personLabel(p: { display_name: string | null } | null): string {
+  if (!p) return "konto usunięte";
+  return p.display_name?.trim() || "osoba bez nazwy";
+}
+const person = z.object({ display_name: z.string().nullable() }).nullable().transform(personLabel);
 const UsageRow = z.object({
   id: z.guid(),
   checked_out_at: z.string(),
@@ -385,7 +388,7 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
         .from("vehicle_usages")
         .select(
           "id, checked_out_at, checked_in_at, readings:odometer_readings(km, voided_at), " +
-            "reservation:reservations!inner(id, user_id, vehicle_id, person:profiles!reservations_user_id_fkey(display_name, email))",
+            "reservation:reservations!inner(id, user_id, vehicle_id, person:profiles!reservations_user_id_fkey(display_name))",
         )
         .gte("checked_out_at", start.toISOString())
         .lt("checked_out_at", end.toISOString())

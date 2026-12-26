@@ -6,6 +6,7 @@ import {
   costPeriod,
   costView,
   monthPeriod,
+  personLabel,
   roundMoney,
   type CostData,
   type CostVehicle,
@@ -261,5 +262,14 @@ describe("costPeriod", () => {
     expect(costPeriod("2026-12-02", "2026-12-01", now)).toHaveProperty("error");
     expect(costPeriod("2025-01-01", "2026-12-01", now)).toHaveProperty("error");
     expect(costPeriod("1.12.2026", "2026-12-01", now)).toHaveProperty("error");
+  });
+});
+
+describe("etykieta osoby bez e-maila (przegląd S-16)", () => {
+  it("nazwa wyświetlana, a bez niej „osoba bez nazwy”, nigdy e-mail", () => {
+    expect(personLabel({ display_name: "  Anna Nowak " })).toBe("Anna Nowak");
+    expect(personLabel({ display_name: "  " })).toBe("osoba bez nazwy");
+    expect(personLabel({ display_name: null })).toBe("osoba bez nazwy");
+    expect(personLabel(null)).toBe("konto usunięte");
   });
 });
