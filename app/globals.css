@@ -33,6 +33,15 @@
   --color-amber-soft: oklch(0.78 0.155 70 / 0.1);
   --color-amber-line: oklch(0.78 0.155 70 / 0.35);
 
+  /* Źródła zdarzeń na osi czasu auta (D-053): odcień = źródło danych, nie stan. Stan (poza rezerwacją, luka licznika)
+     ma kolor danger i zawsze także tekst. */
+  --color-src-reservation: oklch(0.7 0.15 268);
+  --color-src-usage: oklch(0.78 0.11 190);
+  --color-src-fuel: oklch(0.76 0.13 45);
+  --color-src-tesla: oklch(0.8 0.1 235);
+  --color-src-alert: oklch(0.72 0.17 22);
+  --color-src-audit: oklch(0.62 0.012 286);
+
   --radius-card: 1rem;
 
   /* Wejście licznika na stronie logowania; używane jako motion-safe:, więc przy prefers-reduced-motion

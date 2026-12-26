@@ -651,6 +651,22 @@ try {
     check(denied.status === 307 || denied.status === 303 || denied.status === 302, `reguły: ${who} bez dostępu do podglądu (przekierowanie)`, denied);
   }
 
+  // 18. Oś czasu auta (D-053): dane zadania z listopada (luka licznika 06.11 → 09.11, tankowania poza rezerwacją),
+  // admin i księgowość (bez dziennika), pracownik bez dostępu, okres najwyżej 92 dni, link z alertu.
+  const octaviaId = sql("select id from public.vehicles where plate = 'RZ 1234A'")[0]?.id;
+  const timeline = await get(admin, `/auta/${octaviaId}/os-czasu?od=2026-11-01&do=2026-11-30`);
+  const timelineText = text(timeline.html);
+  check(timeline.status === 200 && timelineText.includes("luka licznika") && /\+\s*330\s*km/.test(timelineText), "oś czasu: luka licznika 330 km (jak R-04)", timeline);
+  check(timelineText.includes("poza rezerwacją") && timelineText.includes("Tankowanie kartą") && timelineText.includes("Wydanie auta"), "oś czasu: tankowania poza rezerwacją, wydania i zwroty");
+  check(timeline.html.includes('value="audit"'), "oś czasu: admin może pokazać dziennik zmian");
+  const accTimeline = await get(acc, `/auta/${octaviaId}/os-czasu?od=2026-11-01&do=2026-11-30&rodzaj=audit&rodzaj=fuel`);
+  check(accTimeline.status === 200 && !accTimeline.html.includes('value="audit"') && text(accTimeline.html).includes("Tankowanie kartą"), "oś czasu: księgowość bez dziennika zmian", accTimeline);
+  const janTimeline = await get(jan, `/auta/${octaviaId}/os-czasu`);
+  check([302, 303, 307].includes(janTimeline.status), "oś czasu: pracownik bez dostępu (przekierowanie)", janTimeline);
+  check(text((await get(admin, `/auta/${octaviaId}/os-czasu?od=2026-08-01&do=2026-11-30`)).html).includes("najwyżej 92 dni"), "oś czasu: okres ponad 92 dni odrzucony");
+  const gapAlert = sql("select id from public.alerts where rule_code = 'R-04' limit 1")[0]?.id;
+  if (gapAlert) check((await get(admin, `/alerty/${gapAlert}`)).html.includes(`/auta/${octaviaId}/os-czasu?od=2026-11-05&amp;do=2026-11-10`), "alert: link do osi czasu w jego okresie");
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

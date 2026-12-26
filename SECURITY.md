@@ -60,6 +60,8 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
   profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
   transakcje i alerty (Z-09).
+- **Oś czasu auta (D-053):** zapytania sesją użytkownika (RLS); dziennik zmian tylko dla admina i bez treści
+  wierszy (tabela, operacja, autor, czas).
 - **Wersje reguł (D-051):** `rule_versions` niezmienne (UPDATE, DELETE i TRUNCATE odrzucane triggerem także dla
   właściciela bazy), w dzienniku; czyta admin, księgowość i silnik; progi alertu kopiuje baza, nie aplikacja.
   Nową wersję zapisuje tylko `save_rule_version()` (aktywny admin, komentarz, klucze progów jak wersja 1); podgląd

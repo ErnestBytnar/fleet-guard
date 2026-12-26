@@ -26,6 +26,25 @@
 
 ## Wpisy
 
+### D-053: Oś czasu auta (rezerwacje, wydania, licznik, karta, Tesla, alerty, dziennik)
+- Data: 2026-12-26 | Faza: etap 2, funkcja 2 polecenia (w planie trzecia) | Status: PRZYJĘTA
+- Kontekst: wyjaśnienie alertu wymaga skakania między ekranami (rezerwacje, transakcje, licznik). Polecenie: jedna
+  oś, okres do 3 miesięcy, filtr rodzaju, kolory według źródła, luki licznika i zdarzenia poza rezerwacją, link z alertu.
+- Rozważane opcje: A) funkcja w bazie zwracająca jednolite wiersze; B) zapytania sesją użytkownika (RLS) i czysta
+  funkcja TS, która składa oś i liczy oznaczenia tą samą zasadą pokrycia co reguły.
+- Decyzja: B. `/auta/<id>/os-czasu` dla admina i księgowości. Pokrycie z `lib/rules/coverage` (attachUsage), więc
+  „poza rezerwacją” znaczy to samo co w R-02, R-06, R-07; luka licznika z tolerancją aktywnej wersji R-04. Dziennik
+  zmian: tylko admin (RLS bez zmian), tylko tabela, operacja, autor i czas, bez treści wiersza. Okres od–do (daty
+  lokalne, najwyżej 92 dni, domyślnie bieżący miesiąc), filtr rodzajów jako chipy (działa bez JS). Kolory źródeł
+  w motywie (`--color-src-*`); stan (poza rezerwacją, luka) zawsze kolorem danger i tekstem. Telefon: lista dniami,
+  szerszy ekran: kolumna dnia. Link „Oś czasu auta w okresie alertu” (okres ±1 dzień) i „Oś czasu” na stronie auta.
+- Dlaczego: bez nowej funkcji w bazie i bez poszerzania uprawnień; jedna definicja pokrycia dla reguł i ekranu;
+  test jednostkowy na danych zadania pokazuje te same miejsca co golden.
+- Koszt / ryzyko: kilka zapytań na wyświetlenie (do 1000 wierszy na źródło, ostrzeżenie przy limicie); księgowość
+  wchodzi na oś tylko z alertu (nie ma ekranu aut).
+- Skąd pomysł: polecenie etapu 2; wspólna zasada pokrycia i dziennik bez treści: propozycja AI.
+- Ślad: `lib/timeline/build.ts`, `lib/timeline/queries.ts`, `tests/unit/timeline/build.test.ts`, e2e krok 18.
+
 ### D-052: Progi reguł testowane na historii („co jeśli”) i zapisywane jako nowa wersja
 - Data: 2026-12-26 | Faza: etap 2, funkcja 3 polecenia (w planie druga) | Status: PRZYJĘTA
 - Kontekst: zmiana progu reguły bez podglądu to zgadywanie: nie wiadomo, ile alertów zniknie, a ile dojdzie.

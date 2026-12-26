@@ -67,6 +67,9 @@ export default async function VehiclePage({
           <Link href={`/auta/${vehicle.id}/naklejka`} className="mt-1 inline-flex min-h-11 items-center text-sm text-accent underline-offset-2 hover:underline">
             Naklejka QR do auta
           </Link>
+          <Link href={`/auta/${vehicle.id}/os-czasu`} className="ml-4 mt-1 inline-flex min-h-11 items-center text-sm text-accent underline-offset-2 hover:underline">
+            Oś czasu
+          </Link>
         </div>
       </div>
 

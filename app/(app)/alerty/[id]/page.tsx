@@ -5,11 +5,12 @@ import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { BoltIcon, ChevronLeftIcon, ChevronRightIcon, FuelIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
-import { cardClass } from "@/components/ui/styles";
+import { buttonClass, cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
 import { getAlert, getAlertHistory, getAlertSources } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
 import { formatParam } from "@/lib/rules/params";
+import { timelineHref } from "@/lib/timeline/build";
 import { RULE_TITLES, ruleByCode } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
@@ -200,6 +201,9 @@ export default async function AlertPage({
         </dl>
         <Explanation text={alert.explanation} />
         <RuleThresholds code={alert.ruleCode} version={alert.ruleVersion} params={alert.ruleParams} />
+        <Link href={timelineHref(alert.vehicle.id, alert.start, alert.end)} className={buttonClass({ variant: "secondary" })}>
+          Oś czasu auta w okresie alertu
+        </Link>
         <p className="text-xs text-faint">Utworzono <Nums>{formatDateTime(alert.createdAt)}</Nums> przez reguły automatyczne.</p>
       </section>
 
