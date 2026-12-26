@@ -31,6 +31,9 @@ select s, r from (values
   ('public.admin_amend_reservation(uuid,tstzrange,boolean,text)'),
   ('public.admin_change_upcoming_reservation(uuid,uuid,tstzrange,boolean,text)'),
   ('public.save_rule_version(text,jsonb,text)'),
+  ('public.my_alerts()'),
+  ('public.mark_alert_explanations_seen(uuid)'),
+  ('public.close_alert(uuid,text,boolean)'),
   ('public.admin_check_in(uuid,numeric,text)'),
   ('public.admin_invite(text,public.app_role,integer)'),
   ('public.admin_revoke_invitation(uuid)'),
@@ -49,6 +52,7 @@ select s, r from (values
   ('public.void_odometer_reading(uuid,text)'),
   -- private: wywoływane przez polityki RLS
   ('private.has_role(public.app_role)'),
+  ('private.can_explain(uuid)'),
   ('private.is_active_member()')
 ) v(s) cross join (values ('authenticated')) g(r);
 insert into allowed_functions values

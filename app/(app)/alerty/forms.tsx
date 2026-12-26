@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { inputClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { closeAlert, runRulesNow } from "./actions";
+import { closeAlert, markExplanationsSeen, runRulesNow } from "./actions";
 
 export function RunRulesForm() {
   const [state, formAction] = useActionState(runRulesNow, null);
@@ -18,7 +18,7 @@ export function RunRulesForm() {
   );
 }
 
-export function CloseAlertForm({ alertId }: { alertId: string }) {
+export function CloseAlertForm({ alertId, unseenExplanations = 0 }: { alertId: string; unseenExplanations?: number }) {
   const [state, formAction] = useActionState(closeAlert, null);
   return (
     <form action={formAction} className="flex flex-col gap-3">
@@ -36,10 +36,29 @@ export function CloseAlertForm({ alertId }: { alertId: string }) {
         />
         <span className="text-xs text-muted">Od 10 do 2000 znaków. Komentarz i autor trafiają do dziennika zmian.</span>
       </label>
+      {unseenExplanations > 0 && (
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <input type="checkbox" name="ack" value="1" required className="mt-0.5 size-5 accent-[var(--color-accent)]" />
+          <span>Przeczytałem wyjaśnienia osób powiązanych ({unseenExplanations}) i uwzględniłem je w komentarzu.</span>
+        </label>
+      )}
       {state?.error && <Notice tone="error" title={state.error} />}
       <SubmitButton size="md" pendingLabel="Zamykanie…">
         Zamknij alert
       </SubmitButton>
+    </form>
+  );
+}
+
+export function MarkExplanationsSeenForm({ alertId }: { alertId: string }) {
+  const [state, formAction] = useActionState(markExplanationsSeen, null);
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="alertId" value={alertId} />
+      <SubmitButton variant="secondary" size="md" pendingLabel="Zapisywanie…">
+        Oznacz jako przeczytane
+      </SubmitButton>
+      {state?.error && <Notice tone="error" title={state.error} />}
     </form>
   );
 }

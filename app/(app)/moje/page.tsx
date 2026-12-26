@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoltIcon, CarIcon, ChevronRightIcon, FuelIcon, PlusIcon } from "@/components/ui/icons";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { listMyAlerts } from "@/lib/alerts/explanations";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { listMyReservations, type MyReservation } from "@/lib/reservations/queries";
 import { PHASE_LABELS, PHASE_TONES, reservationPhase, type Phase } from "@/lib/reservations/status";
@@ -21,10 +22,12 @@ export default async function MyReservationsPage() {
   if (!canDrive(viewer.role)) redirect("/zajetosc");
 
   const supabase = await createClient();
-  const [active, history] = await Promise.all([
+  const [active, history, myAlerts] = await Promise.all([
     listMyReservations(supabase, viewer.id, "active"),
     listMyReservations(supabase, viewer.id, "history"),
+    listMyAlerts(supabase),
   ]);
+  const toExplain = myAlerts.filter((a) => a.status === "open" && !a.body).length;
   const now = new Date();
 
   return (
@@ -38,6 +41,16 @@ export default async function MyReservationsPage() {
           <PlusIcon className="size-4" /> Nowa
         </Link>
       </div>
+
+      {toExplain > 0 && (
+        <Link href="/wyjasnienia" className={`${cardClass} flex min-h-14 items-center gap-3 p-3.5 hover:bg-raised`}>
+          <Badge tone="warn">wyjaśnienia</Badge>
+          <span className="flex-1 text-sm">
+            <Nums>{`Alerty w okresie Twoich rezerwacji: ${toExplain}.`}</Nums> Możesz dodać wyjaśnienie.
+          </span>
+          <ChevronRightIcon className="size-4 text-faint" />
+        </Link>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-muted">Aktualne i nadchodzące</h2>

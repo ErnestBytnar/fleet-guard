@@ -122,7 +122,7 @@ export default function PrivacyPage() {
             <span className="text-fg">Administrator floty</span>: wszystkie dane potrzebne do zarządzania flotą i alertów.
           </li>
         </ul>
-        <p className="text-sm text-muted">Pracownik nie widzi alertów, także dotyczących jego rezerwacji: o dostęp do nich możesz poprosić (niżej).</p>
+        <p className="text-sm text-muted">Alerty dotyczące okresu Twojej rezerwacji widzisz w zakładce „Wyjaśnienia”: bez danych źródłowych i bez danych innych osób. Możesz dodać wyjaśnienie; czyta je tylko administrator floty, księgowość nie. Pełne dane alertu udostępniamy na wniosek (niżej).</p>
         <p className="text-sm text-muted">
           Raport kosztów przejazdów (administrator i księgowość) pokazuje dla każdej osoby i auta liczbę użyć, kilometry i szacowany
           koszt: km × norma spalania auta × cena. Służy do rozliczenia kosztów; nie ocenia stylu jazdy ani spalania osoby.

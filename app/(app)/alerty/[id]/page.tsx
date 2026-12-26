@@ -7,6 +7,7 @@ import { BoltIcon, ChevronLeftIcon, ChevronRightIcon, FuelIcon } from "@/compone
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { ALERT_STATUS_LABELS, ALERT_STATUS_TONES, LOW_WEIGHT_RULES } from "@/lib/alerts/labels";
+import { listAlertExplanations } from "@/lib/alerts/explanations";
 import { getAlert, getAlertHistory, getAlertSources } from "@/lib/alerts/queries";
 import { getViewer } from "@/lib/auth/viewer";
 import { formatParam } from "@/lib/rules/params";
@@ -14,13 +15,16 @@ import { timelineHref } from "@/lib/timeline/build";
 import { RULE_TITLES, ruleByCode } from "@/lib/rules/registry";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
-import { CloseAlertForm } from "../forms";
+import { CloseAlertForm, MarkExplanationsSeenForm } from "../forms";
 import { Nums } from "@/components/ui/nums";
 
 export const metadata: Metadata = { title: "Alert · Fleet Guard" };
 
 const Params = z.object({ id: z.guid() });
-const Flash = z.object({ zamknieto: z.literal("1").optional().catch(undefined) });
+const Flash = z.object({
+  zamknieto: z.literal("1").optional().catch(undefined),
+  przeczytano: z.literal("1").optional().catch(undefined),
+});
 
 const nf = (digits: number) => new Intl.NumberFormat("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const km = (v: number | null) => (v === null ? "—" : `${nf(0).format(v)} km`);
@@ -150,10 +154,13 @@ export default async function AlertPage({
   const supabase = await createClient();
   const alert = await getAlert(supabase, parsed.data.id);
   if (!alert) notFound();
-  const [sources, history] = await Promise.all([
+  // Wyjaśnienia osób powiązanych tylko dla admina (D-054; księgowość i tak dostałaby pustą listę z RLS).
+  const [sources, history, explanations] = await Promise.all([
     getAlertSources(supabase, alert.evidence),
     viewer.role === "admin" ? getAlertHistory(supabase, alert.id) : Promise.resolve([]),
+    viewer.role === "admin" ? listAlertExplanations(supabase, alert.id) : Promise.resolve([]),
   ]);
+  const unseen = explanations.filter((e) => !e.seen).length;
   const linked = alert.people.some((p) => p.userId === viewer.id);
   const hasSources =
     sources.usages.length + sources.transactions.length + sources.readings.length + sources.drives.length + sources.charges.length > 0;
@@ -165,6 +172,7 @@ export default async function AlertPage({
       </Link>
 
       {flash.zamknieto && <Notice tone="success" title="Alert zamknięty." />}
+      {flash.przeczytano && <Notice tone="success" title="Wyjaśnienia oznaczone jako przeczytane." />}
 
       <section className={`${cardClass} flex flex-col gap-4 p-5`}>
         <div className="flex items-start gap-3">
@@ -304,6 +312,37 @@ export default async function AlertPage({
         )}
       </section>
 
+      {viewer.role === "admin" && alert.people.length > 0 && (
+        <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="explanations-heading">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="explanations-heading" className="text-base font-semibold">
+              Wyjaśnienia osób powiązanych
+            </h2>
+            {unseen > 0 && <Badge tone="warn">{`nieprzeczytane: ${unseen}`}</Badge>}
+          </div>
+          {explanations.length === 0 ? (
+            <p className="text-sm text-faint">
+              Brak. Osoba powiązana może dodać wyjaśnienie w zakładce „Wyjaśnienia”, dopóki alert jest otwarty.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {explanations.map((e) => (
+                <li key={e.id} className={`rounded-lg border p-3 ${e.seen ? "border-line" : "border-warn"}`}>
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <span className="font-medium text-fg">{e.author}</span>
+                    <Nums>{formatDateTime(e.updatedAt)}</Nums>
+                    {e.updatedAt.getTime() - e.createdAt.getTime() > 1000 && <span>(poprawione)</span>}
+                    {!e.seen && <Badge tone="warn">nowe</Badge>}
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{e.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unseen > 0 && alert.status === "open" && <MarkExplanationsSeenForm alertId={alert.id} />}
+        </section>
+      )}
+
       {alert.status === "closed" ? (
         <section className={`${cardClass} flex flex-col gap-2 p-5`}>
           <h2 className="text-base font-semibold">Zamknięcie</h2>
@@ -321,7 +360,7 @@ export default async function AlertPage({
               Zamknąć go musi inny administrator.
             </Notice>
           ) : (
-            <CloseAlertForm alertId={alert.id} />
+            <CloseAlertForm alertId={alert.id} unseenExplanations={unseen} />
           )}
         </section>
       ) : (

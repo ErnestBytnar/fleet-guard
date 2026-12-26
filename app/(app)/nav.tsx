@@ -4,9 +4,9 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertIcon, CalendarIcon, ListIcon, PlusIcon, ReportIcon } from "@/components/ui/icons";
 
-export type NavItem = { href: "/rezerwuj" | "/moje" | "/zajetosc" | "/alerty" | "/raporty"; label: string };
+export type NavItem = { href: "/rezerwuj" | "/moje" | "/zajetosc" | "/alerty" | "/raporty" | "/wyjasnienia"; label: string };
 
-const ICONS = { "/rezerwuj": PlusIcon, "/moje": ListIcon, "/zajetosc": CalendarIcon, "/alerty": AlertIcon, "/raporty": ReportIcon } as const;
+const ICONS = { "/rezerwuj": PlusIcon, "/moje": ListIcon, "/zajetosc": CalendarIcon, "/alerty": AlertIcon, "/raporty": ReportIcon, "/wyjasnienia": AlertIcon } as const;
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -30,6 +30,7 @@ const SECTIONS: [prefix: string, label: string][] = [
   ["/moje", "Moje rezerwacje"],
   ["/zajetosc", "Zajętość"],
   ["/alerty", "Alerty"],
+  ["/wyjasnienia", "Wyjaśnienia"],
   ["/raporty", "Raporty"],
   ["/import", "Import transakcji"],
   ["/zwroty", "Auta wydane"],

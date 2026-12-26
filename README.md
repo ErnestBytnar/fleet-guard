@@ -40,7 +40,8 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel (kilka z listy i „Inne”, D-042; najczęstsze na wierzchu, D-047) → „Zarezerwuj”. „Jak ostatnio” wybiera auto i cele z poprzedniej rezerwacji (D-050). Pod celem mapa „Gdzie odebrać auto” (stałe miejsce postoju wybranego auta, OpenStreetMap). Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
 | `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem (auto spalinowe: obowiązkowy; Tesla: opcjonalny przy włączonym Tessie, obowiązkowy bez niego, D-046); przy odbiorze także kod QR do wydania przez admina, ważny 15 min (D-043, D-046); wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem; powód zmiany, jeśli rezerwację zmienił admin (D-048) |
 | `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
-| `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, wersja reguły i progi, z którymi alert powstał (D-051), dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
+| `/wyjasnienia` | pracownik, admin | alerty, w których jest się osobą powiązaną: reguła, auto, okres, podstawa powiązania, liczba innych osób (bez nazwisk i bez danych źródłowych); jedno wyjaśnienie do 1000 znaków, poprawiane do zamknięcia alertu (D-054) |
+| `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, wersja reguły i progi, z którymi alert powstał (D-051), dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), wyjaśnienia osób powiązanych (tylko admin) i zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie; nieprzeczytane wyjaśnienie wymaga potwierdzenia, D-054), historia z dziennika |
 | `/raporty` | admin, księgowość | jeden okres od–do (miesiąc jako skrót; 1.–10. dnia domyślnie poprzedni miesiąc) i zakładki: „Zamknięcie okresu” (tankowania bez rezerwacji, otwarte alerty, koszt, karta − szacunek, „Pobierz wszystko” jako ZIP z CSV), „Transakcje” (z osobą z rezerwacji albo „bez rezerwacji”), „Koszty” w czterech widokach (osoba i auto, wg osoby, wg auta, szczegóły użyć) po cenie z dnia wydania; tabela (na telefonie karty) i CSV z wierszem SUMA (D-044, D-045, D-049, D-050) |
 | `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
 | `/auta` | admin | lista aut ze zdjęciem i znacznikiem „niekompletne”; dodawanie i edycja (numer, marka i model, nadwozie, rodzaj, bak, spalanie, cena, zdjęcie w prywatnym buckecie bez EXIF); karty paliwowe, miejsce postoju (współrzędne albo link z mapy), historia cen od dnia, aktywne rezerwacje auta, naklejka QR do druku; wyłączanie zamiast usuwania, odrzucone przy przyszłej rezerwacji (D-044, D-049, D-050) |
@@ -57,7 +58,8 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/prywatnosc` | wszyscy, także bez logowania | informacja dla pracowników (RODO): co zbieramy, po co, kto widzi, jak długo, prawa; link z logowania i stopki |
 
 Księgowość ma tylko odczyt (alerty, raporty z eksportem, zajętość), bez przycisków zapisu; baza i tak odrzuca jej zapisy.
-Pracownik nie widzi alertów, także o sobie (alert to hipoteza, SECURITY.md Z-08).
+Pracownik widzi tylko alerty, w których jest osobą powiązaną, bez danych źródłowych i nazwisk innych osób, i może
+dodać wyjaśnienie (D-054, SECURITY.md Z-08).
 
 Seed lokalny: 4 auta (Octavia i Tesla z zadania, dwa spalinowe przykładowe [Z]), rezerwacje, odczyty, transakcje,
 przejazdy i ładowania z tabel zadania; osoby z arkusza jako fikcyjne konta bez hasła (`*@przyklad.invalid`).
@@ -321,6 +323,13 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 
 ## Zmiany względem analizy
 
+- **Pracownik widzi alerty, w których jest osobą powiązaną, i może je wyjaśnić** (D-054; analiza Z-08: alerty
+  widzą tylko admin i księgowość).
+  - Co zmieniłem: `/wyjasnienia` przez funkcję `my_alerts()` z maskowaniem w bazie: reguła, auto, okres, podstawa
+    powiązania, liczba innych osób; bez danych źródłowych i bez nazwisk. Wyjaśnienie czyta tylko admin; zamknięcie
+    alertu z nieprzeczytanym wyjaśnieniem wymaga potwierdzenia.
+  - Dlaczego: osoba powiązana może przedstawić swoją wersję w aplikacji, a admin ma ją przy zamknięciu. Tabele
+    alertów dalej tylko dla admina i księgowości. Koszt: pracownik wie, że jego okres rezerwacji ma alert.
 - **Raport kosztów osoba × auto** (D-044; analiza: „Celowo nie budujemy: rankingów i statystyk na osobę”).
   - Co zmieniłem: w /raporty (admin i księgowość) koszt przejazdów na osobę i auto za okres: km × norma spalania auta
     × cena, z sumą okresu i eksportem CSV. Opis na /prywatnosc.

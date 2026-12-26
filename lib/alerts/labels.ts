@@ -12,6 +12,7 @@ const CLOSE_ERRORS: Record<string, string> = {
   "22023": "Komentarz musi mieć od 10 do 2000 znaków.",
   P0002: "Ten alert jest już zamknięty.",
   "42501": "Alert dotyczy Ciebie: zamknąć go musi inny administrator.",
+  FG033: "Alert ma nieprzeczytane wyjaśnienie osoby powiązanej. Przeczytaj je i zaznacz potwierdzenie.",
 };
 
 export function closeErrorMessage(code: string | undefined): string {

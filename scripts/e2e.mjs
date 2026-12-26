@@ -125,7 +125,10 @@ function cleanup() {
   const usages = `(select u.id::text from public.vehicle_usages u join public.reservations r on r.id = u.reservation_id where r.user_id in ${users})`;
   const e2eAlerts = `(select id from public.alerts where closed_by in ${users} or exists (
                        select 1 from jsonb_array_elements_text(coalesce(evidence -> 'transaction_ids', '[]')) t where t in ${txs})
-                       or exists (select 1 from jsonb_array_elements_text(coalesce(evidence -> 'usage_ids', '[]')) u where u in ${usages}))`;
+                       or exists (select 1 from jsonb_array_elements_text(coalesce(evidence -> 'usage_ids', '[]')) u where u in ${usages})
+                       or dedupe_key like 'E2E-D054-%')`;
+  // Krok 19 (D-054): wyjaśnienia kont demo (klucz obcy do alertu i profilu).
+  sql(`delete from public.alert_explanations where alert_id in ${e2eAlerts} or user_id in ${users} or seen_by in ${users}`);
   sql(`delete from public.alert_people where alert_id in ${e2eAlerts} or user_id in ${users}`);
   sql(`delete from public.alerts where id in ${e2eAlerts}`);
   sql(`delete from public.fuel_transactions where id::text in ${txs}`);
@@ -666,6 +669,38 @@ try {
   check(text((await get(admin, `/auta/${octaviaId}/os-czasu?od=2026-08-01&do=2026-11-30`)).html).includes("najwyżej 92 dni"), "oś czasu: okres ponad 92 dni odrzucony");
   const gapAlert = sql("select id from public.alerts where rule_code = 'R-04' limit 1")[0]?.id;
   if (gapAlert) check((await get(admin, `/alerty/${gapAlert}`)).html.includes(`/auta/${octaviaId}/os-czasu?od=2026-11-05&amp;do=2026-11-10`), "alert: link do osi czasu w jego okresie");
+
+  // 19. Wyjaśnienia (D-054): alert z dwiema osobami powiązanymi (Jan, Ewa). Jan widzi go bez danych Ewy i bez
+  // opisu źródłowego, pisze wyjaśnienie; księgowość go nie widzi; admin widzi i zamyka tylko z potwierdzeniem.
+  const explained = crypto.randomUUID();
+  sql(`insert into public.alerts (id, rule_code, vehicle_id, period, explanation, evidence, dedupe_key)
+    values ('${explained}', 'R-02', '${fabia.id}', tstzrange(now() - interval '2 days', now() - interval '2 days' + interval '1 minute', '[)'),
+            'Opis źródłowy ${run}: transakcja poza rezerwacją.', '{"transaction_ids": ["e2e-${run}"]}', 'E2E-D054-${run}')`);
+  sql(`insert into public.alert_people (alert_id, user_id, basis) values
+    ('${explained}', '${jan.id}', 'rezerwacja przed transakcją'), ('${explained}', '${ewa.id}', 'rezerwacja po transakcji')`);
+  const janList = text((await get(jan, "/wyjasnienia")).html);
+  check(janList.includes("możesz wyjaśnić") && janList.includes("Skoda Fabia"), "wyjaśnienia: Jan widzi alert ze swojego okresu");
+  check(!janList.includes(`ewa@${domain}`) && !janList.includes(`Opis źródłowy ${run}`), "wyjaśnienia: bez danych Ewy i bez opisu źródłowego");
+  check(text((await get(jan, "/moje")).html).includes("Możesz dodać wyjaśnienie"), "Moje: informacja o alercie do wyjaśnienia");
+  const expPage = await get(jan, `/wyjasnienia/${explained}`);
+  check(text(expPage.html).includes("inne osoby (1)") && !expPage.html.includes(`e2e-${run}`), "wyjaśnienie: inne osoby tylko jako liczba, bez dowodów");
+  const expBody = `Tankowałem kanister do agregatu ${run}.`;
+  const expSaved = await submit(jan, `/wyjasnienia/${explained}`, expPage.html, 'name="body"', { body: expBody });
+  check(expSaved.status === 303 && expSaved.location?.includes("zapisano=1"), "wyjaśnienie: zapis (303)", expSaved);
+  check(text((await get(jan, `/wyjasnienia/${explained}`)).html).includes(expBody), "wyjaśnienie: widoczne dla autora");
+  const accAlert = await get(acc, `/alerty/${explained}`);
+  check(accAlert.status === 200 && !text(accAlert.html).includes(expBody), "wyjaśnienie: księgowość go nie widzi", accAlert);
+  check([302, 303, 307].includes((await get(acc, "/wyjasnienia")).status), "wyjaśnienia: księgowość bez ekranu (przekierowanie)");
+  const adminAlert = await get(admin, `/alerty/${explained}`);
+  check(text(adminAlert.html).includes(expBody) && text(adminAlert.html).includes("nieprzeczytane: 1") && adminAlert.html.includes('name="ack"'), "wyjaśnienie: admin widzi je z oznaczeniem i potwierdzeniem", adminAlert);
+  const noAck = await submit(admin, `/alerty/${explained}`, adminAlert.html, 'name="comment"', { comment: "Rozmowa z kierowcą, kanister do agregatu." });
+  check(alerts(noAck.html).some((a) => a.includes("nieprzeczytane wyjaśnienie")), "zamknięcie bez potwierdzenia odrzucone (FG033)", noAck);
+  const withAck = await submit(admin, `/alerty/${explained}`, adminAlert.html, 'name="comment"', { comment: "Rozmowa z kierowcą, kanister do agregatu.", ack: "1" });
+  check(withAck.status === 303 && withAck.location?.includes("zamknieto=1"), "zamknięcie z potwierdzeniem (303)", withAck);
+  check(sql(`select count(*)::int as n from public.alert_explanations where alert_id = '${explained}' and seen_by = '${admin.id}'`)[0].n === 1, "zamknięcie oznacza wyjaśnienie jako przeczytane");
+  const closedExp = await get(jan, `/wyjasnienia/${explained}`);
+  check(text(closedExp.html).includes("Alert zamknięty") && !closedExp.html.includes('name="body"'), "wyjaśnienie: po zamknięciu bez formularza");
+  check((await get(jan, `/wyjasnienia/${crypto.randomUUID()}`)).status === 404, "wyjaśnienie: cudzy lub nieistniejący alert = 404");
 
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);

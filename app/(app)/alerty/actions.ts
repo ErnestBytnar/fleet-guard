@@ -35,6 +35,7 @@ const CloseForm = z.object({
     .trim()
     .min(10, "Komentarz musi mieć co najmniej 10 znaków: co sprawdzono i z jakim wynikiem.")
     .max(2000, "Komentarz może mieć najwyżej 2000 znaków."),
+  ack: z.boolean(),
 });
 
 // Zamknięcie z komentarzem przez public.close_alert(): baza sprawdza rolę admina, długość komentarza, stan alertu
@@ -42,15 +43,42 @@ const CloseForm = z.object({
 export async function closeAlert(_prev: AlertActionState, formData: FormData): Promise<AlertActionState> {
   const viewer = await getViewer();
   if (viewer.role !== "admin") return { error: "Alerty zamyka administrator floty." };
-  const form = CloseForm.safeParse({ alertId: formData.get("alertId"), comment: formData.get("comment") ?? "" });
+  const form = CloseForm.safeParse({
+    alertId: formData.get("alertId"),
+    comment: formData.get("comment") ?? "",
+    ack: formData.get("ack") === "1",
+  });
   if (!form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź komentarz." };
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("close_alert", { p_alert_id: form.data.alertId, p_comment: form.data.comment });
+  // Potwierdzenie wyjaśnień (D-054): bez niego baza odrzuca zamknięcie alertu z nieprzeczytanym wyjaśnieniem (FG033).
+  const { error } = await supabase.rpc("close_alert", {
+    p_alert_id: form.data.alertId,
+    p_comment: form.data.comment,
+    p_ack_explanations: form.data.ack,
+  });
   if (error) {
     console.warn("alerts: close failed", { code: error.code });
     return { error: closeErrorMessage(error.code) };
   }
   revalidatePath("/alerty");
   redirect(`/alerty/${form.data.alertId}?zamknieto=1`);
+}
+
+const SeenForm = z.object({ alertId: z.guid() });
+
+// Oznaczenie wyjaśnień jako przeczytanych (D-054) przez public.mark_alert_explanations_seen(): rolę admina sprawdza baza.
+export async function markExplanationsSeen(_prev: AlertActionState, formData: FormData): Promise<AlertActionState> {
+  const viewer = await getViewer();
+  if (viewer.role !== "admin") return { error: "Wyjaśnienia czyta administrator floty." };
+  const form = SeenForm.safeParse({ alertId: formData.get("alertId") });
+  if (!form.success) return { error: "Nieprawidłowy alert." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_alert_explanations_seen", { p_alert_id: form.data.alertId });
+  if (error) {
+    console.warn("alerts: mark explanations seen failed", { code: error.code });
+    return { error: "Nie udało się oznaczyć wyjaśnień. Spróbuj ponownie." };
+  }
+  revalidatePath(`/alerty/${form.data.alertId}`);
+  redirect(`/alerty/${form.data.alertId}?przeczytano=1`);
 }

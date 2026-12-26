@@ -20,7 +20,9 @@ function navItems(role: Role | null): NavItem[] {
     { href: "/raporty", label: "Raporty" },
   ];
   if (role === "admin") return [...drive, ...review];
-  if (role === "employee") return drive;
+  // Pracownik: wyjaśnienia alertów, w których jest powiązany (D-054). Admin widzi alerty, a swoje wyjaśnienia
+  // otwiera z „Moje”.
+  if (role === "employee") return [...drive, { href: "/wyjasnienia", label: "Wyjaśnienia" }];
   if (role === "accounting") return [...review, { href: "/zajetosc", label: "Zajętość" }];
   return [];
 }

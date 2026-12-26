@@ -26,6 +26,33 @@
 
 ## Wpisy
 
+### D-054: Wyjaśnienia pracowników do alertów (pracownik widzi swoje alerty z maskowaniem)
+- Data: 2026-12-26 | Faza: etap 2, funkcja 5 polecenia (w planie czwarta) | Status: PRZYJĘTA
+- Kontekst: osoba powiązana z alertem nie miała jak przedstawić swojej wersji; admin wyjaśniał sprawy poza
+  aplikacją. Analiza Z-08 i D-018: pracownik nie widzi alertów. Polecenie: pracownik widzi alerty, w których jest
+  powiązany, bez cudzych danych, dodaje wyjaśnienie, admin potwierdza je przy zamknięciu.
+- Rozważane opcje: A) widok z `security_invoker` i polityką RLS na `alerts` dla osoby powiązanej (wtedy pracownik
+  czytałby wszystkie kolumny alertu, w tym dowody i opis z danymi innych osób); B) funkcja `public.my_alerts()`
+  z maskowaniem w bazie, tabele alertów bez zmian uprawnień.
+- Decyzja: B. `my_alerts()` zwraca regułę, auto, okres, stan, podstawę powiązania (teksty ogólne z reguł, bez
+  nazwisk), liczbę innych osób powiązanych i własne wyjaśnienie; bez dowodów (identyfikatory transakcji, odczytów)
+  i bez opisu alertu. Tabela `alert_explanations`: jedno wyjaśnienie osoby na alert, 1–1000 znaków; dodaje
+  i poprawia osoba powiązana, dopóki alert jest otwarty (RLS z `private.can_explain`); poprawka po przeczytaniu
+  przywraca „nieprzeczytane”; usuwania nie ma; dziennik zmian. Czyta autor i admin; księgowość nie (minimalizacja,
+  decyzja przy planie etapu 2). `close_alert(alert, komentarz, potwierdzenie)`: nieprzeczytane wyjaśnienie bez
+  potwierdzenia = FG033, potwierdzenie oznacza je jako przeczytane; stara sygnatura woła nową bez potwierdzenia
+  (aplikacja sprzed wdrożenia nie zamknie alertu z nieprzeczytanym wyjaśnieniem). `mark_alert_explanations_seen`
+  dla admina. Ekrany: `/wyjasnienia` i `/wyjasnienia/<id>` (pracownik; admin z „Moje”), zakładka w pasku
+  pracownika, informacja w „Moje”, sekcja „Wyjaśnienia osób powiązanych” w alercie admina.
+- Dlaczego: maskowanie w bazie, a nie w aplikacji, więc REST z sesją pracownika zwraca to samo co ekran (test:api).
+  Potwierdzenie w funkcji zamknięcia, więc nie da się go pominąć wywołaniem RPC.
+- Koszt / ryzyko: pracownik widzi, że alert dotyczy auta w okresie jego rezerwacji, i liczbę innych osób; to
+  świadome poszerzenie względem Z-08 (README „Zmiany względem analizy”). Nie wysyłamy powiadomień (e-mail odłożony
+  w fazie 10): pracownik dowiaduje się z „Moje”.
+- Skąd pomysł: polecenie etapu 2; funkcja zamiast widoku, liczba zamiast osób i potwierdzenie w bazie: propozycja AI.
+- Ślad: `supabase/migrations/20261226192934_d054_alert_explanations.sql`, `alert_explanations_d054.test.sql`
+  (28 testów), `tests/api/alert-explanations.test.ts`, e2e krok 19.
+
 ### D-053: Oś czasu auta (rezerwacje, wydania, licznik, karta, Tesla, alerty, dziennik)
 - Data: 2026-12-26 | Faza: etap 2, funkcja 2 polecenia (w planie trzecia) | Status: PRZYJĘTA
 - Kontekst: wyjaśnienie alertu wymaga skakania między ekranami (rezerwacje, transakcje, licznik). Polecenie: jedna
