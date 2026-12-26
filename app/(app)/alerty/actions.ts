@@ -15,7 +15,7 @@ export type AlertActionState = { error: string } | null;
 export async function runRulesNow(): Promise<AlertActionState> {
   const viewer = await getViewer();
   if (viewer.role !== "admin") return { error: "Reguły uruchamia administrator floty." };
-  const result = await runRules();
+  const result = await runRules("button");
   if (!result.ok) {
     return {
       error:

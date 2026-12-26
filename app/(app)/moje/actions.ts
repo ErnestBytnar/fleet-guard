@@ -53,7 +53,7 @@ async function odometerAction(fn: "check_out" | "check_in", formData: FormData):
   }
   // Po zwrocie: reguły na nowych odczytach (np. luka licznika, R-04) po wysłaniu odpowiedzi, żeby nie wydłużać
   // ścieżki pracownika. Wynik (także brak klucza) nie dotyczy pracownika; alerty widzi admin.
-  if (fn === "check_in") after(() => runRules().then(() => undefined));
+  if (fn === "check_in") after(() => runRules("return").then(() => undefined));
   done(checked.id, fn === "check_out" ? "wydano" : "zwrocono");
 }
 

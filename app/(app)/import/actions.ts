@@ -39,7 +39,7 @@ export async function importFuel(_prev: ImportState, formData: FormData): Promis
   }
 
   // Reguły od razu po imporcie: alerty z nowych transakcji widać bez czekania. Błąd reguł nie cofa importu.
-  const rules = outcome.report.inserted > 0 ? await runRules() : ({ ok: true, inserted: 0, evaluated: 0 } as const);
+  const rules = outcome.report.inserted > 0 ? await runRules("import") : ({ ok: true, inserted: 0, evaluated: 0 } as const);
   revalidatePath("/import");
   revalidatePath("/raporty");
   revalidatePath("/alerty");

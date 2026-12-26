@@ -50,6 +50,7 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/cele` | admin | wspólna lista celów: poprawa nazwy, ukrycie i przywrócenie, liczba użyć (D-047) |
 | `/administracja` | admin | wejście do narzędzi admina (link w nagłówku) |
 | `/moje-dane` | każda rola | kopia własnych danych (RODO art. 15 i 20): liczby, pobranie JSON albo ZIP z CSV, 3 razy na godzinę, inne osoby jako „inna osoba”; link: imię w nagłówku i /prywatnosc (D-056) |
+| `/administracja/zdrowie` | admin | zdrowie danych: ostatni import CSV, brak transakcji za zakończony miesiąc, Tessie, cron, ostatnie uruchomienie reguł (rejestr `rule_runs`); stan kolorem i tekstem (D-059) |
 | `/sprawy` | admin | teczki spraw: lista, nowa sprawa (także z ekranu alertu, D-055) |
 | `/sprawy/<id>` | admin | alerty sprawy (alert w najwyżej jednej otwartej), notatki bez edycji, zamknięcie i ponowne otwarcie, „Pobierz PDF” (skrót SHA-256 zapisany w dzienniku przed wydaniem pliku), lista eksportów ze skrótami (D-055) |
 | `/sprawy/weryfikacja` | admin | sprawdzenie pliku PDF: „zgodny z eksportem nr X z dnia Y” albo „brak zgodności”; plik do 3,5 MB, nie jest zapisywany (D-055) |

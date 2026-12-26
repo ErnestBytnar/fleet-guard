@@ -36,7 +36,7 @@ export async function runTessieSync(trigger: SyncTrigger): Promise<TessieRunResu
       console.warn("Tessie: synchronizacja nieudana", { code: result.code, mode: config.mode });
       return { ok: false, reason: "sync_failed", code: result.code };
     }
-    const rules = await runRules();
+    const rules = await runRules(trigger.trigger === "cron" ? "cron" : "tessie");
     return { ok: true, run: result.run, alertsNew: rules.ok ? rules.inserted : null };
   } catch (error) {
     // Tylko komunikat błędu (kod PostgREST albo Tessie), bez danych i bez tokenu.

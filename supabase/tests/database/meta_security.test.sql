@@ -60,7 +60,8 @@ select s, r from (values
 ) v(s) cross join (values ('authenticated')) g(r);
 insert into allowed_functions values
   ('public.record_alerts(jsonb)', 'service_role'),
-  ('public.record_tessie_sync(jsonb)', 'service_role');
+  ('public.record_tessie_sync(jsonb)', 'service_role'),
+  ('public.record_rule_run(text,timestamp with time zone,integer,integer,text,text)', 'service_role');
 
 -- Funkcje w schematach aplikacji, bez funkcji należących do rozszerzeń. Sygnatura przy pustym search_path,
 -- więc zawsze z nazwami schematów (niezależnie od ustawień sesji testu).

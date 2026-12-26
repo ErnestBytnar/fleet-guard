@@ -26,6 +26,26 @@
 
 ## Wpisy
 
+### D-059: Zdrowie danych i rejestr uruchomień reguł
+- Data: 2026-12-26 | Faza: etap 2, funkcja 10 polecenia (w planie dziewiąta) | Status: PRZYJĘTA
+- Kontekst: reguły są tak dobre jak dane. Admin nie wiedział, czy import za miesiąc jest kompletny, czy Tessie
+  i cron działają, kiedy reguły uruchomiły się ostatnio (nie było rejestru uruchomień).
+- Decyzja: tabela `public.rule_runs` (wyzwalacz import | return | button | tessie | cron, początek i koniec, ocenione
+  i nowe alerty, stan, krótki kod błędu): zapis tylko przez `public.record_rule_run()` z EXECUTE dla service_role
+  (jak `record_alerts`), czyta admin, bez edycji, usuwania i TRUNCATE. `runRules(trigger)` zapisuje każde
+  uruchomienie (także nieudane, z kodem PostgREST albo nazwą klasy błędu, nigdy treścią). Panel
+  `/administracja/zdrowie`: ostatni import CSV, brak transakcji kartą za zakończony miesiąc dla auta spalinowego
+  wydawanego w tym miesiącu, ostatnia synchronizacja Tessie albo „wyłączone”, ostatni cron (z `sync_runs`
+  i `rule_runs`), ostatnie uruchomienie reguł. Stany „w porządku / uwaga / problem / wyłączone” kolorem paska
+  i tekstem; progi: import 35 dni, Tessie i cron 26 h (Vercel Hobby: raz na dobę), reguły 7 dni.
+- Dlaczego: czysta funkcja ocen (`lib/health/checks.ts`) z testem progów; rejestr jak dziennik techniczny, bez
+  danych osobowych, więc bez wpisów w `audit_log`.
+- Koszt / ryzyko: rejestr rośnie (kilka wierszy dziennie); retencja (D-060) może go objąć. „Brak transakcji” to
+  wskazówka (auto mogło nie tankować), dlatego stan „uwaga”, nie „problem”.
+- Skąd pomysł: polecenie etapu 2; cron z dwóch źródeł i Tessie wyłączona = „wyłączone”, nie problem: propozycja AI.
+- Ślad: `supabase/migrations/20261226220646_d059_rule_runs.sql`, `rule_runs_d059.test.sql` (14 testów),
+  `tests/api/rule-runs.test.ts`, `tests/unit/health/checks.test.ts`, `tests/unit/rules/run-log.test.ts`, e2e krok 24.
+
 ### D-058: Podpowiedź tańszego auta przy rezerwacji
 - Data: 2026-12-26 | Faza: etap 2, funkcja 9 polecenia (w planie ósma) | Status: PRZYJĘTA
 - Kontekst: pracownik wybiera auto bez wiedzy o koszcie; przy dłuższej trasie różnica między autami jest duża

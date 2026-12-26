@@ -790,6 +790,15 @@ try {
   check(!text((await get(jan, "/rezerwuj?km=abc")).html).includes("najtańsze"), "tańsze auto: błędne km bez porównania");
   check(!text((await get(jan, "/rezerwuj")).html).includes("najtańsze") && (await get(jan, "/rezerwuj")).html.includes("Porównaj koszt"), "tańsze auto: domyślnie zwinięte");
 
+  // 24. Zdrowie danych (D-059): przycisk „Uruchom reguły” i import z wcześniejszych kroków zapisały uruchomienia;
+  // panel pokazuje źródła ze stanem tekstem; pracownik i księgowość bez dostępu.
+  check(sql(`select count(*)::int as n from public.rule_runs where trigger = 'button' and finished_at > now() - interval '1 hour'`)[0].n >= 1, "rejestr: uruchomienie reguł przyciskiem zapisane");
+  check(sql(`select count(*)::int as n from public.rule_runs where trigger = 'import' and finished_at > now() - interval '1 hour'`)[0].n >= 1, "rejestr: uruchomienie po imporcie zapisane");
+  const health = await get(admin, "/administracja/zdrowie");
+  const healthText = text(health.html);
+  check(health.status === 200 && ["Import transakcji kartą", "Reguły wykrywania", "Nocny cron", "Synchronizacja Tesli"].every((t) => healthText.includes(t)) && /w porządku|uwaga|problem|wyłączone/.test(healthText), "zdrowie danych: panel ze stanami", health);
+  check([302, 303, 307].includes((await get(jan, "/administracja/zdrowie")).status) && [302, 303, 307].includes((await get(acc, "/administracja/zdrowie")).status), "zdrowie danych: pracownik i księgowość bez dostępu");
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

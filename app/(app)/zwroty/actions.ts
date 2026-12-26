@@ -48,7 +48,7 @@ export async function adminCheckIn(_prev: ActionState, formData: FormData): Prom
     return { error: error.code === "42501" ? "Własną rezerwację zwracasz zwykłym zwrotem w „Moje”." : dbErrorMessage(error.code) };
   }
   // Zwrot przez admina zawsze daje alert R-09 (D-034): reguły po wysłaniu odpowiedzi, jak przy zwykłym zwrocie.
-  after(() => runRules().then(() => undefined));
+  after(() => runRules("return").then(() => undefined));
   revalidatePath("/zwroty");
   revalidatePath("/zajetosc");
   revalidatePath("/alerty");
