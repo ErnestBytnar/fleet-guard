@@ -35,6 +35,7 @@ const MESSAGES: Record<string, string> = {
   FG027: "Kod jest nieważny. Poproś o pokazanie aktualnego kodu.",
   FG028: "Kod wygasł: działa 15 minut od pokazania. Poproś o pokazanie nowego kodu.",
   FG029: "Osoba z tej rezerwacji nie może już odebrać auta (konto wyłączone albo zmieniona rola).",
+  FG032: "Dzienny limit nowych celów wyczerpany. Wybierz cel z listy albo spróbuj jutro.",
   FG030: "Wiersz pliku ma błędne dane. Sprawdź plik i wgraj go ponownie.",
   FG031: "Auto ma przyszłą albo trwającą rezerwację albo jest wydane. Najpierw zakończ albo anuluj rezerwacje.",
   "22023": "Sprawdź wpisane wartości.",

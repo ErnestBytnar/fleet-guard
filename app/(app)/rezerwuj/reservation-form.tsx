@@ -19,6 +19,7 @@ type BusyIso = { vehicleId: string; start: string; end: string };
 type Duration = DurationKey | "custom";
 
 const STATUS_DOT = { ok: "bg-ok", warn: "bg-warn", busy: "bg-danger" } as const;
+const TOP_PURPOSES = 8;
 
 // Ścieżka ≤ 30 s (wymaganie z zadania): domyślnie „Teraz” i 2 h, więc wystarczy auto, cel i „Zarezerwuj”.
 // Cel (D-042): wielokrotny wybór z listy wspólnej dla wszystkich i „Inne” z polem tekstowym.
@@ -73,6 +74,20 @@ export function ReservationForm({
   const upcoming = vehicleId
     ? busyDates.filter((b) => b.vehicleId === vehicleId && b.end > now).sort((a, b) => a.start.getTime() - b.start.getTime()).slice(0, 4)
     : [];
+
+  function purposeToggle(p: string) {
+    return (
+      <Toggle
+        key={p}
+        name="purpose"
+        value={p}
+        checked={chosen.includes(p)}
+        onChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))}
+      >
+        {p}
+      </Toggle>
+    );
+  }
 
   function chooseCustomEnd() {
     // Koniec „Do…” zaczyna od bieżącego podglądu (początek + 2 h), żeby nie zaczynać od pustych pól.
@@ -199,21 +214,21 @@ export function ReservationForm({
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 text-sm font-medium text-muted">4. Cel (można wybrać kilka)</legend>
         <div className="flex flex-wrap gap-2">
-          {purposes.map((p) => (
-            <Toggle
-              key={p}
-              name="purpose"
-              value={p}
-              checked={chosen.includes(p)}
-              onChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))}
-            >
-              {p}
-            </Toggle>
-          ))}
+          {purposes.slice(0, TOP_PURPOSES).map(purposeToggle)}
           <Toggle name="purposeOther" value="1" checked={otherOn} onChange={setOtherOn}>
             Inne…
           </Toggle>
         </div>
+        {purposes.length > TOP_PURPOSES && (
+          // D-047: najczęstsze cele na wierzchu, reszta po rozwinięciu (działa też bez JS).
+          <details className="group" open={purposes.slice(TOP_PURPOSES).some((p) => chosen.includes(p)) || undefined}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm text-accent">
+              <span className="group-open:hidden">Więcej celów ({purposes.length - TOP_PURPOSES})</span>
+              <span className="hidden group-open:inline">Mniej celów</span>
+            </summary>
+            <div className="mt-1 flex flex-wrap gap-2">{purposes.slice(TOP_PURPOSES).map(purposeToggle)}</div>
+          </details>
+        )}
         {otherOn && (
           <label className="flex flex-col gap-1.5 text-xs text-muted">
             Inny cel

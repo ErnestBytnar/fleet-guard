@@ -159,9 +159,16 @@ export async function listMyPeriodsInWindow(supabase: Supabase, userId: string, 
   return parsed.data.map((row) => ({ vehicleId: row.vehicle_id, start: row.period.start, end: row.period.end }));
 }
 
-// Wspólna lista celów (D-042): czyta każdy członek, dopisuje akcja rezerwacji („Inne”).
+// Wspólna lista celów (D-042): czyta każdy członek, dopisuje akcja rezerwacji („Inne”). D-047: najczęściej
+// używane na początku (licznik użyć), bez ukrytych (admin widzi je przez RLS, więc filtr jawnie).
 export async function listPurposes(supabase: Supabase): Promise<string[]> {
-  const { data, error } = await supabase.from("reservation_purposes").select("name").order("name").limit(200);
+  const { data, error } = await supabase
+    .from("reservation_purposes")
+    .select("name")
+    .is("hidden_at", null)
+    .order("use_count", { ascending: false })
+    .order("name")
+    .limit(200);
   if (error) fail("purposes", error);
   const parsed = z.array(z.object({ name: z.string() })).safeParse(data);
   if (!parsed.success) fail("purposes", null);
@@ -210,4 +217,23 @@ export async function listCheckedOut(supabase: Supabase): Promise<CheckedOutRese
     person: r.person ? (r.person.display_name ?? r.person.email) : null,
     checkedOutAt: r.usage?.checked_out_at ?? null,
   }));
+}
+
+// Lista celów dla admina (/cele, D-047): także ukryte, z licznikiem użyć. RLS: ukryte widzi tylko admin.
+const AdminPurpose = z.object({ id: z.guid(), name: z.string(), hidden_at: z.string().nullable(), use_count: z.number().int() });
+export type AdminPurpose = { id: string; name: string; hidden: boolean; uses: number };
+
+export async function listAllPurposes(supabase: Supabase): Promise<AdminPurpose[]> {
+  const { data, error } = await supabase
+    .from("reservation_purposes")
+    .select("id, name, hidden_at, use_count")
+    .order("use_count", { ascending: false })
+    .order("name")
+    .limit(1000);
+  if (error) fail("purposes", error);
+  const parsed = z.array(AdminPurpose).safeParse(data);
+  if (!parsed.success) fail("purposes", null);
+  return parsed.data
+    .map((p) => ({ id: p.id, name: p.name, hidden: p.hidden_at !== null, uses: p.use_count }))
+    .sort((a, b) => Number(a.hidden) - Number(b.hidden));
 }

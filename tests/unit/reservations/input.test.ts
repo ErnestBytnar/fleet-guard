@@ -36,6 +36,15 @@ describe("ReservationInput", () => {
     expect(purpose(["a".repeat(80), "b".repeat(80), "c".repeat(80)]).ok).toBe(false);
   });
 
+  it("cel (D-047): znaki formatujące Unicode odrzucone (zerowa szerokość, zmiana kierunku, miękki dywiz)", () => {
+    const purpose = (other: string) => composePurpose({ selected: [], otherOn: true, other });
+    for (const ch of ["\u200b", "\u202e", "\u2066", "\u00ad"]) {
+      expect(purpose(`Klient${ch}w Tarnowie`), JSON.stringify(ch)).toEqual({ ok: false, message: "Inny cel: niedozwolone znaki." });
+    }
+    // BOM to w JS biały znak: normalizacja zamienia go na spację, zanim cel trafi do bazy.
+    expect(purpose("Klient\ufeffw Tarnowie")).toMatchObject({ ok: true, purpose: "Klient w Tarnowie" });
+  });
+
   it("auto: tylko identyfikator UUID", () => {
     expect(ReservationInput.safeParse({ vehicleId: "1; drop table", start: "now", duration: "2h", purpose: "x" }).success).toBe(false);
   });

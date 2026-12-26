@@ -47,13 +47,22 @@ export function normalizePurpose(raw: string): string {
 }
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
+// D-047: znaki formatujące (miękki dywiz, zerowa szerokość, zmiana kierunku tekstu, BOM), jak w bazie.
+const FORMAT = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/;
 
 function purposeError(name: string, label: string): string | null {
   if (name.length < PURPOSE_MIN) return `${label}: co najmniej ${PURPOSE_MIN} znaki.`;
   if (name.length > PURPOSE_MAX) return `${label}: najwyżej ${PURPOSE_MAX} znaków.`;
   if (name.includes(",")) return `${label}: bez przecinka (przecinek rozdziela cele).`;
-  if (CONTROL.test(name)) return `${label}: niedozwolone znaki.`;
+  if (CONTROL.test(name) || FORMAT.test(name)) return `${label}: niedozwolone znaki.`;
   return null;
+}
+
+// Nazwa celu na liście (D-047: poprawa nazwy przez admina): te same zasady co „Inne”.
+export function validatePurposeName(raw: string): { ok: true; name: string } | { ok: false; message: string } {
+  const name = normalizePurpose(raw);
+  const error = purposeError(name, "Nazwa celu");
+  return error ? { ok: false, message: error } : { ok: true, name };
 }
 
 export function composePurpose(input: PurposeInput): PurposeResult {
