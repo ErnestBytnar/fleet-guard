@@ -211,22 +211,24 @@ describe("widoki kosztów", () => {
 });
 
 describe("osoby o tym samym imieniu (ulepszenie 11)", () => {
-  it("osobne wiersze po koncie, a przy powtórzonym imieniu e-mail w etykiecie", () => {
+  it("osobne wiersze po koncie, a przy powtórzonym imieniu numer w etykiecie (bez e-maila w raporcie)", () => {
     const usages = buildUsages(
       [
-        usage({ vehicleId: octavia.id, person: "Anna Nowak", personEmail: "anna.nowak@firma.pl", readings: [{ km: 0, voided: false }, { km: 10, voided: false }] }),
-        usage({ vehicleId: octavia.id, userId: EWA, person: "Anna Nowak", personEmail: "a.nowak2@firma.pl", readings: [{ km: 10, voided: false }, { km: 30, voided: false }] }),
-        usage({ vehicleId: octavia.id, userId: "10000000-0000-4000-8000-000000000003", person: "Jan Kowalski", personEmail: "jan@firma.pl", readings: [{ km: 30, voided: false }, { km: 31, voided: false }] }),
+        usage({ vehicleId: octavia.id, person: "Anna Nowak", readings: [{ km: 0, voided: false }, { km: 10, voided: false }] }),
+        usage({ vehicleId: octavia.id, userId: EWA, person: "Anna Nowak", readings: [{ km: 10, voided: false }, { km: 30, voided: false }] }),
+        usage({ vehicleId: octavia.id, userId: "10000000-0000-4000-8000-000000000003", person: "Jan Kowalski", readings: [{ km: 30, voided: false }, { km: 31, voided: false }] }),
       ],
       vehicles,
       [],
     );
     const view = costView("osoba", { usages, vehicles, cardPlnByVehicle: new Map() });
+    // Numer w stałej kolejności kont (user_id): JAN (…0001) = 1, EWA (…0002) = 2.
     expect(view.rows.map((r) => r[0])).toEqual([
-      { kind: "text", value: "Anna Nowak (a.nowak2@firma.pl)" },
-      { kind: "text", value: "Anna Nowak (anna.nowak@firma.pl)" },
+      { kind: "text", value: "Anna Nowak (1)" },
+      { kind: "text", value: "Anna Nowak (2)" },
       { kind: "text", value: "Jan Kowalski" },
     ]);
+    expect(JSON.stringify(view)).not.toContain("@firma.pl");
   });
 });
 

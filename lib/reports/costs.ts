@@ -24,7 +24,7 @@ export type CostUsage = {
   usageId: string;
   checkedOutAt: Date;
   userId: string;
-  person: string; // etykieta osoby; przy powtórzonym imieniu z e-mailem (ulepszenie 11)
+  person: string; // etykieta osoby; przy powtórzonym imieniu z numerem (ulepszenie 11)
   vehicle: CostVehicle;
   odoFrom: number | null;
   odoTo: number | null;
@@ -244,7 +244,6 @@ export type UsageSource = {
   vehicleId: string;
   userId: string;
   person: string;
-  personEmail?: string | null; // do rozróżnienia osób o tym samym imieniu
   checkedOutAt: Date;
   checkedInAt: Date | null;
   readings: { km: number; voided: boolean }[]; // odczyty licznika przy wydaniu i zwrocie tego użycia
@@ -271,10 +270,17 @@ function priceResolver(prices: PriceSource[], vehicleById: Map<string, CostVehic
 export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], drives: DriveSource[], prices: PriceSource[] = []): CostUsage[] {
   const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
   const priceAt = priceResolver(prices, vehicleById);
-  // Dwa konta z tym samym imieniem: etykieta z e-mailem, żeby wiersze raportu (grupowane po koncie) się różniły.
-  const usersByLabel = new Map<string, Set<string>>();
-  for (const u of sources) usersByLabel.set(u.person, (usersByLabel.get(u.person) ?? new Set()).add(u.userId));
-  const labelOf = (u: UsageSource) => ((usersByLabel.get(u.person)?.size ?? 0) > 1 && u.personEmail ? `${u.person} (${u.personEmail})` : u.person);
+  // Dwa konta z tym samym imieniem: etykieta z numerem (1), (2) w stałej kolejności kont, żeby wiersze raportu
+  // (grupowane po koncie) się różniły. Bez e-maila: raport i CSV idą do księgowości (ulepszenie 11).
+  const usersByLabel = new Map<string, string[]>();
+  for (const u of sources) {
+    const ids = usersByLabel.get(u.person) ?? [];
+    if (!ids.includes(u.userId)) usersByLabel.set(u.person, [...ids, u.userId]);
+  }
+  const labelOf = (u: UsageSource) => {
+    const ids = [...(usersByLabel.get(u.person) ?? [])].sort();
+    return ids.length > 1 ? `${u.person} (${ids.indexOf(u.userId) + 1})` : u.person;
+  };
   const drivesByReservation = new Map<string, DriveSource[]>();
   for (const d of drives) drivesByReservation.set(d.reservationId, [...(drivesByReservation.get(d.reservationId) ?? []), d]);
 
@@ -336,7 +342,7 @@ const VehicleRow = z.object({
 const person = z
   .object({ display_name: z.string().nullable(), email: z.string() })
   .nullable()
-  .transform((p) => ({ label: p ? p.display_name?.trim() || p.email : "konto usunięte", email: p?.email ?? null }));
+  .transform((p) => (p ? p.display_name?.trim() || p.email : "konto usunięte"));
 const UsageRow = z.object({
   id: z.guid(),
   checked_out_at: z.string(),
@@ -433,8 +439,7 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
     reservationId: u.reservation.id,
     vehicleId: u.reservation.vehicle_id,
     userId: u.reservation.user_id,
-    person: u.reservation.person.label,
-    personEmail: u.reservation.person.email,
+    person: u.reservation.person,
     checkedOutAt: new Date(u.checked_out_at),
     checkedInAt: u.checked_in_at ? new Date(u.checked_in_at) : null,
     readings: u.readings.map((r) => ({ km: r.km, voided: r.voided_at !== null })),
