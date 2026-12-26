@@ -8,10 +8,11 @@ import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getVehicle, signedPhotoUrls } from "@/lib/vehicles/queries";
+import { getVehicle, missingData, signedPhotoUrls } from "@/lib/vehicles/queries";
 import { listActiveReservations } from "@/lib/reservations/admin";
 import { formatRange } from "@/lib/time";
 import { ActiveForm, VehicleFormView } from "../vehicle-form";
+import { FuelCards, ParkingPlace } from "../vehicle-extras";
 import { VehiclePhoto } from "../vehicle-photo";
 
 export const metadata: Metadata = { title: "Auto · Fleet Guard" };
@@ -45,6 +46,7 @@ export default async function VehiclePage({
     listActiveReservations(supabase, { vehicleId: vehicle.id }),
   ]);
   const now = new Date();
+  const missing = missingData(vehicle);
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
@@ -64,8 +66,29 @@ export default async function VehiclePage({
         </div>
       </div>
 
+      {missing.length > 0 && (
+        <Notice tone="warning" title={`Brakuje: ${missing.join(", ")}.`}>
+          Bez karty tankowania dają alert do sprawdzenia, bez spalania i ceny auto wypada z raportu kosztów, bez miejsca
+          postoju formularz rezerwacji nie pokaże mapy.
+        </Notice>
+      )}
+
       <section className={`${cardClass} p-5`}>
         <VehicleFormView vehicle={vehicle} />
+      </section>
+      {vehicle.kind === "ice" && (
+        <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-cards">
+          <h2 id="vehicle-cards" className="font-semibold">
+            Karty paliwowe
+          </h2>
+          <FuelCards vehicleId={vehicle.id} cards={vehicle.cards} />
+        </section>
+      )}
+      <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-parking">
+        <h2 id="vehicle-parking" className="font-semibold">
+          Miejsce postoju
+        </h2>
+        <ParkingPlace vehicleId={vehicle.id} parking={vehicle.parking} />
       </section>
       <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-reservations">
         <div className="flex items-center justify-between gap-3">

@@ -8,6 +8,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { dbErrorMessage } from "@/lib/reservations/errors";
 import { createClient } from "@/lib/supabase/server";
 import { PHOTO_MAX_BYTES, sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
+import { CardLast4, ParkingForm } from "@/lib/vehicles/parking";
 import { PHOTO_BUCKET } from "@/lib/vehicles/queries";
 import { stripPhotoMetadata } from "@/lib/vehicles/strip-metadata";
 
@@ -136,4 +137,77 @@ export async function setVehicleActive(_prev: VehicleState, formData: FormData):
     return { error: error ? message(error.code) : "Nie masz uprawnień do tej operacji." };
   }
   done(id.data, active.data === "1" ? "aktywowano" : "wylaczono");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Karty paliwowe i miejsce postoju (ulepszenie 4, F-3). RLS: zapis kart i aut tylko admin; unikalność (auto, karta).
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type CardState = { error: string } | { ok: string } | null;
+
+export async function addFuelCard(_prev: CardState, formData: FormData): Promise<CardState> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const id = VehicleId.safeParse(formData.get("vehicleId"));
+  const last4 = CardLast4.safeParse(formData.get("last4") ?? "");
+  if (!id.success) return { error: "Nie znaleziono auta." };
+  if (!last4.success) return { error: last4.error.issues[0]?.message ?? "Karta: 4 ostatnie cyfry." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("fuel_cards").insert({ vehicle_id: id.data, last4: last4.data });
+  if (error) {
+    console.warn("vehicles: card insert failed", { code: error.code });
+    return { error: error.code === "23505" ? "Ta karta jest już przypisana do tego auta (włącz ją niżej)." : dbErrorMessage(error.code) };
+  }
+  revalidatePath("/auta");
+  revalidatePath(`/auta/${id.data}`);
+  return { ok: `Karta …${last4.data} dodana. Kolejne tankowania nią nie dadzą alertu „karta spoza systemu”.` };
+}
+
+export async function setFuelCardActive(_prev: CardState, formData: FormData): Promise<CardState> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const vehicleId = VehicleId.safeParse(formData.get("vehicleId"));
+  const cardId = z.guid().safeParse(formData.get("cardId"));
+  const active = z.enum(["0", "1"]).safeParse(formData.get("active"));
+  if (!vehicleId.success || !cardId.success || !active.success) return { error: "Nie znaleziono karty." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("fuel_cards")
+    .update({ is_active: active.data === "1" })
+    .eq("id", cardId.data)
+    .eq("vehicle_id", vehicleId.data)
+    .select("id");
+  if (error || !data?.length) {
+    console.warn("vehicles: card update failed", { code: error?.code ?? "no_rows" });
+    return { error: dbErrorMessage(error?.code) };
+  }
+  revalidatePath("/auta");
+  revalidatePath(`/auta/${vehicleId.data}`);
+  return { ok: active.data === "1" ? "Karta włączona." : "Karta wyłączona: tankowanie nią da alert do sprawdzenia." };
+}
+
+export async function saveParking(_prev: CardState, formData: FormData): Promise<CardState> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const id = VehicleId.safeParse(formData.get("vehicleId"));
+  if (!id.success) return { error: "Nie znaleziono auta." };
+  const clear = formData.get("clear") === "1";
+  const form = clear ? null : ParkingForm.safeParse({ label: formData.get("label") ?? "", location: formData.get("location") ?? "" });
+  if (form && !form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź miejsce postoju." };
+
+  const supabase = await createClient();
+  const values = form?.success
+    ? { parking_label: form.data.label, parking_lat: form.data.location.lat, parking_lng: form.data.location.lng }
+    : { parking_label: null, parking_lat: null, parking_lng: null };
+  const { data, error } = await supabase.from("vehicles").update(values).eq("id", id.data).select("id");
+  if (error || !data?.length) {
+    console.warn("vehicles: parking update failed", { code: error?.code ?? "no_rows" });
+    return { error: dbErrorMessage(error?.code) };
+  }
+  revalidatePath("/auta");
+  revalidatePath(`/auta/${id.data}`);
+  revalidatePath("/rezerwuj");
+  return { ok: clear ? "Miejsce postoju usunięte." : "Miejsce postoju zapisane: formularz rezerwacji pokaże mapę." };
 }

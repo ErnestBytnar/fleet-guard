@@ -7,7 +7,7 @@ import { buttonClass, cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { BODY_LABELS } from "@/lib/vehicles/input";
-import { listAllVehicles, signedPhotoUrls } from "@/lib/vehicles/queries";
+import { listAllVehicles, missingData, signedPhotoUrls } from "@/lib/vehicles/queries";
 import { VehiclePhoto } from "./vehicle-photo";
 
 export const metadata: Metadata = { title: "Auta · Fleet Guard" };
@@ -45,6 +45,7 @@ export default async function VehiclesPage() {
                   <span className="flex items-center gap-2">
                     <span className="truncate font-medium">{v.name}</span>
                     {!v.isActive && <Badge tone="muted">wyłączone</Badge>}
+                    {v.isActive && missingData(v).length > 0 && <Badge tone="warn">niekompletne</Badge>}
                   </span>
                   <span className="block font-mono text-xs text-faint">{v.plate}</span>
                   <span className="block text-xs text-muted">

@@ -22,6 +22,10 @@ const Row = z.object({
   fuel_price_pln: decimal,
   photo_path: z.string().nullable(),
   is_active: z.boolean(),
+  parking_lat: decimal,
+  parking_lng: decimal,
+  parking_label: z.string().nullable(),
+  cards: z.array(z.object({ id: z.guid(), last4: z.string(), is_active: z.boolean() })),
 });
 
 export type AdminVehicle = {
@@ -35,9 +39,13 @@ export type AdminVehicle = {
   price: number | null; // zł/l albo zł/kWh
   photoPath: string | null;
   isActive: boolean;
+  parking: { lat: number; lng: number; label: string } | null;
+  cards: { id: string; last4: string; active: boolean }[];
 };
 
-const COLUMNS = "id, plate, name, kind, body_type, tank_capacity_l, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln, photo_path, is_active";
+const COLUMNS =
+  "id, plate, name, kind, body_type, tank_capacity_l, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln, photo_path, is_active, " +
+  "parking_lat, parking_lng, parking_label, cards:fuel_cards(id, last4, is_active)";
 
 function map(row: z.infer<typeof Row>): AdminVehicle {
   return {
@@ -51,7 +59,23 @@ function map(row: z.infer<typeof Row>): AdminVehicle {
     price: row.fuel_price_pln,
     photoPath: row.photo_path,
     isActive: row.is_active,
+    parking:
+      row.parking_lat !== null && row.parking_lng !== null && row.parking_label !== null
+        ? { lat: row.parking_lat, lng: row.parking_lng, label: row.parking_label }
+        : null,
+    cards: row.cards.map((c) => ({ id: c.id, last4: c.last4, active: c.is_active })).sort((a, b) => Number(b.active) - Number(a.active)),
   };
+}
+
+// Czego brakuje autu (ulepszenie 4): bez karty każde tankowanie da alert R-08, bez spalania i ceny raport kosztów
+// pominie auto, bez miejsca postoju formularz rezerwacji nie pokaże mapy.
+export function missingData(v: Pick<AdminVehicle, "kind" | "consumption" | "price" | "parking" | "cards">): string[] {
+  const missing: string[] = [];
+  if (v.kind === "ice" && !v.cards.some((c) => c.active)) missing.push("karta paliwowa");
+  if (v.consumption == null) missing.push("spalanie");
+  if (v.price == null) missing.push("cena");
+  if (!v.parking) missing.push("miejsce postoju");
+  return missing;
 }
 
 function fail(what: string, error: { code?: string } | null): never {
