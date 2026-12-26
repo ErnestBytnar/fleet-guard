@@ -26,6 +26,27 @@
 
 ## Wpisy
 
+### D-052: Progi reguł testowane na historii („co jeśli”) i zapisywane jako nowa wersja
+- Data: 2026-12-26 | Faza: etap 2, funkcja 3 polecenia (w planie druga) | Status: PRZYJĘTA
+- Kontekst: zmiana progu reguły bez podglądu to zgadywanie: nie wiadomo, ile alertów zniknie, a ile dojdzie.
+  Polecenie: podgląd na okresie do 12 miesięcy, zapis osobnym przyciskiem z komentarzem, progi z bazy.
+- Rozważane opcje: A) podgląd w bazie (reguły w SQL); B) podgląd w aplikacji: te same czyste funkcje TS co silnik,
+  fakty z bazy kluczem secret, dwie oceny i różnica po `dedupe_key`; C) zapis wersji testowej i ponowne uruchomienie.
+- Decyzja: B. `/administracja/reguly` (aktywne progi) i `/administracja/reguly/<kod>` (podgląd GET: pełne miesiące,
+  1–12, nie po bieżącym; progi z zakresu opisu reguły; liczby „przy obecnych”, „przy nowych”, „różnic” i lista: znika,
+  nowy, zmienia się; historia wersji z autorem i komentarzem). Zapis: `public.save_rule_version()` (aktywny admin,
+  komentarz 10–500, klucze progów jak wersja 1, liczby nieujemne, inne niż aktywne, numer pod blokadą doradczą).
+  Zakresy progów sprawdza aplikacja według opisu reguły; silnik odrzuca progi spoza opisu (zatrzymuje uruchomienie
+  zamiast liczyć z domysłem). „Zmienia się” pomija pola dowodów, które tylko powtarzają próg.
+- Dlaczego: podgląd daje dokładnie wynik silnika (te same funkcje, te same fakty); nic nie trafia do alertów ani
+  wersji bez osobnej decyzji; tylko admin (strona i akcja sprawdzają rolę, dane i tak czyta klucz secret).
+- Koszt / ryzyko: podgląd 12 miesięcy wczytuje wszystkie fakty z okresu (flota 4 aut: setki wierszy; przy dużej flocie
+  potrzebny limit). Nowy próg działa od następnego uruchomienia reguł; otwarte alerty zostają z wersją, z którą powstały.
+  e2e nie zapisuje wersji (niezmienne, autor blokowałby usunięcie konta testowego); zapis sprawdza pgTAP.
+- Skąd pomysł: polecenie etapu 2; różnica po kluczu deduplikacji i pomijanie echa progu: propozycja AI.
+- Ślad: migracja `d052_save_rule_version`, `rule_versions_d052.test.sql`, `tests/unit/rules/what-if.test.ts`,
+  `tests/api/rule-versions.test.ts`, e2e krok 17.
+
 ### D-051: Wersja reguły i progi zapisane w alercie; progi reguł jako parametry z bazy
 - Data: 2026-12-26 | Faza: etap 2, funkcja 1 | Status: PRZYJĘTA
 - Kontekst: alert nie mówił, z jakimi progami powstał, więc po zmianie progu nie dałoby się odtworzyć, dlaczego

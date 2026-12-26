@@ -622,6 +622,35 @@ try {
   // 11. Bez logowania
   const anon = await fetch(`${APP}/rezerwuj`, { redirect: "manual" });
   check(anon.status === 307 && anon.headers.get("location")?.includes("/login"), "bez sesji: przekierowanie do logowania");
+  // 17. Etap 2 (D-051, D-052): wersja reguły w szczególe alertu; progi reguły na historii: podgląd niczego nie
+  // zapisuje, zapis wymaga komentarza (pełny zapis wersji w pgTAP: wersje są niezmienne i nie da się ich sprzątnąć).
+  const anyAlert = sql("select id from public.alerts order by created_at limit 1")[0]?.id;
+  if (anyAlert) {
+    const alertPage = text((await get(admin, `/alerty/${anyAlert}`)).html);
+    check(/wersja 1/.test(alertPage) && alertPage.includes("progi w chwili utworzenia alertu") || alertPage.includes("bez progów liczbowych"),
+      "alert: wersja reguły i progi w szczególe");
+  }
+  const rulesList = await get(admin, "/administracja/reguly");
+  check(rulesList.status === 200 && text(rulesList.html).includes("Luka licznika między użyciami"), "reguły: lista z aktywnymi progami");
+  const versionsBefore = Number(sql("select count(*)::int as n from public.rule_versions")[0]?.n);
+  const preview = await get(admin, "/administracja/reguly/R-04?podglad=1&od=2026-10&do=2026-12&p_gap_tolerance_km=400");
+  const previewText = text(preview.html);
+  check(preview.status === 200 && /1 przy obecnych progach/.test(previewText) && /0 przy nowych progach/.test(previewText) && previewText.includes("znika"),
+    "reguły: podgląd R-04 (tolerancja 400 km): luka 330 km z danych zadania znika", preview);
+  check(Number(sql("select count(*)::int as n from public.rule_versions")[0]?.n) === versionsBefore, "reguły: podgląd niczego nie zapisał");
+  const tooShort = await submit(admin, "/administracja/reguly/R-04", preview.html, 'name="comment"', { comment: "krótko" });
+  check(alerts(tooShort.html).some((m) => m.includes("co najmniej 10 znaków")) || tooShort.html.includes("co najmniej 10 znaków"),
+    "reguły: zapis bez sensownego komentarza odrzucony", tooShort);
+  check(Number(sql("select count(*)::int as n from public.rule_versions")[0]?.n) === versionsBefore, "reguły: odrzucony zapis bez nowej wersji");
+  const sameParams = text((await get(admin, "/administracja/reguly/R-04?podglad=1&od=2026-11&do=2026-11&p_gap_tolerance_km=5")).html);
+  check(sameParams.includes("To są progi aktywnej wersji"), "reguły: te same progi bez przycisku zapisu");
+  const badPeriod = text((await get(admin, "/administracja/reguly/R-04?podglad=1&od=2025-01&do=2026-12")).html);
+  check(badPeriod.includes("najwyżej 12") || badPeriod.includes("od 1 do 12"), "reguły: okres dłuższy niż 12 miesięcy odrzucony");
+  for (const [who, user] of [["pracownik", jan], ["księgowość", acc]]) {
+    const denied = await get(user, "/administracja/reguly/R-04?podglad=1&p_gap_tolerance_km=400");
+    check(denied.status === 307 || denied.status === 303 || denied.status === 302, `reguły: ${who} bez dostępu do podglądu (przekierowanie)`, denied);
+  }
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

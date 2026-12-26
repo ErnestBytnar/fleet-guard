@@ -62,6 +62,8 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   transakcje i alerty (Z-09).
 - **Wersje reguł (D-051):** `rule_versions` niezmienne (UPDATE, DELETE i TRUNCATE odrzucane triggerem także dla
   właściciela bazy), w dzienniku; czyta admin, księgowość i silnik; progi alertu kopiuje baza, nie aplikacja.
+  Nową wersję zapisuje tylko `save_rule_version()` (aktywny admin, komentarz, klucze progów jak wersja 1); podgląd
+  „co jeśli” czyta fakty kluczem secret po kontroli roli admina w stronie i niczego nie zapisuje (D-052).
 - **Alerty:** zamknięcie tylko z komentarzem 10–2000 znaków, nie przez osobę powiązaną (także autora cudzej
   rezerwacji), bez usuwania; zapis alertów tylko kluczem secret przez `record_alerts()` (Z-07).
 - **Konto właściciela:** konto startowe chronione przed zmianą roli i wyłączeniem przez innych adminów (Z-18).

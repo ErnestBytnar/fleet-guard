@@ -30,6 +30,7 @@ select s, r from (values
   -- public: /rpc
   ('public.admin_amend_reservation(uuid,tstzrange,boolean,text)'),
   ('public.admin_change_upcoming_reservation(uuid,uuid,tstzrange,boolean,text)'),
+  ('public.save_rule_version(text,jsonb,text)'),
   ('public.admin_check_in(uuid,numeric,text)'),
   ('public.admin_invite(text,public.app_role,integer)'),
   ('public.admin_revoke_invitation(uuid)'),

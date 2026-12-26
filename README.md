@@ -47,6 +47,7 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 | `/rezerwacje` | admin | rezerwacje wszystkich osób (filtr auta i osoby); przyszłą przenosi na inne auto lub termin albo anuluje, rozpoczętą anuluje albo kończy teraz, zawsze z powodem widocznym dla osoby (D-048) |
 | `/cele` | admin | wspólna lista celów: poprawa nazwy, ukrycie i przywrócenie, liczba użyć (D-047) |
 | `/administracja` | admin | wejście do narzędzi admina (link w nagłówku) |
+| `/administracja/reguly` | admin | aktywne progi reguł; podgląd „co jeśli” na historii (do 12 miesięcy: ile alertów teraz, ile przy nowych progach, lista różnic), zapis jako nowa wersja z komentarzem i historia wersji (D-051, D-052) |
 | `/auto/<id>` | pracownik, admin | link z naklejki QR w aucie: odbiór lub zwrot własnej rezerwacji tego auta, a bez niej formularz z tym autem (D-050) |
 | `/wydanie/<token>` | admin | ekran po zeskanowaniu kodu QR z „Moje” (D-043): osoba, auto, okres, stan licznika i „Wydaj auto” (ta sama logika co samodzielny odbiór); kod jednorazowy i ważny 15 min, tylko dla osoby, która może jeździć (D-046); po zalogowaniu powrót na ten ekran |
 | `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
