@@ -2,11 +2,12 @@
 // IPTC i komentarze. Bez przekodowania obrazu (bez nowej zależności): przepisujemy kontener pliku i pomijamy bloki
 // z metadanymi. Dane obrazu zostają bajt w bajt.
 //
-// - JPEG: segmenty APP1 (EXIF, XMP), APP3–APP13, APP15 i COM pominięte; APP0 (JFIF), APP2 z profilem ICC i APP14
-//   (Adobe, przestrzeń barw) zostają. Obrót z EXIF (Orientation) przepisujemy do minimalnego EXIF bez innych pól:
-//   zdjęcie z telefonu bez niego wyświetliłoby się obrócone.
-// - PNG: fragmenty eXIf, tEXt, zTXt, iTXt i tIME pominięte.
-// - WebP: fragmenty EXIF i XMP pominięte, flagi w VP8X wyzerowane, rozmiar RIFF przeliczony.
+// - JPEG: segmenty APP1 (EXIF, XMP), APP3–APP13, APP15 i COM pominięte także między skanami (JPEG progresywny);
+//   APP0 (JFIF), APP2 z profilem ICC i APP14 (Adobe, przestrzeń barw) zostają; wszystko po EOI odcięte (S-10:
+//   wideo Motion Photo z GPS, drugie obrazy MPF, trailery producentów). Obrót z EXIF (Orientation) przepisujemy
+//   do minimalnego EXIF bez innych pól: zdjęcie z telefonu bez niego wyświetliłoby się obrócone.
+// - PNG: fragmenty eXIf, tEXt, zTXt, iTXt, tIME i caBX (C2PA) pominięte.
+// - WebP: fragmenty EXIF, XMP i C2PA pominięte, flagi w VP8X wyzerowane, rozmiar RIFF przeliczony.
 //
 // Nieznana albo uszkodzona struktura = null: zdjęcie odrzucamy, zamiast zapisać je z metadanymi.
 
@@ -68,22 +69,39 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
       at += 1;
       marker = bytes[at + 1]!;
     }
-    if (marker === SOS) {
-      // Od SOS do końca: dane obrazu (i kolejne skany) bez zmian.
+    if (marker === 0xd9) {
+      // EOI: koniec obrazu. Wszystko dalej (wideo Motion Photo, drugi obraz MPF, trailer producenta) odcinamy (S-10).
+      parts.push(bytes.subarray(at, at + 2));
       const exif = orientation && orientation !== 1 ? orientationApp1(orientation) : null;
       if (exif) parts.splice(1, 0, exif);
-      parts.push(bytes.subarray(at));
       return concat(parts);
     }
-    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) return null;
+    if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) return null;
     const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
     if (length < 2 || at + 2 + length > bytes.length) return null;
     const payload = bytes.subarray(at + 4, at + 2 + length);
     if (marker === APP1 && ascii(payload, 0, 6) === "Exif\0\0") orientation = readOrientation(payload.subarray(6)) ?? orientation;
     if (keepJpegSegment(marker, payload)) parts.push(bytes.subarray(at, at + 2 + length));
     at += 2 + length;
+    if (marker === SOS) {
+      // Dane skanu do następnego znacznika: 0xFF00 (wypełnienie) i RST0–7 należą do danych. Kolejny znacznik
+      // (następny skan, tablice, APPn między skanami w JPEG progresywnym, EOI) przechodzi przez pętlę i filtr.
+      const from = at;
+      while (at < bytes.length) {
+        if (bytes[at] === 0xff) {
+          const next = bytes[at + 1];
+          if (next === undefined) return null;
+          if (next !== 0x00 && !(next >= 0xd0 && next <= 0xd7)) break;
+          at += 2;
+        } else {
+          at += 1;
+        }
+      }
+      if (at >= bytes.length) return null; // brak EOI
+      parts.push(bytes.subarray(from, at));
+    }
   }
-  return null; // brak SOS
+  return null; // brak EOI
 }
 
 // Orientation (0x0112) z IFD0 nagłówka TIFF w EXIF; null, gdy brak albo dane są niepoprawne.
@@ -132,7 +150,7 @@ function orientationApp1(orientation: number): Uint8Array {
 // ---------------------------------------------------------------------------------------------------------------------
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const PNG_DROP = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+const PNG_DROP = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "caBX"]); // caBX: Content Credentials (C2PA)
 
 function stripPng(bytes: Uint8Array): Uint8Array | null {
   if (!PNG_SIGNATURE.every((b, i) => bytes[i] === b)) return null;
@@ -174,7 +192,7 @@ function stripWebp(bytes: Uint8Array): Uint8Array | null {
       const copy = bytes.slice(at, end);
       copy[8] = copy[8]! & ~(VP8X_EXIF | VP8X_XMP);
       chunks.push(copy);
-    } else if (fourcc !== "EXIF" && fourcc !== "XMP ") {
+    } else if (fourcc !== "EXIF" && fourcc !== "XMP " && fourcc !== "C2PA") {
       chunks.push(bytes.subarray(at, end));
     }
     at = end;

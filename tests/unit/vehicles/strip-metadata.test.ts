@@ -147,3 +147,43 @@ describe("WebP", () => {
     expect(stripPhotoMetadata(broken, "webp")).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Przegląd fazy 10 (S-10): dane za pierwszym SOS nie przechodziły przez filtr
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe("JPEG za pierwszym skanem (S-10)", () => {
+  // Skan z bajtami 0xFF00 (wypełnienie) i RST, potem EOI.
+  const scan1 = cat(seg(0xda, [1, 1, 0, 0, 0x3f, 0]), [0x11, 0xff, 0x00, 0x22, 0xff, 0xd0, 0x33]);
+  const scan2 = cat(seg(0xda, [1, 1, 0, 1, 0x3f, 0]), [0x44, 0x55]);
+  const EOI = [0xff, 0xd9];
+
+  it("APP1, XMP i komentarz między skanami (JPEG progresywny) pominięte; tablice i skany bez zmian", () => {
+    const dht = seg(0xc4, [0, 1, 2]);
+    const input = cat(SOI, APP0, DQT, scan1, seg(0xe1, exifPayload(1)), XMP, COM, dht, scan2, EOI);
+    const out = stripPhotoMetadata(input, "jpg")!;
+    expect(out).toEqual(cat(SOI, APP0, DQT, scan1, dht, scan2, EOI));
+    for (const leak of ["Exif", "Pixel 9 Pro", "xmpmeta", "tajny"]) expect(has(out, leak), leak).toBe(false);
+  });
+
+  it("dane za EOI odcięte (wideo Motion Photo, drugi obraz MPF, trailer Samsunga)", () => {
+    const trailer = cat(SOI, seg(0xe1, exifPayload(1)), enc("ftypmp42 ©xyz +50.0412+021.9991/ SEFT"));
+    const out = stripPhotoMetadata(cat(SOI, APP0, DQT, scan1, EOI, trailer), "jpg")!;
+    expect(out).toEqual(cat(SOI, APP0, DQT, scan1, EOI));
+    for (const leak of ["©xyz", "50.0412", "SEFT", "Exif"]) expect(has(out, leak), leak).toBe(false);
+  });
+
+  it("plik bez EOI = null", () => {
+    expect(stripPhotoMetadata(cat(SOI, APP0, DQT, scan1), "jpg")).toBeNull();
+  });
+});
+
+describe("Content Credentials (S-10)", () => {
+  it("PNG bez caBX, WebP bez C2PA", () => {
+    const png = cat(PNG_SIG, IHDR, chunk("caBX", enc("c2pa manifest device Pixel 9")), IDAT, IEND);
+    expect(stripPhotoMetadata(png, "png")).toEqual(cat(PNG_SIG, IHDR, IDAT, IEND));
+    const vp8 = riffChunk("VP8 ", [1, 2, 3, 4]);
+    const webp = riff(vp8, riffChunk("C2PA", enc("manifest")));
+    expect(stripPhotoMetadata(webp, "webp")).toEqual(riff(vp8));
+  });
+});
