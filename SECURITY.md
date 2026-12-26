@@ -58,7 +58,8 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   niezmienny (unieważnia admin z powodem), Tesla: licznik tylko z API (Z-04, Z-05, Z-06).
 - **Dziennik:** tylko trigger dopisuje; brak zapisu dla ról API; UPDATE/DELETE/TRUNCATE blokowane triggerami także
   dla właściciela bazy; łańcuch hashy i `verify_audit_chain()`; obejmuje rezerwacje, użycia, liczniki, role,
-  profile, zaproszenia, domeny, auta, karty, importy, transakcje i alerty (Z-09).
+  profile, zaproszenia, domeny, auta, karty, ceny aut (D-049), cele, kody QR (bez skrótu tokenu, D-046), importy,
+  transakcje i alerty (Z-09).
 - **Alerty:** zamknięcie tylko z komentarzem 10–2000 znaków, nie przez osobę powiązaną (także autora cudzej
   rezerwacji), bez usuwania; zapis alertów tylko kluczem secret przez `record_alerts()` (Z-07).
 - **Konto właściciela:** konto startowe chronione przed zmianą roli i wyłączeniem przez innych adminów (Z-18).
@@ -69,7 +70,15 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   w nagłówku; cron odrzuca żądania bez sekretu; atrapa wyłączona na produkcji; allowlista pól bez lokalizacji
   (Z-10, Z-11, Z-14).
 - **Logowanie:** PKCE, powrót tylko na `NEXT_PUBLIC_SITE_URL` (bez otwartego przekierowania), ciasteczka
-  `HttpOnly`, `Secure`, `SameSite=Lax`, najwyżej 14 dni; `getClaims()` zamiast `getSession()`.
+  `HttpOnly`, `Secure`, `SameSite=Lax`, najwyżej 14 dni; `getClaims()` zamiast `getSession()`. Powrót na stronę
+  sprzed logowania (D-046): ścieżkę ustawia proxy w nagłówku żądania (nadpisuje nagłówek od klienta), a `next`
+  przechodzi przez `safeNextPath` (tylko ścieżka względna w aplikacji).
+- **Zmiany cudzych rezerwacji (D-048):** tylko funkcje bazy z kontrolą roli i stanu; przyszłą admin przenosi albo
+  anuluje, rozpoczętą tylko skraca; zawsze powód w rezerwacji i w dzienniku, widoczny dla osoby.
+- **Zdjęcia aut (S-1):** bez EXIF (GPS, czas, model telefonu), XMP i komentarzy przed zapisem w buckecie; Storage:
+  pracownik czyta przez podpisany URL, wgrywa, nadpisuje i usuwa tylko admin (test API `storage.test.ts`).
+- **Lista celów (D-047):** ukrywa i poprawia admin, limit 5 nowych na dobę na osobę, bez znaków formatujących
+  Unicode, odczyt bez daty dodania.
 - **Nagłówki:** zakaz osadzania w ramce (CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`,
   `Referrer-Policy`, `Permissions-Policy` na każdej ścieżce (`next.config.ts`, Z-16).
 - **Proces:** testy pgTAP, API i e2e prób obejścia; meta-testy konfiguracji w CI przy każdym pushu; przegląd
@@ -85,9 +94,9 @@ Według warstw; szczegóły i testy w tabeli wyżej.
 | Warunek na claim `hd` (Workspace) w hooku | firma nie podała jeszcze domeny | zwykłe konto Google na adres firmowy przejdzie ścieżkę domenową (Z-02); łagodzi `is_active` |
 | Zarządzanie domenami w aplikacji | domena to konfiguracja wdrożenia; każda funkcja w API to powierzchnia ataku (D-030) | zmienia ją właściciel bazy SQL-em; zmiany w dzienniku |
 | Podsumowanie alertu przez AI, statystyki spalania „na osobę” | dane osobowe do zewnętrznego modelu; profilowanie pracowników (D-018, analiza §7) | wyjaśnienie alertu to tekst z danymi źródłowymi; alert dotyczy auta i okresu. Wyjątek D-044: raport kosztów osoba × auto (km × norma auta × cena; admin i księgowość), bez spalania osoby i bez rankingu |
-| Historia cen paliwa i energii (D-044) | jedna bieżąca cena na auto wystarcza do szacunku | zmiana ceny przelicza też raport kosztów za przeszłe okresy |
+| ~~Historia cen paliwa i energii (D-044)~~ wdrożona w D-049 | — | cena wpisana wstecz zmienia minione raporty (świadomie, w dzienniku zmian) |
 | Komendy do Tesli, lokalizacje aut i przejazdów | token z pełną kontrolą auta; RODO (analiza §7, „Tesla: dane i dostęp”) | aplikacja tylko czyta; współrzędne odrzucane przy mapowaniu. Wyjątek D-042: stałe miejsce postoju auta (parking firmy, ustawia admin) na mapie OpenStreetMap w formularzu rezerwacji; to nie położenie auta, a przeglądarka pracownika pobiera mapę z OSM (adres IP) |
-| Token kodu QR poza ścieżką URL (D-043) | link z kodu QR musi otwierać się aparatem telefonu, więc token jest w ścieżce `/wydanie/<token>` | token trafia do historii przeglądarki i logów serwera; łagodzi: jednorazowy, ważny tylko w oknie odbioru, nowy unieważnia poprzedni, w bazie tylko skrót SHA-256, wydaje tylko admin (`check_out_by_token`), strona z `no-referrer` |
+| Token kodu QR poza ścieżką URL (D-043) | link z kodu QR musi otwierać się aparatem telefonu, więc token jest w ścieżce `/wydanie/<token>` | token trafia do historii przeglądarki i logów serwera (a przy powrocie po logowaniu także do parametru `next`); łagodzi: jednorazowy, ważny 15 minut od pokazania i tylko w oknie odbioru (D-046), nowy unieważnia poprzedni, w bazie tylko skrót SHA-256, wydaje tylko admin (`check_out_by_token`) i tylko osobie, która nadal może jeździć, strona z `no-referrer`. Naklejka QR na aucie (D-050) nie ma tokenu: samo id auta, działa po zalogowaniu |
 | Token Tessie tylko do odczytu | dokumentacja Tessie nie opisuje takich tokenów [Z] | procedura wymiany tokenu (niżej) |
 | Dziennik zmian dla przejazdów i ładowań Tesli | to kopia danych z auta, którą można pobrać ponownie z Tessie; zapisuje ją tylko klucz secret (D-036) | nadpisanie kluczem secret nie zostawia śladu w dzienniku (ryzyka szczątkowe, „Klucz secret w aplikacji”) |
 | MFA dla administratora w aplikacji (audyt A-02, ASVS 4.3.1) | logowanie wyłącznie przez Google; drugi składnik wymusza polityka Google Workspace firmy (weryfikacja dwuetapowa dla domeny), więc TOTP w Supabase byłby drugim, osobnym MFA i dodatkowym ekranem; aplikacja nie widzi, jak Google uwierzytelnił osobę | ochrona zależy od konfiguracji Workspace (do potwierdzenia przy wdrożeniu u klienta); zaproszenie na adres spoza domeny firmy (np. prywatny Gmail) nie podlega tej polityce, więc rolę admin nadajemy tylko adresom firmowym (zasada procesu, baza jej nie wymusza); możliwe później: TOTP w Supabase i warunek `aal2` w `require_admin()` |

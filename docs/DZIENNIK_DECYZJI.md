@@ -26,6 +26,96 @@
 
 ## Wpisy
 
+### D-050: Raporty: jeden okres, zakładki, zamknięcie okresu z paczką ZIP; „Jak ostatnio”; naklejka QR na aucie
+- Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
+- Kontekst: analiza stanu (`.private/ANALIZA_STANU.md`): F-7 (dwa modele okresu na /raporty, koszty pod listą
+  transakcji, domyślnie bieżący miesiąc, choć księgowość zamyka poprzedni), ulepszenia 2, 5, 8 i 11. Decyzja: „robimy
+  wszystko”; QR: ważność 15 min, naklejka na aucie i powrót po logowaniu (pytanie z 2026-12-26).
+- Rozważane opcje: paczka jako kilka linków albo jeden ZIP (biblioteka albo własny kod); naklejka z tokenem albo
+  z samym id auta; „Przedłuż” jako nowa rezerwacja od końca obecnej albo wydłużenie trwającej.
+- Decyzja: jeden okres od–do na całej stronie (miesiąc = skrót), zakładki „Zamknięcie okresu / Transakcje / Koszty”,
+  1.–10. dnia domyślnie poprzedni pełny miesiąc. Zamknięcie: tankowania bez rezerwacji, otwarte alerty z okresu,
+  koszt, karta − szacunek, „Pobierz wszystko” (ZIP bez kompresji, własny kod `lib/csv/zip.ts`, CSV przez
+  `lib/csv/export`). Koszty na telefonie jako karty; dwie osoby o tym samym imieniu: „(1)”, „(2)” bez e-maila.
+  „Jak ostatnio”: auto i cele z ostatniej rezerwacji (bez celów ukrytych). Naklejka: `/auto/<id>` bez tokenu
+  (odbiór lub zwrot własnej rezerwacji tego auta, inaczej formularz z autem), strona do druku dla admina.
+- Dlaczego: księgowość rozlicza miesiąc jednym ekranem i jednym plikiem; bez zależności; naklejka nie jest sekretem,
+  bo działa dopiero po zalogowaniu, a odbiór i zwrot sprawdza baza.
+- Koszt / ryzyko: „Przedłuż” NIE wdrożone: nowa rezerwacja przyklejona do trwającej daje fałszywe R-09 i R-10
+  (pokrycie po końcu sięga tylko do początku następnej). Wymaga decyzji o zmianie D-041 (osobny wpis po decyzji).
+  „Jak ostatnio” działa tylko z JS (bez JS formularz zostaje jak był).
+- Skąd pomysł: analiza stanu (propozycja AI przyjęta); numer zamiast e-maila i rezygnacja z „Przedłuż” propozycja AI.
+- Ślad: commity `cf53d23`, `26349e6`, `84db6cb`, `ebcaa9b`; testy `tests/unit/csv/zip.test.ts`, `costs.test.ts`,
+  `vehicles/sticker.test.ts`, e2e krok 14 i 16.
+
+### D-049: Historia cen paliwa i energii (cena od dnia)
+- Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
+- Kontekst: ulepszenie 3. Raport kosztów brał bieżącą cenę auta, więc zmiana ceny przeliczała zamknięty miesiąc
+  (ryzyko opisane w D-044).
+- Rozważane opcje: A) tabela cen od dnia i cena bieżąca w `vehicles` utrzymywana triggerami w obie strony;
+  B) tylko tabela (formularz auta bez ceny); C) cena zapisana przy wydaniu auta w `vehicle_usages`.
+- Decyzja: A. `public.vehicle_prices` (auto, cena > 0, `valid_from` jako data lokalna, jedna na dzień; RLS: czyta
+  admin i księgowość, zapisuje admin; dziennik zmian). Zmiana ceny w danych auta = wpis od dziś; wpis obowiązujący
+  dziś ustawia cenę bieżącą. Raport: cena z dnia wydania (Europe/Warsaw), użycie sprzed pierwszego wpisu bierze
+  najstarszą cenę. Na /auta/[id] „Historia cen” (dodanie z datą, także wstecz, usunięcie pomyłki).
+- Dlaczego: formularz auta i lista aut działają bez zmian; cena wstecz jest jawna i w dzienniku; C nie daje poprawić
+  błędnej ceny.
+- Koszt / ryzyko: cena z datą przyszłą zmienia raport od swojej daty, ale cenę bieżącą w danych auta dopiero przy
+  następnym zapisie ceny (bez crona). Wpis wstecz zmienia minione raporty (świadomie, z dziennikiem).
+- Skąd pomysł: analiza stanu (propozycja AI przyjęta); opcja A propozycja AI.
+- Ślad: migracja `20261226175716_d049_vehicle_price_history.sql`, commity `b593e82`, `91fdd19`;
+  `vehicle_prices_d049.test.sql` (17 asercji), `costs.test.ts`.
+
+### D-048: Admin zmienia cudze rezerwacje (przeniesienie, anulowanie, skrócenie) zawsze z powodem
+- Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
+- Kontekst: F-2: wyłączenie auta z przyszłą rezerwacją (FG031) było ślepą uliczką: admin nie miał ekranu do cudzych
+  rezerwacji, a `vehicle_id` nie ma uprawnienia UPDATE.
+- Rozważane opcje: uprawnienie UPDATE (vehicle_id) dla admina przez REST albo funkcja bazy z kontrolą stanu
+  i komentarzem.
+- Decyzja: `public.admin_change_upcoming_reservation` (admin, komentarz 10–500 znaków, tylko rezerwacja przed odbiorem
+  i ponad 30 min przed początkiem; anulowanie albo inne auto i/lub termin; kolizja 23P01, wyłączone auto FG017,
+  termin wstecz FG001). Rozpoczętą poprawia dalej `admin_amend_reservation` (anulowanie, zakończenie teraz).
+  Ekrany `/rezerwacje` (filtr auta i osoby) i `/rezerwacje/[id]`; na `/auta/[id]` lista rezerwacji blokujących
+  wyłączenie; link z `/uzytkownicy`; powód widzi osoba w „Moje”.
+- Dlaczego: przyszła rezerwacja nie pokrywa jeszcze zdarzeń, więc zmiana nie przesuwa alertów; komentarz w wierszu
+  i w dzienniku jak przy D-040.
+- Koszt / ryzyko: bez powiadomienia osoby (e-mail odłożony); pracownik dowie się w „Moje”.
+- Skąd pomysł: analiza stanu (propozycja AI przyjęta).
+- Ślad: migracja `20261226174901_d048_admin_change_upcoming_reservation.sql`, commity `a9f6219`, `f523222`,
+  `12872c4`; `admin_reservations_d048.test.sql` (16), `tests/unit/reservations/admin.test.ts`, e2e krok 16.
+
+### D-047: Moderacja wspólnej listy celów i blokada auta przy zapisie rezerwacji
+- Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
+- Kontekst: F-4 (lista rośnie bez kontroli, alfabetycznie, wpisy na „!” wypychają prawdziwe cele, znaki formatujące
+  Unicode), S-5 (wyścig: wyłączenie auta i nowa rezerwacja), S-9 (`created_at` celu czytelne dla wszystkich).
+- Rozważane opcje: usuwanie celów albo ukrywanie; sortowanie po dacie albo po liczbie użyć.
+- Decyzja: ukrywanie i poprawa nazwy przez admina (`/cele`), limit 5 nowych celów na dobę na osobę (blokada
+  doradcza, FG032), odrzucenie znaków formatujących (constraint NOT VALID dla starych wierszy), licznik użyć
+  utrzymywany triggerem i lista według niego (8 na wierzchu, reszta pod „Więcej”), odczyt bez `created_at`.
+  Rezerwacja blokuje wiersz auta `for share` i odrzuca wyłączone auto (FG017 przed RLS).
+- Dlaczego: ukryty cel zostaje w starych rezerwacjach; najczęstsze cele pod kciukiem; wyścig zamknięty w bazie.
+- Koszt / ryzyko: rezerwacja wyłączonego auta daje teraz FG017 zamiast 42501 (testy D5 poprawione).
+- Skąd pomysł: analiza stanu (propozycja AI przyjęta).
+- Ślad: migracja `20261226174136_d047_purposes_moderation_vehicle_lock.sql`, commity `6e6e5ca`, `56514f9`;
+  `reservation_purposes_d047.test.sql` (16).
+
+### D-046: Kod QR ważny 15 minut, wydanie tylko osobie, która może jeździć; powrót po logowaniu; licznik Tesli
+- Data: 2026-12-26 | Faza: 10 (analiza stanu) | Status: PRZYJĘTA
+- Kontekst: S-2 (wydanie po kodzie nie sprawdzało właściciela), S-3 (kod ważny do 14 dni), S-8 (kod poza dziennikiem),
+  F-9 (ekran pracownika nie odświeżał się), ulepszenie 9 (po logowaniu strona startowa zamiast kodu), F-1 (Tesla
+  bez Tessie: 0 km i 0 zł w kosztach).
+- Rozważane opcje: TTL 15 min albo do końca odbioru; powrót przez parametr `next` tylko dla /wydanie albo dla każdej
+  strony.
+- Decyzja: kod 15 min od pokazania (FG028), wydanie tylko aktywnemu pracownikowi lub adminowi (`private.can_drive`,
+  FG029), pokazanie i użycie kodu w dzienniku bez skrótu tokenu; ekran „Moje” odświeża się co 5 s, kod znika po
+  15 min. Powrót po logowaniu na każdą stronę (`x-fleet-guard-path` z proxy, `safeNextPath`). Tesla bez przejazdów:
+  km z licznika przy wydaniu i zwrocie, bez danych brak km (nie 0); licznik Tesli wymagany, gdy Tessie wyłączone.
+- Dlaczego: link z kodem leży w historii telefonu i logach; zmiana roli lub wyłączenie konta działa od razu.
+- Koszt / ryzyko: token przechodzi przez URL logowania (krótko, 15 min). Wymóg licznika Tesli tylko w akcjach.
+- Skąd pomysł: analiza stanu i przegląd bezpieczeństwa (propozycja AI przyjęta; zakres QR wybrany 2026-12-26).
+- Ślad: migracja `20261226173744_d046_handover_qr_hardening.sql`, commity `a97a29f`, `b17883a`, `6391b02`, `cb48497`;
+  `handover_qr_d046.test.sql` (12), `review_gaps_f6.test.sql` (6), `login-redirect.test.ts`.
+
 ### D-045: Rodzaje raportu kosztów (wg osoby, wg auta, szczegóły użyć)
 - Data: 2026-12-17 | Faza: 9 (rozwój po MVP) | Status: PRZYJĘTA
 - Kontekst: polecenie: w /raporty wybór rodzaju raportu kosztów z istniejących danych, okres od–do, tabela i CSV

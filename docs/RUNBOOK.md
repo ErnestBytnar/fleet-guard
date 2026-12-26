@@ -239,3 +239,35 @@ wyłączenie auta z przyszłą albo trwającą rezerwacją):
    rezerwacji; „Wyłącz auto” przy aucie z przyszłą rezerwacją → komunikat; Raporty → „Koszty przejazdów” → okres →
    tabela z sumą → „Koszty CSV”.
 
+
+## Wdrożenie fazy 10 (analiza stanu: D-046–D-050)
+
+Cztery nowe migracje, w tej kolejności, zgodne wstecz poza jednym wyjątkiem opisanym niżej:
+- `20261226173744_d046_handover_qr_hardening`: kod QR ważny 15 min (FG028), wydanie po kodzie tylko osobie, która
+  może jeździć (`private.can_drive`, FG029), trigger dziennika na `private.handover_tokens` (bez `token_hash`).
+  Wyjątek: do `git push` stara aplikacja nie zna statusu podglądu `blocked` i dla takiego kodu pokaże błąd strony
+  zamiast komunikatu (wydania i tak nie będzie).
+- `20261226174136_d047_purposes_moderation_vehicle_lock`: ukrywanie celów, licznik użyć, limit 5 nowych na dobę
+  (FG032), znaki formatujące odrzucone, odczyt celów bez `created_at` (stara aplikacja czyta tylko `name`); trigger
+  blokady auta przy zapisie rezerwacji (FG017).
+- `20261226174901_d048_admin_change_upcoming_reservation`: funkcja `public.admin_change_upcoming_reservation`
+  (meta-test: na liście dozwolonych).
+- `20261226175716_d049_vehicle_price_history`: tabela `public.vehicle_prices` z RLS i dziennikiem, triggery zgodności
+  z `vehicles.fuel_price_pln`, wpis startowy dla każdego auta z ceną (od daty dodania auta).
+
+1. Lokalnie zielono: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:api`, `pnpm test:golden`
+   i `pnpm test:e2e` (serwer z kluczami lokalnego stosu i `TESSIE_MODE=mock`).
+2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te cztery migracje
+   (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
+3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+   wiersze `ok = true` („tabele public bez RLS” = 0 także z `vehicle_prices`).
+4. `git push` na `main` (bez nowych zależności).
+5. Zdjęcia aut wgrane przed poprawką S-1 mogą mieć EXIF z GPS: na `/auta/<id>` wgraj każde zdjęcie ponownie (nowe
+   przechodzi przez usuwanie metadanych, stare jest kasowane z bucketu).
+6. Sprawdzenie: Administracja → Auta → auto: karty, miejsce postoju, historia cen, „Naklejka QR do auta”;
+   Administracja → Rezerwacje → rezerwacja → przeniesienie z powodem; Raporty: domyślny okres (do 10. dnia
+   poprzedni miesiąc), „Pobierz wszystko” daje ZIP; kod QR w „Moje” znika po 15 min.
+
+Commit z historią demo (`be6a467`) i skrypty `supabase/prod-demo-history*.sql` nie wymagają migracji; kontrole S-6
+i S-7 przerywają wgranie przy prawdziwych tankowaniach lub ładowaniach sprzed listopada 2026 i usunięcie przy
+obsłużonych alertach.

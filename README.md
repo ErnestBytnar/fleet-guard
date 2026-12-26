@@ -37,14 +37,18 @@ sesją użytkownika (RLS), zapisy idą przez Server Actions z walidacją zod do 
 
 | Ekran | Kto | Co |
 |---|---|---|
-| `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel (kilka z listy i „Inne”, D-042) → „Zarezerwuj”. Pod celem mapa „Gdzie odebrać auto” (stałe miejsce postoju wybranego auta, OpenStreetMap). Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
-| `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem; przy odbiorze także kod QR do wydania przez admina (D-043) (auto spalinowe: obowiązkowy; Tesla: opcjonalny, do porównania z API), wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem |
+| `/rezerwuj` | pracownik, admin | auto → „Teraz” albo data i godzina → 1/2/4/8 h albo „Do…” → cel (kilka z listy i „Inne”, D-042; najczęstsze na wierzchu, D-047) → „Zarezerwuj”. „Jak ostatnio” wybiera auto i cele z poprzedniej rezerwacji (D-050). Pod celem mapa „Gdzie odebrać auto” (stałe miejsce postoju wybranego auta, OpenStreetMap). Domyślnie „Teraz” i 2 h: najkrótsza ścieżka to 3 dotknięcia. Kolizja: zajęte okresy auta bez osób. Godzina nieistniejąca i powtórzona przy zmianie czasu odrzucona. |
+| `/moje` | pracownik, admin | własne rezerwacje; odbiór i zwrot z licznikiem (auto spalinowe: obowiązkowy; Tesla: opcjonalny przy włączonym Tessie, obowiązkowy bez niego, D-046); przy odbiorze także kod QR do wydania przez admina, ważny 15 min (D-043, D-046); wcześniejszy zwrot skraca rezerwację, anulowanie przed odbiorem; powód zmiany, jeśli rezerwację zmienił admin (D-048) |
 | `/zajetosc` | wszyscy | oś doby każdego auta na dziś i 13 dni (doby 23 h i 25 h przy zmianie czasu), bez osób i celów; własne oznaczone „Twoja” |
 | `/alerty` | admin, księgowość | otwarte / zamknięte / wszystkie; szczegóły: wyjaśnienie z liczbami, dane źródłowe, osoby powiązane („powiązanie nie oznacza sprawstwa”), zamknięcie z komentarzem 10–2000 znaków (tylko admin, nie we własnej sprawie), historia z dziennika |
-| `/raporty` | admin, księgowość | miesiąc, podsumowanie, transakcje z osobą z rezerwacji albo „bez rezerwacji”, eksport CSV transakcji, rezerwacji i alertów; koszty przejazdów za okres od–do w czterech widokach: osoba i auto, wg osoby, wg auta (szacunek wobec tankowań kartą), szczegóły użyć; tabela i CSV z wierszem SUMA (D-044, D-045) |
+| `/raporty` | admin, księgowość | jeden okres od–do (miesiąc jako skrót; 1.–10. dnia domyślnie poprzedni miesiąc) i zakładki: „Zamknięcie okresu” (tankowania bez rezerwacji, otwarte alerty, koszt, karta − szacunek, „Pobierz wszystko” jako ZIP z CSV), „Transakcje” (z osobą z rezerwacji albo „bez rezerwacji”), „Koszty” w czterech widokach (osoba i auto, wg osoby, wg auta, szczegóły użyć) po cenie z dnia wydania; tabela (na telefonie karty) i CSV z wierszem SUMA (D-044, D-045, D-049, D-050) |
 | `/import` | admin | CSV operatora kart (UTF-8, średnik, do 1 MB): wiersze błędne formalnie odrzucone z numerem linii, podejrzane zapisane i ocenione regułami; drugie wgranie nie tworzy duplikatów |
-| `/auta` | admin | lista aut ze zdjęciem; dodawanie i edycja (numer, marka i model, nadwozie, rodzaj, bak, spalanie, cena, zdjęcie w prywatnym buckecie); wyłączanie zamiast usuwania, odrzucone przy przyszłej rezerwacji (D-044). Skrót na stronie alertów |
-| `/wydanie/<token>` | admin | ekran po zeskanowaniu kodu QR z „Moje” (D-043): osoba, auto, okres, stan licznika i „Wydaj auto” (ta sama logika co samodzielny odbiór); kod jednorazowy, użyty pokazuje „Kod już użyty” |
+| `/auta` | admin | lista aut ze zdjęciem i znacznikiem „niekompletne”; dodawanie i edycja (numer, marka i model, nadwozie, rodzaj, bak, spalanie, cena, zdjęcie w prywatnym buckecie bez EXIF); karty paliwowe, miejsce postoju (współrzędne albo link z mapy), historia cen od dnia, aktywne rezerwacje auta, naklejka QR do druku; wyłączanie zamiast usuwania, odrzucone przy przyszłej rezerwacji (D-044, D-049, D-050) |
+| `/rezerwacje` | admin | rezerwacje wszystkich osób (filtr auta i osoby); przyszłą przenosi na inne auto lub termin albo anuluje, rozpoczętą anuluje albo kończy teraz, zawsze z powodem widocznym dla osoby (D-048) |
+| `/cele` | admin | wspólna lista celów: poprawa nazwy, ukrycie i przywrócenie, liczba użyć (D-047) |
+| `/administracja` | admin | wejście do narzędzi admina (link w nagłówku) |
+| `/auto/<id>` | pracownik, admin | link z naklejki QR w aucie: odbiór lub zwrot własnej rezerwacji tego auta, a bez niej formularz z tym autem (D-050) |
+| `/wydanie/<token>` | admin | ekran po zeskanowaniu kodu QR z „Moje” (D-043): osoba, auto, okres, stan licznika i „Wydaj auto” (ta sama logika co samodzielny odbiór); kod jednorazowy i ważny 15 min, tylko dla osoby, która może jeździć (D-046); po zalogowaniu powrót na ten ekran |
 | `/zwroty` | admin | auta wydane, „Po czasie”, zwrot za osobę, która go nie wpisała (licznik i powód; zawsze alert R-09 do sprawdzenia przez innego admina) |
 | `/tessie` | admin | „Synchronizuj teraz” i historia synchronizacji |
 | `/uzytkownicy` | admin | zaproszenia z rolą (dodanie, unieważnienie, historia), zmiana roli i wyłączenie konta innej osoby (poza kontem startowym), lista domen (tylko odczyt) |
@@ -282,6 +286,14 @@ Bez ekranu (np. gdy nie ma jeszcze żadnego admina): zaproszenie startowe SQL-em
   kotwica łańcucha dziennika poza bazą niewdrożona (SECURITY.md, ryzyka szczątkowe).
 - CSP bez `script-src` z nonce (są `frame-ancestors 'none'`, `base-uri`, `object-src` i pozostałe nagłówki; SECURITY.md, Z-16).
 - Konto startowe (pierwszy admin) zmienia tylko właściciel bazy SQL-em; innych adminów może zdegradować każdy admin.
+- Brak powiadomień e-mail (przypomnienie o odbiorze i zwrocie, zmiana rezerwacji przez admina, podsumowanie
+  alertów): odłożone. Następny krok: dostawca poczty z umową powierzenia przetwarzania (RODO), adres nadawcy
+  w domenie firmy, informacja na /prywatnosc i możliwość wyłączenia przypomnień przez pracownika.
+- Brak „Przedłuż” przy trwającej rezerwacji: nowa rezerwacja od końca obecnej dawałaby fałszywe R-09 i R-10, a
+  wydłużenie trwającej blokuje D-041 (do decyzji, D-050). Dziś: zwrot po czasie z alertem R-09 do wyjaśnienia.
+- Cena z datą przyszłą zaczyna obowiązywać w raporcie od swojej daty, ale cena bieżąca w danych auta zmienia się
+  dopiero przy następnym zapisie ceny (D-049).
+- Zdjęcia aut wgrane przed poprawką S-1 (2026-12-26) mogą mieć EXIF z GPS: wgraj je ponownie (RUNBOOK).
 - Seed lokalny ma osoby z arkusza jako fikcyjne konta bez hasła; produkcja ich nie ma. Dwa auta spalinowe poza
   Octavią mają wymyślone dane [Z], do poprawienia po poznaniu danych firmy.
 
@@ -383,3 +395,14 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
   atrapy Tessie). Produkcja nie ma jeszcze prawdziwych danych, więc właściciel bazy może ręcznie wgrać dane z zadania
   z fikcyjnymi kontami `@przyklad.invalid` („(demo)”, bez możliwości logowania) i w całości je usunąć osobnym
   skryptem. Wgranie i usunięcie zostają w dzienniku zmian (D-038, „Dane demonstracyjne na produkcji”).
+- **Historia cen paliwa** (D-049; analiza i D-044: cena bieżąca auta, bez historii). Raport kosztów liczy użycie po
+  cenie obowiązującej w dniu wydania auta; zmiana ceny nie przelicza zamkniętego miesiąca, a cena wstecz jest jawna
+  i w dzienniku zmian.
+- **Admin przenosi i anuluje cudze przyszłe rezerwacje** (D-048; analiza Z-05 i D-040: admin tylko skraca albo
+  anuluje rozpoczętą). Nowa funkcja bazy zmienia rezerwację przed odbiorem (ponad 30 min przed początkiem): inne auto,
+  inny termin albo anulowanie, zawsze z powodem w rezerwacji i w dzienniku. Rozpoczętej dalej tylko skraca.
+- **Moderacja wspólnej listy celów** (D-047; D-042: usuwa admin SQL-em). Admin ukrywa i poprawia cele w aplikacji,
+  limit 5 nowych celów na dobę na osobę, lista według liczby użyć.
+- **Naklejka QR na aucie** (D-050; D-043: kod QR tylko na telefonie pracownika). Link z id auta, bez tokenu; po
+  zalogowaniu prowadzi do odbioru, zwrotu albo rezerwacji tego auta. Wydanie przez admina zostaje dla wyjątków.
+- **Kod QR wydania ważny 15 minut** (D-046; D-043: do końca rezerwacji) i tylko dla osoby, która nadal może jeździć.
