@@ -242,7 +242,7 @@ wyłączenie auta z przyszłą albo trwającą rezerwacją):
 
 ## Wdrożenie fazy 10 (analiza stanu: D-046–D-050)
 
-Cztery nowe migracje, w tej kolejności, zgodne wstecz poza jednym wyjątkiem opisanym niżej:
+Pięć nowych migracji, w tej kolejności, zgodne wstecz poza jednym wyjątkiem opisanym niżej:
 - `20261226173744_d046_handover_qr_hardening`: kod QR ważny 15 min (FG028), wydanie po kodzie tylko osobie, która
   może jeździć (`private.can_drive`, FG029), trigger dziennika na `private.handover_tokens` (bez `token_hash`).
   Wyjątek: do `git push` stara aplikacja nie zna statusu podglądu `blocked` i dla takiego kodu pokaże błąd strony
@@ -254,17 +254,23 @@ Cztery nowe migracje, w tej kolejności, zgodne wstecz poza jednym wyjątkiem op
   (meta-test: na liście dozwolonych).
 - `20261226175716_d049_vehicle_price_history`: tabela `public.vehicle_prices` z RLS i dziennikiem, triggery zgodności
   z `vehicles.fuel_price_pln`, wpis startowy dla każdego auta z ceną (od daty dodania auta).
+- `20261226183348_phase10_review_fixes`: poprawki po przeglądzie (S-11 cena wstecz, S-12 licznik celów przy odbiorze,
+  S-18 licznik poza dziennikiem, S-13 stare cele ze znakami formatującymi oczyszczone, ograniczenie zwalidowane).
 
 1. Lokalnie zielono: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:api`, `pnpm test:golden`
    i `pnpm test:e2e` (serwer z kluczami lokalnego stosu i `TESSIE_MODE=mock`).
-2. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te cztery migracje
+2. Kontrola przed wysłaniem (tylko odczyt): `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only
+   "select id, name from public.reservation_purposes where name ~ '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'"`.
+   Wynik ma być pusty. Inaczej przeliczenie licznika w D-047 zatrzyma `db push` na ograniczeniu znaków formatujących
+   (sprawdzanym przy UPDATE także dla starych wierszy): najpierw usuń te cele w SQL Editorze (trafi to do dziennika).
+3. `pnpm supabase db push --remote=grnwlieuukxdcplsovai --dry-run`: lista ma zawierać dokładnie te pięć migracji
    (w kolejności jak wyżej); potem `pnpm supabase db push --remote=grnwlieuukxdcplsovai`.
-3. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
+4. `pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only -f scripts/prod-db-checks.sql`: wszystkie
    wiersze `ok = true` („tabele public bez RLS” = 0 także z `vehicle_prices`).
-4. `git push` na `main` (bez nowych zależności).
-5. Zdjęcia aut wgrane przed poprawką S-1 mogą mieć EXIF z GPS: na `/auta/<id>` wgraj każde zdjęcie ponownie (nowe
+5. `git push` na `main` (bez nowych zależności).
+6. Zdjęcia aut wgrane przed poprawką S-1 mogą mieć EXIF z GPS: na `/auta/<id>` wgraj każde zdjęcie ponownie (nowe
    przechodzi przez usuwanie metadanych, stare jest kasowane z bucketu).
-6. Sprawdzenie: Administracja → Auta → auto: karty, miejsce postoju, historia cen, „Naklejka QR do auta”;
+7. Sprawdzenie: Administracja → Auta → auto: karty, miejsce postoju, historia cen, „Naklejka QR do auta”;
    Administracja → Rezerwacje → rezerwacja → przeniesienie z powodem; Raporty: domyślny okres (do 10. dnia
    poprzedni miesiąc), „Pobierz wszystko” daje ZIP; kod QR w „Moje” znika po 15 min.
 

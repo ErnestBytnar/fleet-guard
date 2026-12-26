@@ -75,10 +75,13 @@ Według warstw; szczegóły i testy w tabeli wyżej.
   przechodzi przez `safeNextPath` (tylko ścieżka względna w aplikacji).
 - **Zmiany cudzych rezerwacji (D-048):** tylko funkcje bazy z kontrolą roli i stanu; przyszłą admin przenosi albo
   anuluje, rozpoczętą tylko skraca; zawsze powód w rezerwacji i w dzienniku, widoczny dla osoby.
-- **Zdjęcia aut (S-1):** bez EXIF (GPS, czas, model telefonu), XMP i komentarzy przed zapisem w buckecie; Storage:
+- **Zdjęcia aut (S-1, S-10):** bez EXIF (GPS, czas, model telefonu), XMP, komentarzy i Content Credentials, także
+  między skanami JPEG; dane za końcem obrazu (wideo Motion Photo, drugie obrazy MPF) odcięte przed zapisem w buckecie; Storage:
   pracownik czyta przez podpisany URL, wgrywa, nadpisuje i usuwa tylko admin (test API `storage.test.ts`).
 - **Lista celów (D-047):** ukrywa i poprawia admin, limit 5 nowych na dobę na osobę, bez znaków formatujących
-  Unicode, odczyt bez daty dodania.
+  Unicode, odczyt bez daty dodania; licznik użyć rośnie przy odbiorze auta, więc pętla zapisz–anuluj nie wypycha
+  celu na górę (S-12). Ślad szczątkowy: próba dodania nazwy ukrytego celu kończy się „już istnieje” (23505), więc
+  pracownik może się dowiedzieć, że taki ukryty cel jest (bez autora i daty; S-17, do decyzji).
 - **Nagłówki:** zakaz osadzania w ramce (CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`,
   `Referrer-Policy`, `Permissions-Policy` na każdej ścieżce (`next.config.ts`, Z-16).
 - **Proces:** testy pgTAP, API i e2e prób obejścia; meta-testy konfiguracji w CI przy każdym pushu; przegląd

@@ -60,6 +60,8 @@
   najstarszą cenę. Na /auta/[id] „Historia cen” (dodanie z datą, także wstecz, usunięcie pomyłki).
 - Dlaczego: formularz auta i lista aut działają bez zmian; cena wstecz jest jawna i w dzienniku; C nie daje poprawić
   błędnej ceny.
+- Uzupełnienie po przeglądzie fazy (S-11): cena ustawiona w aucie przez trigger synchronizacji nie tworzy wpisu
+  „od dziś” (`pg_trigger_depth() > 1`); wcześniej poprawka wpisu wstecznego zamrażała cenę bieżącą.
 - Koszt / ryzyko: cena z datą przyszłą zmienia raport od swojej daty, ale cenę bieżącą w danych auta dopiero przy
   następnym zapisie ceny (bez crona). Wpis wstecz zmienia minione raporty (świadomie, z dziennikiem).
 - Skąd pomysł: analiza stanu (propozycja AI przyjęta); opcja A propozycja AI.
@@ -95,6 +97,9 @@
   Rezerwacja blokuje wiersz auta `for share` i odrzuca wyłączone auto (FG017 przed RLS).
 - Dlaczego: ukryty cel zostaje w starych rezerwacjach; najczęstsze cele pod kciukiem; wyścig zamknięty w bazie.
 - Koszt / ryzyko: rezerwacja wyłączonego auta daje teraz FG017 zamiast 42501 (testy D5 poprawione).
+- Uzupełnienie po przeglądzie fazy (S-12, S-13, S-18, migracja `phase10_review_fixes`): licznik rośnie przy odbiorze
+  auta, nie przy zapisie rezerwacji (pętla zapisz–anuluj przez REST wypychała cel na górę); zmiana samego licznika
+  poza dziennikiem; stare cele ze znakami formatującymi oczyszczone i ograniczenie zwalidowane.
 - Skąd pomysł: analiza stanu (propozycja AI przyjęta).
 - Ślad: migracja `20261226174136_d047_purposes_moderation_vehicle_lock.sql`, commity `6e6e5ca`, `56514f9`;
   `reservation_purposes_d047.test.sql` (16).
