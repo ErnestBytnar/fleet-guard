@@ -10,6 +10,7 @@ import { HandoverToken } from "@/lib/handover/qr";
 import { createClient } from "@/lib/supabase/server";
 import { formatRange, parseTstzRange } from "@/lib/time";
 import { HandoverForm } from "./handover-form";
+import { odometerRequired } from "@/lib/vehicles/odometer";
 
 export const metadata: Metadata = { title: "Wydanie auta · Fleet Guard", referrer: "no-referrer" };
 
@@ -120,7 +121,7 @@ export default async function HandoverPage({
 
       {p.status === "ready" && (
         <section className={`${cardClass} p-5`}>
-          <HandoverForm token={token.data} requireKm={p.vehicle_kind === "ice"} />
+          <HandoverForm token={token.data} requireKm={odometerRequired(p.vehicle_kind)} />
         </section>
       )}
     </Shell>

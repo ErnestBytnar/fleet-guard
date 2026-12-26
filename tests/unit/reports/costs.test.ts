@@ -85,6 +85,24 @@ describe("buildUsages: km z licznika i przejazdów", () => {
     expect(u).toMatchObject({ odoFrom: 12_400, odoTo: 12_480, km: 80, cost: 9.6 });
   });
 
+  // F-1: na produkcji Tessie jest wyłączone (D-035), więc Tesla nie ma przejazdów. Zwrot bez przejazdów to nie 0 km.
+  it("Tesla bez przejazdów, z licznikiem przy wydaniu i zwrocie: km z licznika", () => {
+    const [u] = buildUsages(
+      [usage({ vehicleId: tesla.id, readings: [{ km: 12_400, voided: false }, { km: 12_480, voided: false }] })],
+      vehicles,
+      [],
+    );
+    expect(u).toMatchObject({ odoFrom: 12_400, odoTo: 12_480, km: 80, cost: 9.6 });
+  });
+
+  it("Tesla zwrócona bez przejazdów i bez licznika: brak km i kosztu (nie 0) i uwaga w raporcie", () => {
+    const usages = buildUsages([usage({ vehicleId: tesla.id })], vehicles, []);
+    expect(usages[0]).toMatchObject({ km: null, cost: null });
+    const notes = costView("osoba", { usages, vehicles, cardPlnByVehicle: new Map() }).notes.join(" ");
+    expect(notes).toContain("bez danych o km");
+    expect(notes).not.toContain("bez zwrotu");
+  });
+
   it("użycie auta spoza listy pominięte", () => {
     expect(buildUsages([usage({ vehicleId: "00000000-0000-4000-8000-0000000000ff" })], vehicles, [])).toEqual([]);
   });

@@ -9,6 +9,7 @@ import { dbErrorMessage } from "@/lib/reservations/errors";
 import { OdometerInput } from "@/lib/reservations/input";
 import { runRules } from "@/lib/rules/engine";
 import { createClient } from "@/lib/supabase/server";
+import { missingEvOdometer } from "@/lib/vehicles/odometer";
 
 export type ActionState = { error: string } | null;
 
@@ -35,6 +36,8 @@ export async function adminCheckIn(_prev: ActionState, formData: FormData): Prom
   if (!form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź wpisane wartości." };
 
   const supabase = await createClient();
+  const missing = await missingEvOdometer(supabase, form.data.reservationId, form.data.km);
+  if (missing) return { error: missing };
   const { error } = await supabase.rpc("admin_check_in", {
     p_reservation_id: form.data.reservationId,
     p_odometer_km: form.data.km,

@@ -10,6 +10,7 @@ import { dbErrorMessage } from "@/lib/reservations/errors";
 import { OdometerInput } from "@/lib/reservations/input";
 import { runRules } from "@/lib/rules/engine";
 import { createClient } from "@/lib/supabase/server";
+import { missingEvOdometer } from "@/lib/vehicles/odometer";
 
 export type ActionState = { error: string } | null;
 
@@ -43,6 +44,8 @@ async function odometerAction(fn: "check_out" | "check_in", formData: FormData):
   if (!form.success) return { error: form.error.issues[0]?.message ?? "Sprawdź stan licznika." };
 
   const supabase = await createClient();
+  const missing = await missingEvOdometer(supabase, checked.id, form.data.km);
+  if (missing) return { error: missing };
   const { error } = await supabase.rpc(fn, { p_reservation_id: checked.id, p_odometer_km: form.data.km });
   if (error) {
     console.warn(`reservations: ${fn} failed`, { code: error.code });

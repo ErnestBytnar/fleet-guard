@@ -28,7 +28,8 @@ export type CostUsage = {
   vehicle: CostVehicle;
   odoFrom: number | null;
   odoTo: number | null;
-  km: number | null; // null: auto jeszcze nie wróciło
+  returned: boolean;
+  km: number | null; // null: auto jeszcze nie wróciło albo brak danych o km (Tesla bez Tessie i bez licznika)
   cost: number | null; // null: brak km, spalania albo ceny
 };
 
@@ -77,7 +78,10 @@ function groupBy<K>(usages: CostUsage[], key: (u: CostUsage) => K): Map<K, CostU
 
 function notesFor(usages: CostUsage[]): string[] {
   const notes: string[] = [];
-  if (usages.some((u) => u.km == null)) notes.push("Użycia bez zwrotu auta liczą się bez km i kosztu.");
+  if (usages.some((u) => !u.returned && u.km == null)) notes.push("Użycia bez zwrotu auta liczą się bez km i kosztu.");
+  if (usages.some((u) => u.returned && u.km == null)) {
+    notes.push("Część zwróconych użyć jest bez danych o km (Tesla bez przejazdów z Tessie i bez stanu licznika): nie wchodzą do sumy kosztu.");
+  }
   if (usages.some((u) => u.km != null && u.cost == null)) notes.push("Część aut nie ma spalania albo ceny: ich koszt nie wchodzi do sumy (uzupełnij na /auta).");
   return notes;
 }
@@ -222,15 +226,17 @@ export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], dri
     let odoFrom: number | null = null;
     let odoTo: number | null = null;
     let km: number | null = null;
-    if (vehicle.kind === "ev") {
-      const ds = drivesByReservation.get(u.reservationId) ?? [];
+    const ds = vehicle.kind === "ev" ? (drivesByReservation.get(u.reservationId) ?? []) : [];
+    if (ds.length > 0) {
+      // Tesla z Tessie: km i licznik z przejazdów przypisanych do rezerwacji.
       const starts = ds.map((d) => d.odometerStartKm).filter((x): x is number => x != null);
       const ends = ds.map((d) => d.odometerEndKm).filter((x): x is number => x != null);
       odoFrom = starts.length ? Math.min(...starts) : null;
       odoTo = ends.length ? Math.max(...ends) : null;
-      km = u.checkedInAt || ds.length ? roundKm(sum(ds.map((d) => d.distanceKm))) : null;
+      km = roundKm(sum(ds.map((d) => d.distanceKm)));
     } else {
-      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy).
+      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy). Tesla bez przejazdów (produkcja bez
+      // Tessie, D-035) też liczy się z licznika; bez odczytów km nie ma, a nie jest zerem (F-1).
       const kms = u.readings.filter((r) => !r.voided).map((r) => r.km);
       odoFrom = kms.length ? Math.min(...kms) : null;
       odoTo = u.checkedInAt && kms.length >= 2 ? Math.max(...kms) : null;
@@ -243,6 +249,7 @@ export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], dri
         userId: u.userId,
         person: u.person,
         vehicle,
+        returned: u.checkedInAt !== null,
         odoFrom,
         odoTo,
         km,

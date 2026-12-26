@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatRange } from "@/lib/time";
 import { AdminCheckInForm } from "./forms";
 import { Nums } from "@/components/ui/nums";
+import { odometerRequired } from "@/lib/vehicles/odometer";
 
 export const metadata: Metadata = { title: "Auta wydane · Fleet Guard" };
 
@@ -73,7 +74,7 @@ export default async function CheckedOutPage({ searchParams }: { searchParams: P
                 {own ? (
                   <Notice tone="info" title="To Twoja rezerwacja: zwrot wpisz w „Moje”." />
                 ) : (
-                  <AdminCheckInForm reservationId={r.id} requireKm={r.vehicle.kind === "ice"} />
+                  <AdminCheckInForm reservationId={r.id} requireKm={odometerRequired(r.vehicle.kind)} />
                 )}
               </li>
             );
