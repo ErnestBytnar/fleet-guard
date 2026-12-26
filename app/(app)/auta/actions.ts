@@ -9,6 +9,7 @@ import { dbErrorMessage } from "@/lib/reservations/errors";
 import { createClient } from "@/lib/supabase/server";
 import { PHOTO_MAX_BYTES, sniffPhoto, vehicleColumns, VehicleForm } from "@/lib/vehicles/input";
 import { PHOTO_BUCKET } from "@/lib/vehicles/queries";
+import { stripPhotoMetadata } from "@/lib/vehicles/strip-metadata";
 
 export type VehicleState = { error: string } | null;
 
@@ -35,9 +36,12 @@ async function savePhoto(supabase: Supabase, vehicleId: string, file: File, oldP
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffPhoto(bytes);
   if (!type) return { error: "Zdjęcie: tylko JPG, PNG albo WebP." };
+  // S-1: bez EXIF (GPS, czas, model telefonu), XMP i komentarzy; zdjęcie czyta każdy aktywny członek.
+  const clean = stripPhotoMetadata(bytes, type.ext);
+  if (!clean) return { error: "Nie udało się odczytać zdjęcia. Zapisz je ponownie jako JPG albo PNG i spróbuj jeszcze raz." };
 
   const path = `${vehicleId}/${randomUUID()}.${type.ext}`;
-  const uploaded = await supabase.storage.from(PHOTO_BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
+  const uploaded = await supabase.storage.from(PHOTO_BUCKET).upload(path, clean, { contentType: type.mime, upsert: false });
   if (uploaded.error) {
     console.warn("vehicles: photo upload failed", { code: uploaded.error.name });
     return { error: "Nie udało się zapisać zdjęcia. Spróbuj ponownie." };
