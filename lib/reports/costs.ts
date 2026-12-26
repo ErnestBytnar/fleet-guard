@@ -196,6 +196,63 @@ export function costPeriod(fromRaw: unknown, toRaw: unknown, now: Date): CostPer
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Użycia: km i koszt (czysta funkcja, testy jednostkowe)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type UsageSource = {
+  usageId: string;
+  reservationId: string;
+  vehicleId: string;
+  userId: string;
+  person: string;
+  checkedOutAt: Date;
+  checkedInAt: Date | null;
+  readings: { km: number; voided: boolean }[]; // odczyty licznika przy wydaniu i zwrocie tego użycia
+};
+export type DriveSource = { reservationId: string; distanceKm: number; odometerStartKm: number | null; odometerEndKm: number | null };
+
+export function buildUsages(sources: UsageSource[], vehicles: CostVehicle[], drives: DriveSource[]): CostUsage[] {
+  const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+  const drivesByReservation = new Map<string, DriveSource[]>();
+  for (const d of drives) drivesByReservation.set(d.reservationId, [...(drivesByReservation.get(d.reservationId) ?? []), d]);
+
+  return sources.flatMap((u): CostUsage[] => {
+    const vehicle = vehicleById.get(u.vehicleId);
+    if (!vehicle) return [];
+    let odoFrom: number | null = null;
+    let odoTo: number | null = null;
+    let km: number | null = null;
+    if (vehicle.kind === "ev") {
+      const ds = drivesByReservation.get(u.reservationId) ?? [];
+      const starts = ds.map((d) => d.odometerStartKm).filter((x): x is number => x != null);
+      const ends = ds.map((d) => d.odometerEndKm).filter((x): x is number => x != null);
+      odoFrom = starts.length ? Math.min(...starts) : null;
+      odoTo = ends.length ? Math.max(...ends) : null;
+      km = u.checkedInAt || ds.length ? roundKm(sum(ds.map((d) => d.distanceKm))) : null;
+    } else {
+      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy).
+      const kms = u.readings.filter((r) => !r.voided).map((r) => r.km);
+      odoFrom = kms.length ? Math.min(...kms) : null;
+      odoTo = u.checkedInAt && kms.length >= 2 ? Math.max(...kms) : null;
+      km = odoFrom != null && odoTo != null ? roundKm(odoTo - odoFrom) : null;
+    }
+    return [
+      {
+        usageId: u.usageId,
+        checkedOutAt: u.checkedOutAt,
+        userId: u.userId,
+        person: u.person,
+        vehicle,
+        odoFrom,
+        odoTo,
+        km,
+        cost: costOf(km, vehicle.consumption, vehicle.price),
+      },
+    ];
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Dane z bazy
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -301,40 +358,23 @@ export async function loadCostData(supabase: Supabase, start: Date, end: Date): 
   const cardPlnByVehicle = new Map<string, number>();
   for (const t of cardRows) cardPlnByVehicle.set(t.vehicle_id, (cardPlnByVehicle.get(t.vehicle_id) ?? 0) + t.amount_pln);
 
-  const usages = usageRows.flatMap((u): CostUsage[] => {
-    const vehicle = vehicleById.get(u.reservation.vehicle_id);
-    if (!vehicle) return [];
-    let odoFrom: number | null = null;
-    let odoTo: number | null = null;
-    let km: number | null = null;
-    if (vehicle.kind === "ev") {
-      const ds = drives.get(u.reservation.id) ?? [];
-      const starts = ds.map((d) => d.odometer_start_km).filter((x): x is number => x != null);
-      const ends = ds.map((d) => d.odometer_end_km).filter((x): x is number => x != null);
-      odoFrom = starts.length ? Math.min(...starts) : null;
-      odoTo = ends.length ? Math.max(...ends) : null;
-      km = u.checked_in_at || ds.length ? roundKm(sum(ds.map((d) => d.distance_km))) : null;
-    } else {
-      // Odczyty przy wydaniu i zwrocie tego użycia (unieważnione pomijamy).
-      const kms = u.readings.filter((r) => !r.voided_at).map((r) => r.km);
-      odoFrom = kms.length ? Math.min(...kms) : null;
-      odoTo = u.checked_in_at && kms.length >= 2 ? Math.max(...kms) : null;
-      km = odoFrom != null && odoTo != null ? roundKm(odoTo - odoFrom) : null;
-    }
-    return [
-      {
-        usageId: u.id,
-        checkedOutAt: new Date(u.checked_out_at),
-        userId: u.reservation.user_id,
-        person: u.reservation.person,
-        vehicle,
-        odoFrom,
-        odoTo,
-        km,
-        cost: costOf(km, vehicle.consumption, vehicle.price),
-      },
-    ];
-  });
+  const sources: UsageSource[] = usageRows.map((u) => ({
+    usageId: u.id,
+    reservationId: u.reservation.id,
+    vehicleId: u.reservation.vehicle_id,
+    userId: u.reservation.user_id,
+    person: u.reservation.person,
+    checkedOutAt: new Date(u.checked_out_at),
+    checkedInAt: u.checked_in_at ? new Date(u.checked_in_at) : null,
+    readings: u.readings.map((r) => ({ km: r.km, voided: r.voided_at !== null })),
+  }));
+  const driveSources: DriveSource[] = [...drives.values()].flat().map((d) => ({
+    reservationId: d.reservation_id,
+    distanceKm: d.distance_km,
+    odometerStartKm: d.odometer_start_km,
+    odometerEndKm: d.odometer_end_km,
+  }));
+  const usages = buildUsages(sources, vehicles, driveSources);
 
   return { usages, vehicles, cardPlnByVehicle };
 }
