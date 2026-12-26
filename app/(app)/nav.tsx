@@ -35,6 +35,7 @@ const SECTIONS: [prefix: string, label: string][] = [
   ["/zwroty", "Auta wydane"],
   ["/auta", "Auta"],
   ["/cele", "Cele rezerwacji"],
+  ["/rezerwacje", "Rezerwacje"],
   ["/administracja", "Administracja"],
   ["/tessie", "Tesla"],
   ["/uzytkownicy", "Użytkownicy"],

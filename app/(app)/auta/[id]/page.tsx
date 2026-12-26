@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { ChevronLeftIcon } from "@/components/ui/icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { Nums } from "@/components/ui/nums";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { getViewer } from "@/lib/auth/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { getVehicle, signedPhotoUrls } from "@/lib/vehicles/queries";
+import { listActiveReservations } from "@/lib/reservations/admin";
+import { formatRange } from "@/lib/time";
 import { ActiveForm, VehicleFormView } from "../vehicle-form";
 import { VehiclePhoto } from "../vehicle-photo";
 
@@ -37,7 +40,11 @@ export default async function VehiclePage({
   const supabase = await createClient();
   const vehicle = await getVehicle(supabase, parsed.data.id);
   if (!vehicle) notFound();
-  const photos = await signedPhotoUrls(supabase, [vehicle.photoPath]);
+  const [photos, reservations] = await Promise.all([
+    signedPhotoUrls(supabase, [vehicle.photoPath]),
+    listActiveReservations(supabase, { vehicleId: vehicle.id }),
+  ]);
+  const now = new Date();
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
@@ -59,6 +66,37 @@ export default async function VehiclePage({
 
       <section className={`${cardClass} p-5`}>
         <VehicleFormView vehicle={vehicle} />
+      </section>
+      <section className={`${cardClass} flex flex-col gap-3 p-5`} aria-labelledby="vehicle-reservations">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="vehicle-reservations" className="font-semibold">
+            Aktywne rezerwacje <span className="tabular text-muted">({reservations.length})</span>
+          </h2>
+          {reservations.length > 0 && (
+            <Link href={`/rezerwacje?auto=${vehicle.id}`} className="text-sm text-accent underline-offset-2 hover:underline">
+              Wszystkie
+            </Link>
+          )}
+        </div>
+        {reservations.length === 0 ? (
+          <p className="text-sm text-muted">Brak: auto można wyłączyć z rezerwowania.</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted">Przed wyłączeniem auta przenieś te rezerwacje na inne auto albo je anuluj (z powodem).</p>
+            <ul className="divide-y divide-line text-sm">
+              {reservations.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/rezerwacje/${r.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-accent">
+                    <span>
+                      <Nums>{formatRange(r.start, r.end, now)}</Nums> · {r.person}
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
       <section className={`${cardClass} p-5`}>
         <ActiveForm vehicleId={vehicle.id} active={vehicle.isActive} />

@@ -37,7 +37,7 @@ const MESSAGES: Record<string, string> = {
   FG029: "Osoba z tej rezerwacji nie może już odebrać auta (konto wyłączone albo zmieniona rola).",
   FG032: "Dzienny limit nowych celów wyczerpany. Wybierz cel z listy albo spróbuj jutro.",
   FG030: "Wiersz pliku ma błędne dane. Sprawdź plik i wgraj go ponownie.",
-  FG031: "Auto ma przyszłą albo trwającą rezerwację albo jest wydane. Najpierw zakończ albo anuluj rezerwacje.",
+  FG031: "Auto ma przyszłą albo trwającą rezerwację albo jest wydane. Przenieś albo anuluj te rezerwacje (lista niżej), a wydane przyjmij w „Auta wydane”.",
   "22023": "Sprawdź wpisane wartości.",
   "23505": "Auto nie zostało jeszcze zwrócone po poprzedniej rezerwacji. Skontaktuj się z administratorem floty.",
   "23P01": "Auto jest zajęte w tym czasie.",

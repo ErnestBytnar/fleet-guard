@@ -155,6 +155,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 </div>
                 {owner && !self && <p className="text-xs text-muted">Konto właściciela floty: rolę i stan zmienia tylko właściciel bazy.</p>}
                 {!self && !owner && <RoleForm id={m.id} role={m.role} />}
+                {/* D-048: po wyłączeniu konta przyszłe rezerwacje zostają i blokują auta; admin przenosi albo anuluje. */}
+                {!self && (
+                  <Link href={`/rezerwacje?osoba=${m.id}`} className="text-xs text-accent underline-offset-2 hover:underline">
+                    Aktywne rezerwacje tej osoby
+                  </Link>
+                )}
               </li>
             );
           })}
