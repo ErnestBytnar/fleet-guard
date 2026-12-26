@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ChevronRightIcon, KeyIcon } from "@/components/ui/icons";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { vehicleNow } from "@/lib/reservations/availability";
+import { parseKm } from "@/lib/reservations/cost-hint";
 import { lastPurposes } from "@/lib/reservations/input";
 import { getBusyPeriods, lastOwnReservation, listMyReservations, listPurposes, listVehicles } from "@/lib/reservations/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ const Query = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .catch(undefined),
+  km: z.string().optional().catch(undefined), // D-058: porównanie kosztu bez JS
 });
 
 const HORIZON_DAYS = 14;
@@ -113,6 +115,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
           defaultStart={start}
           initialVehicleId={options.some((v) => v.id === query.auto) ? query.auto : undefined}
           initialDate={query.data && query.data >= today ? query.data : undefined}
+          initialKm={parseKm(query.km) ?? undefined}
           again={again && (again.vehicleId || again.purposes.length > 0) ? again : undefined}
         />
       )}

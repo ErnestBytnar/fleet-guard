@@ -782,6 +782,14 @@ try {
   check(usePack.includes(Buffer.from("wykorzystanie-2026-11-01-2026-11-30.csv")), "wykorzystanie: plik w paczce ZIP");
   check((await fetch(`${APP}/raporty/eksport?rodzaj=wykorzystanie&${usePeriod}`, { headers: { cookie: jan.cookie } })).status === 403, "wykorzystanie: pracownik bez eksportu (403)");
 
+  // 23. Tańsze auto (D-058): bez JS porównanie z parametrem km liczy serwer (domyślny termin), najtańsze oznaczone;
+  // błędne km bez listy; formularz rezerwacji bez zmian (ścieżka ≤ 30 s).
+  const cheaper = await get(jan, "/rezerwuj?km=100");
+  const cheaperText = text(cheaper.html);
+  check(cheaper.status === 200 && cheaperText.includes("najtańsze") && /\d+,\d{2}\s*zł/.test(cheaperText) && cheaper.html.includes("<details open"), "tańsze auto: porównanie dla 100 km bez JS", cheaper);
+  check(!text((await get(jan, "/rezerwuj?km=abc")).html).includes("najtańsze"), "tańsze auto: błędne km bez porównania");
+  check(!text((await get(jan, "/rezerwuj")).html).includes("najtańsze") && (await get(jan, "/rezerwuj")).html.includes("Porównaj koszt"), "tańsze auto: domyślnie zwinięte");
+
   // Z-16 (D-036): nagłówki bezpieczeństwa na odpowiedzi serwera.
   const loginPage = await fetch(`${APP}/login`);
   check(

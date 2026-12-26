@@ -26,6 +26,23 @@
 
 ## Wpisy
 
+### D-058: Podpowiedź tańszego auta przy rezerwacji
+- Data: 2026-12-26 | Faza: etap 2, funkcja 9 polecenia (w planie ósma) | Status: PRZYJĘTA
+- Kontekst: pracownik wybiera auto bez wiedzy o koszcie; przy dłuższej trasie różnica między autami jest duża
+  (100 km: Tesla 12 zł, Octavia 39,65 zł przy cenach z seeda).
+- Decyzja: w /rezerwuj zwinięty blok „Porównaj koszt przejazdu (opcjonalnie)” nad formularzem: pole „szacowane km”
+  (1–5000), lista wolnych aut z szacunkiem km × spalanie × bieżąca cena, oznaczenie „najtańsze”, „wybierz” ustawia
+  auto w formularzu. Auta zajęte w wybranym terminie pominięte (ta sama funkcja kolizji co podgląd). Z JS na żywo
+  dla terminu z formularza; bez JS osobny formularz GET z `km`, serwer renderuje porównanie dla domyślnego terminu
+  (teraz + 2 h). Dane: kolumny `vehicles`, które pracownik już czyta (spalanie, cena bieżąca); historia cen zostaje
+  dla admina i księgowości. Bez migracji. Wspólny wzór kosztu z raportem (`costOf`).
+- Inaczej niż w poleceniu: pole schowane pod „Porównaj koszt” (zwinięte domyślnie), żeby nie wydłużać ścieżki
+  rezerwacji ≤ 30 s; e2e sprawdza, że domyślnie jest zwinięte.
+- Koszt / ryzyko: bez JS porównanie nie zna terminu z formularza (tylko domyślny); szacunek z ceny bieżącej, nie
+  z dnia wyjazdu.
+- Skąd pomysł: polecenie etapu 2; „wybierz” z listy i wspólny `costOf`: propozycja AI.
+- Ślad: `lib/reservations/cost-hint.ts`, `tests/unit/reservations/cost-hint.test.ts`, e2e krok 23.
+
 ### D-057: Wykorzystanie floty (raport)
 - Data: 2026-12-26 | Faza: etap 2, funkcja 8 polecenia (w planie siódma) | Status: PRZYJĘTA
 - Kontekst: decyzja „sprzedać, wynająć, zostawić” wymaga wiedzy, ile dni auto faktycznie jeździ i ile kosztuje km.

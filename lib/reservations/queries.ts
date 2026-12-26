@@ -68,32 +68,40 @@ function fail(what: string, error: { code?: string } | null): never {
 
 // Stałe miejsce postoju (D-042): wszystkie trzy pola albo żadne (ograniczenie w bazie).
 const coordinate = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().finite());
+const decimal = coordinate; // numeric z PostgREST: liczba albo tekst
 const VehicleRow = Vehicle.extend({
   parking_lat: coordinate.nullable(),
   parking_lng: coordinate.nullable(),
   parking_label: z.string().nullable(),
   body_type: z.enum(["sedan", "kombi", "hatchback", "suv", "van"]).nullable(),
   photo_path: z.string().nullable(),
+  fuel_norm_l_100km: decimal.nullable(),
+  energy_kwh_100km: decimal.nullable(),
+  fuel_price_pln: decimal.nullable(),
 });
 export type Parking = { lat: number; lng: number; label: string };
 export type BookableVehicle = Vehicle & {
   parking: Parking | null;
   bodyType: "sedan" | "kombi" | "hatchback" | "suv" | "van" | null;
   photoPath: string | null; // D-044: obiekt w prywatnym buckecie; adres podpisuje strona
+  consumption: number | null; // D-058: l/100 km albo kWh/100 km
+  price: number | null; // D-058: bieżąca cena zł/l albo zł/kWh
 };
 
 export async function listVehicles(supabase: Supabase): Promise<BookableVehicle[]> {
   const { data, error } = await supabase
     .from("vehicles")
-    .select("id, name, plate, kind, parking_lat, parking_lng, parking_label, body_type, photo_path")
+    .select("id, name, plate, kind, parking_lat, parking_lng, parking_label, body_type, photo_path, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln")
     .eq("is_active", true)
     .order("kind", { ascending: true })
     .order("name", { ascending: true });
   if (error) fail("vehicles", error);
   const parsed = z.array(VehicleRow).safeParse(data);
   if (!parsed.success) fail("vehicles", null);
-  return parsed.data.map(({ parking_lat, parking_lng, parking_label, body_type, photo_path, ...vehicle }) => ({
+  return parsed.data.map(({ parking_lat, parking_lng, parking_label, body_type, photo_path, fuel_norm_l_100km, energy_kwh_100km, fuel_price_pln, ...vehicle }) => ({
     ...vehicle,
+    consumption: vehicle.kind === "ice" ? fuel_norm_l_100km : energy_kwh_100km,
+    price: fuel_price_pln,
     bodyType: body_type,
     photoPath: photo_path,
     parking:
