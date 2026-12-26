@@ -59,8 +59,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Testy potrzebują tylko bazy, Auth (hook rejestracji), PostgREST i Konga; reszta wydłuża start.
-      - run: pnpm supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      # Testy potrzebują bazy, Auth (hook rejestracji), PostgREST, Konga i Storage (tests/api/storage.test.ts: polityki
+      # bucketu zdjęć aut, F-6); reszta wydłuża start.
+      - run: pnpm supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - run: pnpm test:db
       - run: pnpm test:api
