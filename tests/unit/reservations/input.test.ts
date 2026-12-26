@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dbErrorMessage, GENERIC_ERROR } from "@/lib/reservations/errors";
-import { buildPeriod, composePurpose, OdometerInput, ReservationInput } from "@/lib/reservations/input";
+import { buildPeriod, composePurpose, lastPurposes, OdometerInput, ReservationInput } from "@/lib/reservations/input";
 
 const VEHICLE = "10000000-0000-4000-8000-000000000001";
 const now = new Date("2026-12-13T09:07:42Z"); // niedziela 13.12, 10:07:42 w Warszawie
@@ -154,5 +154,16 @@ describe("dbErrorMessage", () => {
     expect(dbErrorMessage("FG021")).not.toMatch(/\d{3}/);
     expect(dbErrorMessage("XX000")).toBe(GENERIC_ERROR);
     expect(dbErrorMessage(undefined)).toBe(GENERIC_ERROR);
+  });
+});
+
+describe("lastPurposes: „Jak ostatnio” (ulepszenie 5)", () => {
+  const known = ["Klient", "Serwis", "Dostawa towaru"];
+  it("cele z ostatniej rezerwacji, które są na liście (nazwa z listy, bez różnicy wielkości liter)", () => {
+    expect(lastPurposes("Klient, dostawa towaru", known)).toEqual(["Klient", "Dostawa towaru"]);
+  });
+  it("cel ukryty przez admina albo spoza listy pominięty, duplikaty raz", () => {
+    expect(lastPurposes("Klient, Prywatne sprawy, klient", known)).toEqual(["Klient"]);
+    expect(lastPurposes("", known)).toEqual([]);
   });
 });

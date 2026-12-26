@@ -169,3 +169,15 @@ export const OdometerInput = z
       .regex(/^(\d{1,7}(\.\d)?)?$/, { error: "Stan licznika: liczba km (np. 45 170)." })
       .transform((value) => (value === "" ? null : Number(value))),
   );
+
+// „Jak ostatnio” (ulepszenie 5): cele z poprzedniej rezerwacji (połączone przecinkiem), które są dziś na liście.
+// Cel ukryty przez admina (D-047) albo spoza listy pomijamy: nie wraca do formularza tylnymi drzwiami.
+export function lastPurposes(purpose: string, known: readonly string[]): string[] {
+  const byLower = new Map(known.map((k) => [k.toLocaleLowerCase("pl"), k]));
+  const out: string[] = [];
+  for (const part of purpose.split(",")) {
+    const match = byLower.get(part.trim().toLocaleLowerCase("pl"));
+    if (match && !out.includes(match)) out.push(match);
+  }
+  return out;
+}

@@ -240,3 +240,21 @@ export async function listAllPurposes(supabase: Supabase): Promise<AdminPurpose[
     .map((p) => ({ id: p.id, name: p.name, hidden: p.hidden_at !== null, uses: p.use_count }))
     .sort((a, b) => Number(a.hidden) - Number(b.hidden));
 }
+
+// Ostatnia własna rezerwacja (ulepszenie 5, „Jak ostatnio”): auto i cel. Anulowane też się liczą: to nadal wybór
+// osoby. RLS: pracownik czyta tylko swoje.
+export async function lastOwnReservation(supabase: Supabase, userId: string): Promise<{ vehicleId: string; purpose: string } | null> {
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("vehicle_id, purpose")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const parsed = z.object({ vehicle_id: z.guid(), purpose: z.string() }).nullable().safeParse(data);
+  if (error || !parsed.success) {
+    console.warn("reservations: last own failed", { code: error?.code ?? "parse" });
+    return null; // skrót, nie blokujemy formularza
+  }
+  return parsed.data ? { vehicleId: parsed.data.vehicle_id, purpose: parsed.data.purpose } : null;
+}

@@ -33,6 +33,7 @@ export function ReservationForm({
   defaultStart,
   initialVehicleId,
   initialDate,
+  again,
 }: {
   vehicles: VehicleOption[];
   busy: BusyIso[];
@@ -42,6 +43,7 @@ export function ReservationForm({
   defaultStart: { date: LocalDate; time: LocalTime };
   initialVehicleId?: string;
   initialDate?: LocalDate;
+  again?: { vehicleId?: string; vehicleName?: string; purposes: string[] };
 }) {
   const [state, formAction] = useActionState(createReservation, null);
   const [vehicleId, setVehicleId] = useState(initialVehicleId ?? "");
@@ -99,8 +101,30 @@ export function ReservationForm({
     setDuration("custom");
   }
 
+  // „Jak ostatnio” (ulepszenie 5): auto i cele z poprzedniej rezerwacji jednym dotknięciem; termin zostaje domyślny.
+  function applyAgain() {
+    if (!again) return;
+    if (again.vehicleId) setVehicleId(again.vehicleId);
+    setChosen(again.purposes);
+    setOtherOn(false);
+  }
+  const againLabel = again ? [again.vehicleName, ...again.purposes].filter(Boolean).join(" · ") : "";
+
   return (
     <form action={formAction} className="flex flex-col gap-6">
+      {again && (
+        <button
+          type="button"
+          onClick={applyAgain}
+          className="flex min-h-11 items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-2.5 text-left text-sm hover:border-line-strong"
+        >
+          <span>
+            <span className="block font-medium">Jak ostatnio</span>
+            <span className="block text-muted">{againLabel}</span>
+          </span>
+          <span className="text-accent">Wybierz</span>
+        </button>
+      )}
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 text-sm font-medium text-muted">1. Auto</legend>
         <div className="grid grid-cols-2 gap-3">

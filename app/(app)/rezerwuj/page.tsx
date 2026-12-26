@@ -5,7 +5,8 @@ import { z } from "zod";
 import { ChevronRightIcon, KeyIcon } from "@/components/ui/icons";
 import { canDrive, getViewer } from "@/lib/auth/viewer";
 import { vehicleNow } from "@/lib/reservations/availability";
-import { getBusyPeriods, listMyReservations, listPurposes, listVehicles } from "@/lib/reservations/queries";
+import { lastPurposes } from "@/lib/reservations/input";
+import { getBusyPeriods, lastOwnReservation, listMyReservations, listPurposes, listVehicles } from "@/lib/reservations/queries";
 import { createClient } from "@/lib/supabase/server";
 import { signedPhotoUrls } from "@/lib/vehicles/queries";
 import { addDays, dayBounds, formatMoment, formatRange, formatTime, nextQuarterHour, warsawDate } from "@/lib/time";
@@ -39,11 +40,12 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
   const today = warsawDate(now);
   const [windowEnd] = dayBounds(addDays(today, HORIZON_DAYS));
 
-  const [vehicles, busy, purposes, active] = await Promise.all([
+  const [vehicles, busy, purposes, active, last] = await Promise.all([
     listVehicles(supabase),
     getBusyPeriods(supabase, now, windowEnd),
     listPurposes(supabase),
     listMyReservations(supabase, viewer.id, "active"),
+    lastOwnReservation(supabase, viewer.id),
   ]);
 
   // D-044: zdjęcia aut z prywatnego bucketu przez podpisane adresy (1 h).
@@ -67,6 +69,9 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
     (r) => r.status === "in_use" || (r.period.start.getTime() - 15 * 60_000 <= now.getTime() && now < r.period.end),
   );
   const start = nextQuarterHour(now);
+  // „Jak ostatnio” (ulepszenie 5): auto (jeśli nadal w użyciu) i cele, które są dziś na liście.
+  const lastVehicle = last ? vehicles.find((v) => v.id === last.vehicleId) : undefined;
+  const again = last ? { vehicleId: lastVehicle?.id, vehicleName: lastVehicle?.name, purposes: lastPurposes(last.purpose, purposes) } : undefined;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
@@ -108,6 +113,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
           defaultStart={start}
           initialVehicleId={options.some((v) => v.id === query.auto) ? query.auto : undefined}
           initialDate={query.data && query.data >= today ? query.data : undefined}
+          again={again && (again.vehicleId || again.purposes.length > 0) ? again : undefined}
         />
       )}
     </div>
