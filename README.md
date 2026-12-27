@@ -26,8 +26,9 @@ z wymagania 10 (cudze dane, własna rola, edycja dziennika) jest testowany bezpo
 8. [Wdrożenie](#wdrożenie)
 9. [Dostęp: zaproszenia z rolą (konta rekruterów)](#dostęp-zaproszenia-z-rolą-konta-rekruterów)
 10. [Znane ograniczenia](#znane-ograniczenia)
-11. [Praca z AI](#praca-z-ai)
-12. [Zmiany względem analizy](#zmiany-względem-analizy)
+11. [Źródła zdjęć](#źródła-zdjęć)
+12. [Praca z AI](#praca-z-ai)
+13. [Zmiany względem analizy](#zmiany-względem-analizy)
 
 ## Role i ekrany
 
@@ -259,6 +260,19 @@ Wynik: same zera w wierszach danych. Skrypt usuwa wiersze demo, alerty, które n
 zdarzenia przypisane do rezerwacji demo zostają i dostają przypisanie od nowa. Wpisy w dzienniku zmian zostają
 (dziennik jest tylko do dopisywania), więc wgranie i usunięcie demo są w nim widoczne.
 
+**Aplikacja jak w codziennym użyciu (IX 2026 – I 2027, D-062).** Dwa dalsze skrypty, wgrywane po danych zadania:
+
+- [`supabase/prod-demo-history.sql`](supabase/prod-demo-history.sql): wrzesień i październik 2026 na czterech autach;
+- [`supabase/prod-demo-live.sql`](supabase/prod-demo-live.sql): Corolla i Fabia od 2 listopada, Octavia i Tesla od
+  1 grudnia (ich listopad to dane zadania, bez zmian), rezerwacje do 21 stycznia, cele wyjazdów, ceny benzyny od dnia,
+  ładowania Tesli. Poprawia też wartości wymyślone wcześniej: model, bak i normę Fabii, model Corolli oraz cele, stacje
+  i kwoty w historii.
+
+Wszystkie osoby są fikcyjne, z dopiskiem „(demo)” i zablokowane jak wyżej. Po „Uruchom reguły” do 9 alertów z zadania
+dochodzą 4, każdy z niewinnym wyjaśnieniem: R-04 (Corolla, 14 km bez wpisu między 4 a 7 grudnia), R-08 (10 grudnia
+Corolla zatankowana kartą Fabii), R-09 (26 listopada Fabia zwrócona 1 h 48 min po czasie) i R-10 (16 grudnia Tesla
+pojechała bez kliknięcia „Odbierz”). Procedura, kontrola przed wgraniem i kolejność usuwania: `docs/RUNBOOK.md`.
+
 ## Dostęp: zaproszenia z rolą (konta rekruterów)
 
 Firma nie ma jeszcze domeny Google Workspace w `allowed_domains`, więc dostęp daje zaproszenie (D-010):
@@ -304,8 +318,22 @@ Bez ekranu (np. gdy nie ma jeszcze żadnego admina): zaproszenie startowe SQL-em
 - Cena z datą przyszłą zaczyna obowiązywać w raporcie od swojej daty, ale cena bieżąca w danych auta zmienia się
   dopiero przy następnym zapisie ceny (D-049).
 - Zdjęcia aut wgrane przed poprawką S-1 (2026-12-26) mogą mieć EXIF z GPS: wgraj je ponownie (RUNBOOK).
-- Seed lokalny ma osoby z arkusza jako fikcyjne konta bez hasła; produkcja ich nie ma. Dwa auta spalinowe poza
-  Octavią mają wymyślone dane [Z], do poprawienia po poznaniu danych firmy.
+- Seed lokalny ma osoby z arkusza jako fikcyjne konta bez hasła; na produkcji są tylko po wgraniu danych
+  demonstracyjnych. Dwa auta spalinowe poza Octavią są przykładowe [Z]: numery wymyślone, a po
+  `prod-demo-live.sql` model, bak i norma jak w prawdziwych Corolli 1.5 i Fabii 1.0 TSI. Do zmiany po poznaniu danych firmy.
+
+## Źródła zdjęć
+
+Zdjęcia aut na `/auta` pochodzą z Wikimedia Commons, wszystkie na licencji
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pl); przerobione wersje są na tej samej licencji.
+Zdjęcia pokazują model, nie konkretny egzemplarz. Pliki nie są w repozytorium.
+
+| Auto | Zdjęcie | Autor | Zmiany |
+|---|---|---|---|
+| RZ 1234A | [Škoda Octavia IV Combi](https://commons.wikimedia.org/wiki/File:Škoda_Octavia_IV_Combi_Facelift_DSC_2692.jpg) | Alexander Migl | zmniejszone |
+| RZ 2345B | [Toyota Corolla sedan (E210)](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_nova.jpg) | ГП | wykadrowane, zmniejszone, zamazane tablice i przechodnie w tle |
+| RZ 3456C | [Škoda Fabia IV](https://commons.wikimedia.org/wiki/File:Skoda_Fabia_IV_Auto_Zuerich_2021_IMG_0192.jpg) | Alexander Migl | wykadrowane, zmniejszone |
+| RZ 7777E | [Tesla Model 3 (2023)](https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023)_Auto_Zuerich_2023_1X7A1313.jpg) | Alexander-93 | zmniejszone |
 
 ## Praca z AI
 
@@ -411,7 +439,8 @@ Kod, analizę i dokumentację tworzyłem z Claude Code (zadanie na to pozwala i 
 - **Dane demonstracyjne z zadania na produkcji** (analiza zakłada produkcję z danymi firmy; D-035 nie wpuszcza na nią
   atrapy Tessie). Produkcja nie ma jeszcze prawdziwych danych, więc właściciel bazy może ręcznie wgrać dane z zadania
   z fikcyjnymi kontami `@przyklad.invalid` („(demo)”, bez możliwości logowania) i w całości je usunąć osobnym
-  skryptem. Wgranie i usunięcie zostają w dzienniku zmian (D-038, „Dane demonstracyjne na produkcji”).
+  skryptem. Wgranie i usunięcie zostają w dzienniku zmian (D-038, „Dane demonstracyjne na produkcji”). Historia
+  od września i przejazdy do stycznia 2027 (D-062) dodają 4 alerty spoza zadania; dane zadania i golden bez zmian.
 - **Historia cen paliwa** (D-049; analiza i D-044: cena bieżąca auta, bez historii). Raport kosztów liczy użycie po
   cenie obowiązującej w dniu wydania auta; zmiana ceny nie przelicza zamkniętego miesiąca, a cena wstecz jest jawna
   i w dzienniku zmian.

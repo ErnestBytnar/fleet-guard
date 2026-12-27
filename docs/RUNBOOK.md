@@ -172,6 +172,31 @@ Bez migracji: dwa skrypty do SQL Editora, opis w README („Dane demonstracyjne 
 3. Aplikacja: Alerty → „Uruchom reguły” → 9 nowych alertów.
 4. Usunięcie (gdy demo przestanie być potrzebne): SQL Editor: `supabase/prod-demo-data-remove.sql` → Run; zera.
 
+## Dane demonstracyjne: aplikacja jak w codziennym użyciu (D-062)
+
+Bez migracji i bez `git push`. Kolejność skryptów w SQL Editorze: `prod-vehicles.sql` → `prod-demo-data.sql` →
+`prod-demo-history.sql` → `prod-demo-live.sql`. Ostatni sprawdza, czy poprzednie są wgrane, i inaczej przerywa się bez zmian.
+
+1. Przed wgraniem, tylko odczyt: które skrypty demo już są i kiedy było ostatnie prawdziwe zdarzenie auta.
+   ```
+   pnpm supabase db query --remote=grnwlieuukxdcplsovai --read-only "select v.plate, count(*) filter (where r.id::text like '30000000-%') as zadanie, count(*) filter (where r.id::text like 'd3000000-%') as historia, count(*) filter (where r.id::text like 'e3000000-%') as live, count(*) filter (where r.id::text !~ '^(3|d3|e3)0+-0000-4000-8000-') as prawdziwe_rezerwacje, (select max(o.read_at) from public.odometer_readings o where o.vehicle_id = v.id and o.voided_at is null and o.id::text !~ '^(5|d5|e5)0+-0000-4000-8000-') as ostatni_prawdziwy_odczyt from public.vehicles v left join public.reservations r on r.vehicle_id = v.id group by v.id, v.plate order by v.plate"
+   ```
+   `zadanie` i `historia` mają być większe od zera (historia na każdym aucie), `live` równe 0. Prawdziwe dane nie
+   blokują wgrania: przejazdy demo auta sprzed jego ostatniego prawdziwego zdarzenia są pomijane.
+2. SQL Editor: `supabase/prod-demo-live.sql` → Run. W tabeli na końcu `wiersze` = `pelny_zestaw`: 4 osoby, 15 celów,
+   21 albo 24 ceny, 97 rezerwacji, 78 wydań, 156 odczytów, 13 transakcji, 30 przejazdów, 22 ładowania. Mniej oznacza
+   prawdziwe dane na aucie (kolumna `uwagi`) albo uruchomienie po terminie przyszłej rezerwacji (pierwsza 29.12, 8:00).
+   Ponowne uruchomienie nic nie zmienia.
+3. Aplikacja: Alerty → „Uruchom reguły” → 4 nowe alerty (R-04, R-08, R-09, R-10); razem z zadaniem 13.
+4. Zdjęcia: `/auta/<id>` → wgraj plik z `.private/zdjecia-aut/` o nazwie jak numer rejestracyjny. Autorzy i licencje:
+   README, „Źródła zdjęć”.
+5. Sprawdzenie: Raporty za listopad i grudzień (koszty, zajętość), kalendarz rezerwacji na styczeń, `/auta`.
+
+Usunięcie: najpierw `supabase/prod-demo-live-remove.sql`, potem w razie potrzeby `prod-demo-history-remove.sql`
+i `prod-demo-data-remove.sql` (w innej kolejności te dwa przerwą się z komunikatem). Skrypt przywraca też poprawione
+wartości historii i aut, jeśli admin ich nie zmienił. Przerywa się, gdy alert z tych danych jest już zamknięty,
+w sprawie albo z wyjaśnieniem. Zdjęcia usuwa się na `/auta/<id>`.
+
 ## Cofnięcie
 
 - **Aplikacja:** Vercel, Deployments, poprzedni deployment, „Promote to Production” (rollback). Działa od razu,

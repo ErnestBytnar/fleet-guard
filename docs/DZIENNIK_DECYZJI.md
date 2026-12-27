@@ -26,6 +26,21 @@
 
 ## Wpisy
 
+### D-062: Dane demo jak z codziennego użycia (IX 2026 – I 2027) i prawdziwe parametry przykładowych aut
+- Data: 2026-12-27 | Faza: po etapie 2 | Status: PROPOZYCJA
+- Kontekst: po danych zadania i historii IX–X grudzień i kalendarz na przyszłość były puste, a cele, stacje i kwoty
+  w historii losowe (np. „Urząd w Rzeszowie” przy 190 km). Aplikacja nie wyglądała na używaną.
+- Rozważane opcje: A) losowe wiersze w SQL jak w historii; B) jawny arkusz wyjazdów ułożony poza bazą i sprawdzony
+  pod kątem kolizji; C) zmiana seed.sql.
+- Decyzja: B, `supabase/prod-demo-live.sql` i skrypt usuwający. Corolla 1.5 Sedan (50 l; 6,0) i Fabia 1.0 TSI
+  (40 l; 5,6), ceny Pb95 od dnia według średnich krajowych. 4 alerty poza zadaniem (R-04, R-08, R-09, R-10).
+- Dlaczego: jawne wiersze da się przeczytać przed wgraniem; km zgadzają się z celem, a litry ze spalaniem. Listopad
+  Octavii i Tesli bez zmian, więc 9 alertów z zadania zostaje takich samych. Prawdziwe dane mają pierwszeństwo.
+- Koszt / ryzyko: wgranie dopisuje ok. 510 wpisów do dziennika zmian (usunięcie drugie tyle), których nie da się usunąć. Średnie ceny i normy
+  WLTP są przybliżeniem; bak 50 l w Corolli 1.5 nie ma jednoznacznego źródła (katalog podaje 43 albo 50 l).
+- Skąd pomysł: polecenie moje, zakres i scenariusze alertów propozycja AI
+- Ślad: `supabase/prod-demo-live*.sql`, RUNBOOK „Dane demonstracyjne: aplikacja jak w codziennym użyciu”
+
 ### D-061: Poprawki po przeglądzie bezpieczeństwa etapu 2
 - Data: 2026-12-26 | Faza: etap 2, koniec | Status: PRZYJĘTA
 - Kontekst: `security-reviewer` na `main...etap-2`: bez krytycznych i wysokich; jedno średnie, dwa niskie, pięć
