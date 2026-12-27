@@ -21,6 +21,10 @@ union all select 9, id from public.fuel_cards where id::text like 'd9000000-0000
 
 do $$
 begin
+  -- Rezerwacje z prod-demo-live.sql mają osoby z tego skryptu.
+  if exists (select 1 from public.reservations where id::text like 'e3000000-0000-4000-8000-%') then
+    raise exception 'Najpierw supabase/prod-demo-live-remove.sql. Nic nie zmieniono.';
+  end if;
   if exists (select 1 from auth.users where id::text like 'd2000000-0000-4000-8000-%' and email not like '%@historia-demo.invalid') then
     raise exception 'Identyfikator konta demo należy do konta spoza @historia-demo.invalid. Nic nie zmieniono.';
   end if;

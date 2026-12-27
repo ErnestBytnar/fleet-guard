@@ -152,7 +152,7 @@ begin
     raise exception 'Auta mają % prawdziwych tankowań sprzed listopada 2026; historia demo mogłaby je pokryć. Nic nie zmieniono.', v_count;
   end if;
   select count(*) into v_count from public.tesla_charges c join hist_vehicles v on v.id = c.vehicle_id
-   where c.started_at < timestamptz '2026-10-31 00:00+01';
+   where c.started_at < timestamptz '2026-10-31 00:00+01' and c.id::text not like 'e8000000-0000-4000-8000-%';  -- prod-demo-live.sql
   if v_count > 0 then
     raise exception 'Tesla ma % prawdziwych ładowań sprzed listopada 2026; historia demo mogłaby je pokryć. Nic nie zmieniono.', v_count;
   end if;
