@@ -27,7 +27,7 @@
 ## Wpisy
 
 ### D-062: Dane demo jak z codziennego użycia (IX 2026 – I 2027) i prawdziwe parametry przykładowych aut
-- Data: 2026-12-27 | Faza: po etapie 2 | Status: PROPOZYCJA
+- Data: 2026-12-27 | Faza: po etapie 2 | Status: PRZYJĘTA
 - Kontekst: po danych zadania i historii IX–X grudzień i kalendarz na przyszłość były puste, a cele, stacje i kwoty
   w historii losowe (np. „Urząd w Rzeszowie” przy 190 km). Aplikacja nie wyglądała na używaną.
 - Rozważane opcje: A) losowe wiersze w SQL jak w historii; B) jawny arkusz wyjazdów ułożony poza bazą i sprawdzony
